@@ -448,7 +448,7 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
             dates: requestDates,
             datesOnRequest: payload.datesOnRequest ?? (payload.dates.length === 0),
             priceArs: payload.priceArs,
-            priceUsd: payload.priceUsd ?? Math.round(payload.priceArs / 1400),
+            priceUsd: payload.priceUsd ?? Math.round(payload.priceArs / 1000),
             promosAndPricing: '',
             itinerary: payload.itinerary,
             meetingPoint: payload.meetingPoint,

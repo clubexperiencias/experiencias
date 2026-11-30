@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Meta, Title } from '@angular/platform-browser';
 import { filter } from 'rxjs';
 import { NewsletterService } from './core/services/newsletter.service';
+import { GoogleOneTapService } from './core/services/google-one-tap.service';
 
 const DEFAULT_PAGE_METADATA = {
   section: 'Expediciones privadas en Catamarca',
@@ -24,10 +25,12 @@ export class App {
   private readonly meta = inject(Meta);
   private readonly pageTitle = inject(Title);
   private readonly newsletter = inject(NewsletterService);
+  private readonly googleOneTap = inject(GoogleOneTapService);
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.handleAuthRedirectReturn();
+      void this.googleOneTap.initializeOneTap();
     }
 
     this.router.events
@@ -37,6 +40,7 @@ export class App {
           window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
           document.body.scrollTop = 0;
           document.documentElement.scrollTop = 0;
+          void this.googleOneTap.initializeOneTap();
         }
         this.updatePageMetadata(event.urlAfterRedirects);
       });

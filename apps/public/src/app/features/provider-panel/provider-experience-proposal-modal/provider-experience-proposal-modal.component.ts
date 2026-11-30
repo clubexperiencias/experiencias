@@ -2646,7 +2646,7 @@ export class ProviderExperienceProposalModalComponent {
         untracked(() => {
           if (this.isUsdAutoCalc() && this.reqForm.priceArs) {
             this.reqForm.priceUsd = Math.round(
-              (Number(this.reqForm.priceArs) || 0) / (rate || 1400),
+              (Number(this.reqForm.priceArs) || 0) / (rate || 1000),
             );
           }
         });
@@ -2813,7 +2813,7 @@ export class ProviderExperienceProposalModalComponent {
   readonly formValidationError = signal<string | null>(null);
 
   // USD Rate and Calculation (gestionado centralmente por administración)
-  readonly usdExchangeRate = computed(() => this.adminStore.usdExchangeRate() || 1400);
+  readonly usdExchangeRate = computed(() => this.adminStore.usdExchangeRate() || 1000);
   readonly isUsdAutoCalc = signal<boolean>(true);
 
   // Scheduled Dates & Datepicker
@@ -3216,7 +3216,7 @@ export class ProviderExperienceProposalModalComponent {
 
   onPriceArsChange(val: number): void {
     if (this.isUsdAutoCalc()) {
-      const rate = this.usdExchangeRate() || 1400;
+      const rate = this.usdExchangeRate() || 1000;
       this.reqForm.priceUsd = Math.round((Number(val) || 0) / rate);
     }
     this.formValidationError.set(null);
@@ -3226,7 +3226,7 @@ export class ProviderExperienceProposalModalComponent {
   onExchangeRateChange(newRate: number): void {
     // La cotización del dólar es fijada por la administración desde el panel
     if (this.isUsdAutoCalc()) {
-      const rate = this.usdExchangeRate() || 1400;
+      const rate = this.usdExchangeRate() || 1000;
       this.reqForm.priceUsd = Math.round((Number(this.reqForm.priceArs) || 0) / rate);
     }
     this.saveDraft();
@@ -3241,7 +3241,7 @@ export class ProviderExperienceProposalModalComponent {
     const next = !this.isUsdAutoCalc();
     this.isUsdAutoCalc.set(next);
     if (next) {
-      const rate = this.usdExchangeRate() || 1400;
+      const rate = this.usdExchangeRate() || 1000;
       this.reqForm.priceUsd = Math.round((Number(this.reqForm.priceArs) || 0) / rate);
     }
     this.saveDraft();
@@ -3332,7 +3332,7 @@ export class ProviderExperienceProposalModalComponent {
         this.isUsdAutoCalc.set(Boolean(data.isUsdAutoCalc));
       }
       const isAuto = untracked(() => this.isUsdAutoCalc());
-      const rate = untracked(() => this.usdExchangeRate()) || 1400;
+      const rate = untracked(() => this.usdExchangeRate()) || 1000;
       if (isAuto && this.reqForm.priceArs) {
         this.reqForm.priceUsd = Math.round((Number(this.reqForm.priceArs) || 0) / rate);
       }
@@ -3933,7 +3933,7 @@ export class ProviderExperienceProposalModalComponent {
 
     let priceUsd: number;
     if (this.isUsdAutoCalc()) {
-      const rate = this.usdExchangeRate() || 1400;
+      const rate = this.usdExchangeRate() || 1000;
       priceUsd = Math.round(priceArs / rate);
       this.reqForm.priceUsd = priceUsd;
     } else {
@@ -3941,7 +3941,7 @@ export class ProviderExperienceProposalModalComponent {
       if (Number.isFinite(manualUsd) && manualUsd > 0) {
         priceUsd = manualUsd;
       } else {
-        const rate = this.usdExchangeRate() || 1400;
+        const rate = this.usdExchangeRate() || 1000;
         priceUsd = Math.round(priceArs / rate);
         this.reqForm.priceUsd = priceUsd;
       }

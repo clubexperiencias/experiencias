@@ -128,8 +128,8 @@
               <span class="price-title">{{ isHospedaje() ? 'TARIFA POR NOCHE' : 'ARANCEL POR PERSONA' }}</span>
               <div class="price-figures">
                 <span class="ars-price">{{ item.priceArs | ars }}</span>
-                @if (item.priceUsd) {
-                <span class="usd-price">o ${{ item.priceUsd }} USD</span>
+                @if (getUsdPrice(item)) {
+                <span class="usd-price">o ${{ getUsdPrice(item) }} USD</span>
                 }
               </div>
               <span class="price-note">{{ item.promosAndPricing || 'Prioridad para socios de nuestro Club de Experiencias' }}</span>
@@ -180,7 +180,7 @@
             <span class="section-kicker">CALENDARIO DE SALIDAS</span>
             <h2 class="card-heading">Fechas y Salidas a Coordinar</h2>
             <p class="card-subheading">
-              Podés reservar tu experiencia ahora mismo y coordinar la fecha exacta de salida luego con el prestador, o consultar próximas aperturas por WhatsApp.
+              Podés reservar tu experiencia ahora mismo y coordinar la fecha exacta de salida luego directamente con el prestador.
             </p>
           </div>
         </div>
@@ -350,8 +350,8 @@
               <span class="price-title">{{ isHospedaje() ? 'TARIFA POR NOCHE' : 'ARANCEL POR PERSONA' }}</span>
               <div class="price-figures">
                 <span class="ars-price">{{ item.priceArs | ars }}</span>
-                @if (item.priceUsd) {
-                <span class="usd-price">o ${{ item.priceUsd }} USD</span>
+                @if (getUsdPrice(item)) {
+                <span class="usd-price">o ${{ getUsdPrice(item) }} USD</span>
                 }
               </div>
               <span class="price-note">{{ item.promosAndPricing || 'Prioridad para socios de nuestro Club de Experiencias' }}</span>

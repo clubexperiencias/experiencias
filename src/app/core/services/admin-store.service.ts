@@ -133,7 +133,7 @@ export class AdminStoreService {
       }
     }
     const profile = this.loadStoredClubProfile();
-    return profile?.usdExchangeRate || DEFAULT_CLUB_PROFILE.usdExchangeRate || 1400;
+    return profile?.usdExchangeRate || DEFAULT_CLUB_PROFILE.usdExchangeRate || 1000;
   }
 
   setUsdExchangeRate(rate: number): void {
@@ -341,11 +341,12 @@ export class AdminStoreService {
     const approvedSubs = subs.filter((s) => s.status === 'aprobado');
     const rejectedSubs = subs.filter((s) => s.status === 'rechazado');
     const pendingSubs = subs.filter((s) => s.status === 'pendiente');
+    const activeSubs = subs.filter((s) => s.status !== 'rechazado');
 
-    const confirmedRevenue = approvedSubs.reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
+    const confirmedRevenue = activeSubs.reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
     const pendingRevenue = pendingSubs.reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
-    const totalRevenue = confirmedRevenue + pendingRevenue;
-    const totalEnrolled = approvedSubs.reduce((sum, s) => sum + (Number(s.participants) || 0), 0);
+    const totalRevenue = confirmedRevenue;
+    const totalEnrolled = activeSubs.reduce((sum, s) => sum + (Number(s.participants) || 0), 0);
 
     const memberEmails = new Set(list.map((m) => (m.email || '').toLowerCase().trim()).filter(Boolean));
     const convertedEmails = new Set<string>();
@@ -370,22 +371,30 @@ export class AdminStoreService {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
 
+    const parseDateMs = (dateStr?: string): number => {
+      if (!dateStr) return 0;
+      const str = dateStr.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d, 12, 0, 0).getTime();
+      }
+      const t = new Date(str).getTime();
+      return isNaN(t) ? 0 : t;
+    };
+
     const isToday = (dateStr?: string) => {
-      if (!dateStr) return false;
-      const t = new Date(dateStr).getTime();
-      return !isNaN(t) && t >= startOfToday && t < endOfToday;
+      const t = parseDateMs(dateStr);
+      return t >= startOfToday && t < endOfToday;
     };
 
     const isThisWeek = (dateStr?: string) => {
-      if (!dateStr) return false;
-      const t = new Date(dateStr).getTime();
-      return !isNaN(t) && t >= sevenDaysAgo && t < endOfToday;
+      const t = parseDateMs(dateStr);
+      return t >= sevenDaysAgo && t < endOfToday;
     };
 
     const isThisMonth = (dateStr?: string) => {
-      if (!dateStr) return false;
-      const t = new Date(dateStr).getTime();
-      return !isNaN(t) && t >= startOfMonth && t < nextMonth;
+      const t = parseDateMs(dateStr);
+      return t >= startOfMonth && t < nextMonth;
     };
 
     const sociosList = list.filter((m) => Boolean(m.googleLinked));
@@ -397,15 +406,15 @@ export class AdminStoreService {
       return s.submittedAt || s.date || '';
     };
 
-    const revenueToday = approvedSubs
+    const revenueToday = activeSubs
       .filter((s) => isToday(getPaymentDate(s)))
       .reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
 
-    const revenueThisWeek = approvedSubs
+    const revenueThisWeek = activeSubs
       .filter((s) => isThisWeek(getPaymentDate(s)))
       .reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
 
-    const revenueThisMonth = approvedSubs
+    const revenueThisMonth = activeSubs
       .filter((s) => isThisMonth(getPaymentDate(s)))
       .reduce((sum, s) => sum + (Number(s.amountArs) || 0), 0);
 
@@ -1642,20 +1651,39 @@ export class AdminStoreService {
     this._isLoadingSubmissions.set(false);
   }
 
-  async getSignedReceiptUrl(storageKey: string): Promise<string> {
-    if (!isSupabaseConfigured() || !storageKey) return storageKey;
-    if (
-      storageKey.startsWith('http://') ||
-      storageKey.startsWith('https://') ||
-      storageKey.startsWith('data:') ||
-      storageKey.startsWith('blob:')
+  async getSignedReceiptUrl(storageKeyOrUrl: string, expiresIn = 3600): Promise<string> {
+    if (!storageKeyOrUrl) return '';
+    let storageKey = storageKeyOrUrl.trim();
+
+    if (storageKey.startsWith('blob:') || storageKey.startsWith('data:')) {
+      return storageKey;
+    }
+
+    if (storageKey.startsWith('storage://comprobantes/')) {
+      storageKey = storageKey.replace('storage://comprobantes/', '');
+    } else if (storageKey.startsWith('receipt://comprobantes/')) {
+      storageKey = storageKey.replace('receipt://comprobantes/', '');
+    }
+
+    // Si viene como URL de Supabase Storage (firmada previa o pública), extraer el storageKey del bucket comprobantes
+    const match = storageKey.match(/\/storage\/v1\/object\/(?:sign|public|authenticated)\/comprobantes\/([^?#]+)/);
+    if (match && match[1]) {
+      storageKey = decodeURIComponent(match[1]);
+    } else if (
+      (storageKey.startsWith('http://') || storageKey.startsWith('https://')) &&
+      !storageKey.includes('/storage/v1/object/')
     ) {
       return storageKey;
     }
+
+    if (!isSupabaseConfigured()) {
+      return storageKey;
+    }
+
     try {
       const { data, error } = await this.supabase.storage
         .from('comprobantes')
-        .createSignedUrl(storageKey, 3600);
+        .createSignedUrl(storageKey, expiresIn);
       if (!error && data?.signedUrl) {
         return data.signedUrl;
       }
@@ -1672,14 +1700,14 @@ export class AdminStoreService {
   ): Promise<boolean> {
     try {
       if (isSupabaseConfigured()) {
-        const { error } = await this.supabase.rpc('review_transfer_submission' as any, {
+        const { error: rpcError } = await this.supabase.rpc('review_transfer_submission' as any, {
           p_submission_id: submissionId,
           p_status: status,
           p_rejection_reason: status === 'rechazado' ? rejectionReason : null,
         });
 
-        if (error) {
-          await this.supabase
+        if (rpcError) {
+          const { error: updateError } = await this.supabase
             .from('pagos_transferencias' as any)
             .update({
               status,
@@ -1687,10 +1715,16 @@ export class AdminStoreService {
               reviewed_at: new Date().toISOString(),
             })
             .eq('id', submissionId);
+
+          if (updateError) {
+            console.warn('[AdminStore] Error al actualizar comprobante en Supabase fallback:', updateError);
+            return false;
+          }
         }
       }
     } catch (err) {
       console.warn('[AdminStore] Error al revisar comprobante en Supabase:', err);
+      return false;
     }
 
     // Actualizar signal localmente

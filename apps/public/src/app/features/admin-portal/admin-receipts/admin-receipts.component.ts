@@ -7,13 +7,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { AdminStoreService } from '../../../core/services/admin-store.service';
 import { TransferSubmission, TransferStatus } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
+import { AdminReceiptModalComponent } from '../admin-receipt-modal/admin-receipt-modal.component';
+import { ExperienceService } from '../../../core/services/experience.service';
+import { Experience } from '../../../core/models/experience.model';
+import { DEFAULT_CLUB_PROFILE, isClubExperience } from '../../../core/models/club-profile.model';
+import { getPublicExperienceUrl, getPublicProviderUrl } from '../../../shared/utils/csv.util';
 
 type StatusFilter = TransferStatus | 'todos';
 
 @Component({
   selector: 'app-admin-receipts',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ArsPipe, FechaPipe],
+  imports: [CommonModule, FormsModule, MatIconModule, ArsPipe, FechaPipe, AdminReceiptModalComponent],
   template: `
     <div class="receipts-container">
       <div class="receipts-header">
@@ -43,7 +48,7 @@ type StatusFilter = TransferStatus | 'todos';
         </div>
         <div class="summary-item">
           <span class="sum-label">Total Recaudado</span>
-          <strong class="sum-value text-green">{{ store.stats().confirmedRevenue | ars }}</strong>
+          <strong class="sum-value text-green">{{ store.stats().totalRevenue | ars }}</strong>
         </div>
       </div>
 
@@ -140,7 +145,24 @@ type StatusFilter = TransferStatus | 'todos';
                   <!-- Experiencia & Fecha -->
                   <td>
                     <div class="cell-stack">
-                      <strong class="exp-title">{{ sub.experienceTitle }}</strong>
+                      <a
+                        [href]="getExperiencePublicUrl(sub)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="exp-title-link"
+                        title="Ver experiencia pública en pestaña nueva"
+                      >
+                        <strong class="exp-title">{{ sub.experienceTitle }}</strong>
+                      </a>
+                      <a
+                        [href]="getSubmissionProviderInfo(sub).url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="exp-provider-link"
+                        title="Ver perfil del prestador en pestaña nueva"
+                      >
+                        <span class="exp-provider-name">{{ getSubmissionProviderInfo(sub).name }}</span>
+                      </a>
                       <span class="exp-date">{{ sub.date | fecha: 'larga' }}</span>
                     </div>
                   </td>
@@ -170,17 +192,23 @@ type StatusFilter = TransferStatus | 'todos';
                       (click)="openReceipt(sub)"
                       title="Ver comprobante adjunto"
                     >
-                      @if (isPdf(sub.receipt.mimeType)) {
+                      @if (isPdf(sub.receipt.mimeType, sub.receipt.fileName, sub.receipt.url)) {
                         <div class="pdf-thumb">
                           <mat-icon>picture_as_pdf</mat-icon>
                           <span>PDF</span>
                         </div>
-                      } @else {
+                      } @else if (getThumbnailUrl(sub); as thumbUrl) {
                         <img
-                          [src]="sub.receipt.url"
-                          [alt]="sub.receipt.fileName"
+                          [src]="thumbUrl"
+                          [alt]="sub.receipt.fileName || 'Comprobante'"
                           class="receipt-thumb-img"
+                          (error)="onThumbnailError(sub.id)"
                         />
+                      } @else {
+                        <div class="img-thumb-placeholder">
+                          <mat-icon>image</mat-icon>
+                          <span>IMG</span>
+                        </div>
                       }
                     </button>
                   </td>
@@ -214,208 +242,13 @@ type StatusFilter = TransferStatus | 'todos';
         </div>
       }
 
-      <!-- Modal de Revisión y Validación de Comprobante -->
+      <!-- Modal de Revisión y Validación de Comprobante (Componente Compartido) -->
       @if (selected(); as sub) {
-        <div class="modal-backdrop" (click)="closeReceipt()">
-          <div
-            class="receipt-modal-card"
-            (click)="$event.stopPropagation()"
-            role="dialog"
-            aria-modal="true"
-          >
-            <!-- Columna Izquierda: Vista Previa del Archivo -->
-            <div class="receipt-modal-preview">
-              @if (isPdf(sub.receipt.mimeType)) {
-                <div class="pdf-preview-box">
-                  <mat-icon class="pdf-icon-big">picture_as_pdf</mat-icon>
-                  <strong>{{ sub.receipt.fileName }}</strong>
-                  <a [href]="sub.receipt.url" target="_blank" rel="noopener" class="open-pdf-btn">
-                    <mat-icon>open_in_new</mat-icon>
-                    <span>Abrir PDF en pestaña nueva</span>
-                  </a>
-                </div>
-              } @else {
-                <div class="img-preview-box">
-                  <img
-                    [src]="sub.receipt.url"
-                    [alt]="'Comprobante de ' + sub.fullName"
-                    class="preview-img"
-                  />
-                </div>
-              }
-            </div>
-
-            <!-- Columna Derecha: Detalle y Acciones -->
-            <div class="receipt-modal-details">
-              <div class="modal-head">
-                <div>
-                  <span class="section-kicker">DETALLE DE COMPROBANTE</span>
-                  <h2 class="modal-title font-mono">{{ sub.reference }}</h2>
-                </div>
-                <button
-                  type="button"
-                  class="modal-close-btn"
-                  (click)="closeReceipt()"
-                  aria-label="Cerrar"
-                >
-                  ×
-                </button>
-              </div>
-
-              <!-- Cuadro de Monto Esperado -->
-              <div class="expected-amount-card">
-                <span class="exp-lbl">Importe Transferido</span>
-                <strong class="exp-val text-green">{{ sub.amountArs | ars }}</strong>
-                <span class="exp-hint"
-                  >Verificá que el comprobante adjunto coincida con este importe.</span
-                >
-              </div>
-
-              <!-- Lista de Datos -->
-              <dl class="meta-data-list">
-                <div>
-                  <dt>Titular:</dt>
-                  <dd>
-                    <strong>{{ sub.fullName }}</strong>
-                  </dd>
-                </div>
-                <div>
-                  <dt>DNI:</dt>
-                  <dd class="font-mono">{{ sub.dni }}</dd>
-                </div>
-                <div>
-                  <dt>Email:</dt>
-                  <dd>{{ sub.email }}</dd>
-                </div>
-                <div>
-                  <dt>Teléfono:</dt>
-                  <dd class="phone-data-row">
-                    <span>{{ sub.phone || '—' }}</span>
-                    @if (getReservationWhatsappLink(sub); as waLink) {
-                      <a
-                        [href]="waLink"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="contact-whatsapp-link"
-                        title="Contactar por WhatsApp sobre esta reserva"
-                      >
-                        <mat-icon class="arrow-up-right-icon">north_east</mat-icon>
-                        <span>Contactar</span>
-                      </a>
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Experiencia:</dt>
-                  <dd>{{ sub.experienceTitle }}</dd>
-                </div>
-                <div>
-                  <dt>Fecha Salida:</dt>
-                  <dd>{{ sub.date | fecha: 'larga' }}</dd>
-                </div>
-                <div>
-                  <dt>Cupos:</dt>
-                  <dd>{{ sub.participants }} personas</dd>
-                </div>
-                <div>
-                  <dt>Enviado el:</dt>
-                  <dd>{{ sub.submittedAt | fecha: 'corta' }}</dd>
-                </div>
-                @if (sub.discountCode) {
-                  <div>
-                    <dt>Descuento:</dt>
-                    <dd>{{ sub.discountCode }} (-{{ sub.discountArs | ars }})</dd>
-                  </div>
-                }
-              </dl>
-
-              <!-- Estado del Comprobante -->
-              <div class="status-summary-box" [attr.data-status]="sub.status">
-                <mat-icon>{{
-                  sub.status === 'aprobado'
-                    ? 'verified'
-                    : sub.status === 'rechazado'
-                      ? 'cancel'
-                      : 'schedule'
-                }}</mat-icon>
-                <div>
-                  <strong>
-                    @if (sub.status === 'aprobado') {
-                      Pago APROBADO
-                    } @else if (sub.status === 'rechazado') {
-                      Pago RECHAZADO
-                    } @else {
-                      Pago PENDIENTE DE REVISIÓN
-                    }
-                  </strong>
-                  @if (sub.reviewedAt) {
-                    <span> · {{ sub.reviewedAt | fecha: 'corta' }}</span>
-                  }
-                  @if (sub.status === 'rechazado' && sub.rejectionReason) {
-                    <p class="rej-text">{{ sub.rejectionReason }}</p>
-                  }
-                </div>
-              </div>
-
-              <!-- Acciones de Validación / Descarga -->
-              @if (!rejecting()) {
-                <div class="modal-actions-row">
-                  @if (sub.status === 'pendiente') {
-                    <button type="button" class="btn-approve" (click)="confirmApprove(sub.id)">
-                      Aprobar Pago
-                    </button>
-                  }
-                  @if (sub.status !== 'rechazado') {
-                    <button type="button" class="btn-reject" (click)="rejecting.set(true)">
-                      Rechazar Pago
-                    </button>
-                  }
-                  <a
-                    [href]="sub.receipt.url"
-                    [download]="sub.receipt.fileName"
-                    target="_blank"
-                    rel="noopener"
-                    class="btn-download-action"
-                    title="Descargar comprobante"
-                  >
-                    <span>Descargar comprobante</span>
-                  </a>
-                </div>
-              } @else {
-                <div class="reject-box">
-                  <label class="reject-label" for="rej-reason-input">Motivo del Rechazo:</label>
-                  <div class="quick-reasons-row">
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('Comprobante ilegible o borroso.')">Ilegible</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('El monto transferido no coincide con el total de la reserva.')">Monto incorrecto</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('La transferencia no impactó en la cuenta bancaria.')">No acreditado</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('Comprobante duplicado o ya utilizado.')">Duplicado</button>
-                  </div>
-                  <textarea
-                    id="rej-reason-input"
-                    class="reject-textarea"
-                    rows="2"
-                    placeholder="Ej: El importe no coincide con el total..."
-                    [value]="rejectionReason()"
-                    (input)="rejectionReason.set($any($event.target).value)"
-                  ></textarea>
-                  <div class="reject-actions">
-                    <button type="button" class="cancel-btn" (click)="rejecting.set(false)">
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      class="confirm-reject-btn"
-                      [disabled]="rejectionReason().trim().length < 4"
-                      (click)="confirmReject(sub.id)"
-                    >
-                      Confirmar Rechazo
-                    </button>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-        </div>
+        <app-admin-receipt-modal
+          [submission]="sub"
+          (closed)="closeReceipt()"
+          (statusChanged)="onSubmissionStatusChanged($event)"
+        />
       }
     </div>
   `,
@@ -841,8 +674,40 @@ type StatusFilter = TransferStatus | 'todos';
         text-decoration: underline;
       }
 
-      .exp-title {
+      .exp-title-link {
+        text-decoration: none;
         color: #ffffff;
+        transition: color 0.15s ease;
+        display: inline-block;
+      }
+
+      .exp-title-link:hover .exp-title {
+        color: #ff5f00;
+        text-decoration: underline;
+      }
+
+      .exp-title {
+        color: inherit;
+      }
+
+      .exp-provider-link {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #ff5f00;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        transition: opacity 0.15s ease, text-decoration 0.15s ease;
+      }
+
+      .exp-provider-link:hover {
+        text-decoration: underline;
+        opacity: 0.85;
+      }
+
+      .exp-provider-name {
+        color: inherit;
       }
 
       .exp-date {
@@ -900,6 +765,25 @@ type StatusFilter = TransferStatus | 'todos';
       }
 
       .pdf-thumb mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+
+      .img-thumb-placeholder {
+        width: 44px;
+        height: 44px;
+        background: rgba(255, 95, 0, 0.12);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #ff5f00;
+        font-size: 0.65rem;
+        font-weight: 700;
+      }
+
+      .img-thumb-placeholder mat-icon {
         font-size: 18px;
         width: 18px;
         height: 18px;
@@ -1427,14 +1311,13 @@ type StatusFilter = TransferStatus | 'todos';
 })
 export class AdminReceiptsComponent {
   readonly store = inject(AdminStoreService);
+  private readonly experienceService = inject(ExperienceService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<StatusFilter>('todos');
   readonly selected = signal<TransferSubmission | null>(null);
-  readonly rejecting = signal<boolean>(false);
-  readonly rejectionReason = signal<string>('');
   readonly targetRefQuery = signal<string | null>(null);
   private hasOpenedTargetModal = false;
 
@@ -1544,44 +1427,151 @@ export class AdminReceiptsComponent {
     URL.revokeObjectURL(url);
   }
 
-  async openReceipt(sub: TransferSubmission): Promise<void> {
+  openReceipt(sub: TransferSubmission): void {
     this.selected.set(sub);
-    this.rejecting.set(false);
-    this.rejectionReason.set('');
-    const key = sub.receipt.storageKey || sub.receipt.url;
-    if (
-      key &&
-      !key.startsWith('http://') &&
-      !key.startsWith('https://') &&
-      !key.startsWith('data:') &&
-      !key.startsWith('blob:')
-    ) {
-      const signed = await this.store.getSignedReceiptUrl(key);
-      if (signed && signed !== key) {
-        this.selected.update((s) => (s ? { ...s, receipt: { ...s.receipt, url: signed } } : null));
-      }
-    }
   }
 
   closeReceipt(): void {
     this.selected.set(null);
-    this.rejecting.set(false);
   }
 
-  async confirmApprove(id: string): Promise<void> {
-    await this.store.reviewSubmission(id, 'aprobado');
+  onSubmissionStatusChanged(_event: { id: string; status: 'rechazado'; reason: string }): void {
     this.closeReceipt();
   }
 
-  async confirmReject(id: string): Promise<void> {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 4) return;
-    await this.store.reviewSubmission(id, 'rechazado', reason);
-    this.closeReceipt();
+  readonly thumbnailUrls = signal<Record<string, string>>({});
+  readonly failedThumbnails = signal<Record<string, boolean>>({});
+  private readonly resolvingThumbnails = new Set<string>();
+
+  isPdf(mimeType?: string, fileName?: string, url?: string): boolean {
+    const type = (mimeType || '').toLowerCase();
+    const name = (fileName || '').toLowerCase();
+    const u = (url || '').toLowerCase();
+    return type.includes('pdf') || name.endsWith('.pdf') || u.includes('.pdf');
   }
 
-  isPdf(mimeType?: string): boolean {
-    return mimeType === 'application/pdf';
+  getThumbnailUrl(sub: TransferSubmission): string | null {
+    if (this.failedThumbnails()[sub.id]) return null;
+    const cached = this.thumbnailUrls()[sub.id];
+    if (cached) return cached;
+
+    const rawUrl = sub.receipt.url;
+    if (
+      rawUrl &&
+      (rawUrl.startsWith('http://') ||
+        rawUrl.startsWith('https://') ||
+        rawUrl.startsWith('data:') ||
+        rawUrl.startsWith('blob:'))
+    ) {
+      return rawUrl;
+    }
+
+    const key = sub.receipt.storageKey || rawUrl;
+    if (key) {
+      void this.resolveThumbnail(sub.id, key);
+    }
+    return null;
+  }
+
+  async resolveThumbnail(id: string, key: string): Promise<void> {
+    if (this.resolvingThumbnails.has(id)) return;
+    this.resolvingThumbnails.add(id);
+    try {
+      const signed = await this.store.getSignedReceiptUrl(key);
+      if (signed) {
+        this.thumbnailUrls.update((m) => ({ ...m, [id]: signed }));
+      } else {
+        this.failedThumbnails.update((m) => ({ ...m, [id]: true }));
+      }
+    } catch {
+      this.failedThumbnails.update((m) => ({ ...m, [id]: true }));
+    } finally {
+      this.resolvingThumbnails.delete(id);
+    }
+  }
+
+  onThumbnailError(id: string): void {
+    this.failedThumbnails.update((m) => ({ ...m, [id]: true }));
+  }
+
+  getExperienceForSubmission(sub: TransferSubmission): Experience | undefined {
+    const list = this.experienceService.experiences();
+    if (!list || list.length === 0) return undefined;
+
+    if (sub.experienceId) {
+      const match = list.find(
+        (e) => e.id === sub.experienceId || e.slug === sub.experienceId,
+      );
+      if (match) return match;
+    }
+
+    if (sub.experienceTitle) {
+      const normTitle = sub.experienceTitle.trim().toLowerCase();
+      const match = list.find((e) => e.title?.trim().toLowerCase() === normTitle);
+      if (match) return match;
+    }
+
+    return undefined;
+  }
+
+  getExperiencePublicUrl(sub: TransferSubmission): string {
+    const exp = this.getExperienceForSubmission(sub);
+    if (exp) {
+      return getPublicExperienceUrl(exp);
+    }
+    const slug = (sub.experienceId || sub.experienceTitle || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '');
+
+    return getPublicExperienceUrl({ slug });
+  }
+
+  getSubmissionProviderInfo(sub: TransferSubmission): { name: string; url: string } {
+    const exp = this.getExperienceForSubmission(sub);
+    const club = this.store.clubProfile();
+    const clubName = club.name || 'Club de Experiencias';
+    const clubSlug = DEFAULT_CLUB_PROFILE.slug;
+
+    if (!exp || isClubExperience(exp)) {
+      return {
+        name: clubName,
+        url: getPublicProviderUrl(clubSlug),
+      };
+    }
+
+    const provs = this.store.providerStore.providers();
+    const matchedProv = provs.find(
+      (p) =>
+        (exp.providerId && p.id === exp.providerId) ||
+        (exp.providerEmail && p.email?.toLowerCase() === exp.providerEmail.toLowerCase()) ||
+        (exp.providerSlug && p.slug?.toLowerCase() === exp.providerSlug.toLowerCase()),
+    );
+
+    const name =
+      matchedProv?.agency?.trim() ||
+      matchedProv?.name?.trim() ||
+      exp.providerAgency?.trim() ||
+      exp.providerName?.trim() ||
+      clubName;
+
+    const slug =
+      matchedProv?.slug ||
+      exp.providerSlug ||
+      name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') ||
+      clubSlug;
+
+    return {
+      name,
+      url: getPublicProviderUrl(slug),
+    };
   }
 
   getReservationWhatsappLink(sub: TransferSubmission): string {

@@ -15,7 +15,7 @@ describe('ProviderExperienceProposalModalComponent Draft Persistence', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    rateSignal = signal(1400);
+    rateSignal = signal(1000);
 
     await TestBed.configureTestingModule({
       imports: [ProviderExperienceProposalModalComponent],
@@ -133,18 +133,18 @@ describe('ProviderExperienceProposalModalComponent Draft Persistence', () => {
   });
 
   it('should update automatic USD amount on exchange rate change without reloading draft', () => {
-    component.reqForm.priceArs = 280000;
-    component.onPriceArsChange(280000);
+    component.reqForm.priceArs = 200000;
+    component.onPriceArsChange(200000);
     component.isUsdAutoCalc.set(true);
     fixture.detectChanges();
 
     expect(component.reqForm.priceUsd).toBe(200);
 
     const loadDraftSpy = vi.spyOn(component, 'loadDraft');
-    rateSignal.set(1000);
+    rateSignal.set(2000);
     fixture.detectChanges();
 
-    expect(component.reqForm.priceUsd).toBe(280);
+    expect(component.reqForm.priceUsd).toBe(100);
     expect(loadDraftSpy).not.toHaveBeenCalled();
   });
 

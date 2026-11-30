@@ -135,12 +135,34 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
   it('should format and validate form.controls.date when both endpoints form a valid stay', () => {
     component.checkInDate.set('2026-12-10');
     component.checkOutDate.set('2026-12-13');
-    (component as any).syncLodgingDateForm();
+    component.syncLodgingDateForm();
 
     expect(component.isCheckOutValid()).toBe(true);
     expect(component.selectedNights()).toBe(3);
     expect(component.form.controls.date.value).toBe('2026-12-10 al 2026-12-13 (3 noches)');
     expect(component.form.controls.date.valid).toBe(true);
+  });
+
+  it('should recalculate unavailableNights and clear stale errors when participants count changes', () => {
+    const store = TestBed.inject(ProviderStoreService);
+    vi.spyOn(store, 'isStayAvailable').mockImplementation((_, __, ___, participants) => {
+      if (participants > 2) {
+        return { available: false, unavailableNights: ['2026-12-10'] };
+      }
+      return { available: true, unavailableNights: [] };
+    });
+
+    component.checkInDate.set('2026-12-10');
+    component.checkOutDate.set('2026-12-13');
+    component.form.controls.participants.setValue(4);
+
+    expect(component.form.controls.date.errors?.['unavailableNights']).toEqual(['2026-12-10']);
+    expect(component.submitError()).toContain('2026-12-10');
+
+    component.form.controls.participants.setValue(2);
+
+    expect(component.form.controls.date.errors).toBeNull();
+    expect(component.submitError()).toBeNull();
   });
 
   it('should block submit() and set submitError when stay dates are incomplete or invalid', async () => {
@@ -498,7 +520,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
 
     // Total is calculated from stay dates or base price (e.g., 45000 * 2 nights = 90000)
     expect(component.total()).toBeGreaterThan(0);
-    const expectedUsd = Math.round(component.total() / (component.usdExchangeRate() || 1400));
+    const expectedUsd = Math.round(component.total() / (component.usdExchangeRate() || 1000));
     expect(component.totalUsd()).toBe(expectedUsd);
 
     const compiled = fixture.nativeElement as HTMLElement;

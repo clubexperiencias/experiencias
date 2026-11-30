@@ -3800,7 +3800,7 @@ mat-icon.arrow-icon {
   border: 1px solid hsla(0, 0%, 100%, 0.1);
   border-radius: 2px;
   overflow: hidden;
-  align-items: center;
+  align-items: stretch;
   padding-right: 1.2rem;
   transition: var(--transition-fast);
 }
@@ -3828,6 +3828,7 @@ mat-icon.arrow-icon {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  min-height: 22px;
 }
 
 .activity-status {
@@ -3838,8 +3839,10 @@ mat-icon.arrow-icon {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  padding: 0.2rem 0.55rem;
+  padding: 0 0.55rem 0 0;
+  margin: 0;
   border-radius: 2px;
+  line-height: 1.2;
 }
 
 .activity-status.completada {
@@ -3879,8 +3882,11 @@ mat-icon.arrow-icon {
 .activity-actions {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   align-items: flex-end;
   gap: 0.6rem;
+  padding: 0.8rem 0;
+  box-sizing: border-box;
 }
 
 .receipt-btn {
@@ -3906,6 +3912,10 @@ mat-icon.arrow-icon {
   font-size: 0.82rem;
   font-weight: 700;
   color: #fff;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
 }
 
 /* ==========================================================================

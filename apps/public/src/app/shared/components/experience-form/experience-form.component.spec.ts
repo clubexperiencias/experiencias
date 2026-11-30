@@ -83,15 +83,15 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(el.textContent).toContain('~$65 USD');
     });
 
-    it('should fall back to 1400 if rate is non-positive or non-finite', () => {
+    it('should fall back to 1000 if rate is non-positive or non-finite', () => {
       component.usdExchangeRate = Infinity;
-      expect(component.currentUsdRate()).toBe(1400);
+      expect(component.currentUsdRate()).toBe(1000);
 
       component.usdExchangeRate = 0;
-      expect(component.currentUsdRate()).toBe(1400);
+      expect(component.currentUsdRate()).toBe(1000);
 
       component.usdExchangeRate = -500;
-      expect(component.currentUsdRate()).toBe(1400);
+      expect(component.currentUsdRate()).toBe(1000);
     });
   });
 
@@ -612,6 +612,109 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.activeMpInfo().connected).toBe(true);
       expect(component.activeMpInfo().collectorId).toBe('CLUB_MP_OFICIAL');
       expect(el.textContent).toContain('Acreditación instantánea a la cuenta oficial del Club');
+    });
+  });
+
+  describe('Recurring dates generator', () => {
+    it('should toggle recurring generator open and closed', () => {
+      expect(component.showRecurringGenerator()).toBe(false);
+      component.toggleRecurringGenerator();
+      expect(component.showRecurringGenerator()).toBe(true);
+      component.toggleRecurringGenerator();
+      expect(component.showRecurringGenerator()).toBe(false);
+    });
+
+    it('should select presets correctly', () => {
+      component.selectDayPreset('weekend');
+      expect(component.recurringSelectedDays()).toEqual([6, 0]);
+
+      component.selectDayPreset('fri-sun');
+      expect(component.recurringSelectedDays()).toEqual([5, 6, 0]);
+
+      component.selectDayPreset('weekdays');
+      expect(component.recurringSelectedDays()).toEqual([1, 2, 3, 4, 5]);
+
+      component.selectDayPreset('all');
+      expect(component.recurringSelectedDays()).toEqual([1, 2, 3, 4, 5, 6, 0]);
+    });
+
+    it('should toggle individual day selections', () => {
+      component.recurringSelectedDays.set([6, 0]);
+      component.toggleDay(5); // add Friday
+      expect(component.recurringSelectedDays()).toContain(5);
+
+      component.toggleDay(6); // remove Saturday
+      expect(component.recurringSelectedDays()).not.toContain(6);
+    });
+
+    it('should compute matching preview dates within date range', () => {
+      component.recurringStartDate.set('2026-12-01'); // Tuesday
+      component.recurringEndDate.set('2026-12-14'); // Monday (2 weeks)
+      component.selectDayPreset('weekend'); // Saturdays (6) and Sundays (0)
+
+      const generated = component.previewGeneratedDates();
+      // Saturdays: 2026-12-05, 2026-12-12
+      // Sundays: 2026-12-06, 2026-12-13
+      expect(generated).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13']);
+    });
+
+    it('should merge generated dates into dates signal without duplicates', () => {
+      component.dates.set(['2026-12-05', '2026-12-25']);
+      component.recurringStartDate.set('2026-12-01');
+      component.recurringEndDate.set('2026-12-07');
+      component.selectDayPreset('weekend'); // 2026-12-05, 2026-12-06
+
+      component.applyRecurringDates();
+
+      expect(component.dates()).toEqual(['2026-12-05', '2026-12-06', '2026-12-25']);
+      expect(component.showRecurringGenerator()).toBe(false);
+    });
+
+    it('should clear all dates when clearAllDates is confirmed', () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      component.dates.set(['2026-12-01', '2026-12-02']);
+      component.clearAllDates();
+      expect(component.dates()).toEqual([]);
+    });
+  });
+
+  describe('Portal adaptation & consistency', () => {
+    it('should adapt adminSaveButtonLabel according to form status and create mode', () => {
+      component.mode = 'admin';
+      component.isCreateMode = true;
+      component.form.controls.status.setValue('publicada');
+      expect(component.adminSaveButtonLabel()).toBe('Publicar Experiencia en la Web');
+
+      component.form.controls.status.setValue('borrador');
+      expect(component.adminSaveButtonLabel()).toBe('Guardar como Borrador');
+
+      component.form.controls.status.setValue('oculta');
+      expect(component.adminSaveButtonLabel()).toBe('Guardar como Oculta / Pausada');
+
+      component.isCreateMode = false;
+      component.form.controls.status.setValue('publicada');
+      expect(component.adminSaveButtonLabel()).toBe('Guardar y Publicar en la Web');
+
+      component.form.controls.status.setValue('oculta');
+      expect(component.adminSaveButtonLabel()).toBe('Guardar Cambios (Pausada)');
+    });
+
+    it('should compute providerProfileLink', () => {
+      expect(component.providerProfileLink()).toBeDefined();
+      expect(typeof component.providerProfileLink()).toBe('string');
+    });
+
+    it('should display section 1 legend adapted to portal mode', () => {
+      component.mode = 'provider';
+      fixture.detectChanges();
+      let el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('1. Información General');
+      expect(el.textContent).not.toContain('1. Información General & Ruta Web');
+
+      component.mode = 'admin';
+      fixture.detectChanges();
+      el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('1. Información General & Ruta Web');
     });
   });
 });

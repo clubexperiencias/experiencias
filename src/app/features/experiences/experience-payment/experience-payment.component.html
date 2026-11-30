@@ -150,51 +150,39 @@
                 </div>
 
                 @if (isLodging()) {
-                  <fieldset class="pay-fieldset pay-lodging-dates-card">
-                    <legend class="pay-label">Fechas de Check-in (Entrada) y Check-out (Salida)</legend>
-                    <div class="lodging-stay-grid">
-                      <div class="lodging-date-input-group">
-                        <label for="lodging-check-in" class="lodging-date-lbl">
-                          <span>📅 Check-in (Entrada)</span>
-                          <span class="lodging-time-badge">A partir de las 14:00 hs</span>
-                        </label>
-                        <input
-                          id="lodging-check-in"
-                          type="date"
-                          class="pay-input pay-date-native"
-                          [min]="todayIso"
-                          [value]="checkInDate()"
-                          (change)="onCheckInInput($any($event.target).value)"
-                          required
-                        />
-                      </div>
-
-                      <div class="lodging-date-input-group">
-                        <label for="lodging-check-out" class="lodging-date-lbl">
-                          <span>📅 Check-out (Salida)</span>
-                          <span class="lodging-time-badge">Hasta las 10:00 hs</span>
-                        </label>
-                        <input
-                          id="lodging-check-out"
-                          type="date"
-                          class="pay-input pay-date-native"
-                          [min]="minCheckOutDate()"
-                          [value]="checkOutDate()"
-                          (change)="onCheckOutInput($any($event.target).value)"
-                          required
-                        />
-                      </div>
+                <fieldset class="pay-fieldset pay-lodging-dates-card">
+                  <legend class="pay-label">Fechas de Check-in (Entrada) y Check-out (Salida)</legend>
+                  <div class="lodging-stay-grid">
+                    <div class="lodging-date-input-group">
+                      <label for="lodging-check-in" class="lodging-date-lbl">
+                        <span>📅 Check-in (Entrada)</span>
+                        <span class="lodging-time-badge">A partir de las 14:00 hs</span>
+                      </label>
+                      <input id="lodging-check-in" type="date" class="pay-input pay-date-native" [min]="todayIso"
+                        [value]="checkInDate()" (change)="onCheckInInput($any($event.target).value)" required />
                     </div>
 
-                    <div class="lodging-nights-banner">
-                      <div class="nights-pill">
-                        🌙 Estadía: <strong>{{ selectedNights() }} {{ selectedNights() === 1 ? 'noche' : 'noches' }}</strong>
-                      </div>
-                      <div class="nights-calc">
-                        {{ selectedNights() }} × {{ exp.priceArs | ars }} = <strong>{{ subtotal() | ars }}</strong>
-                      </div>
+                    <div class="lodging-date-input-group">
+                      <label for="lodging-check-out" class="lodging-date-lbl">
+                        <span>📅 Check-out (Salida)</span>
+                        <span class="lodging-time-badge">Hasta las 10:00 hs</span>
+                      </label>
+                      <input id="lodging-check-out" type="date" class="pay-input pay-date-native"
+                        [min]="minCheckOutDate()" [value]="checkOutDate()"
+                        (change)="onCheckOutInput($any($event.target).value)" required />
                     </div>
-                  </fieldset>
+                  </div>
+
+                  <div class="lodging-nights-banner">
+                    <div class="nights-pill">
+                      🌙 Estadía: <strong>{{ selectedNights() }} {{ selectedNights() === 1 ? 'noche' : 'noches'
+                        }}</strong>
+                    </div>
+                    <div class="nights-calc">
+                      {{ selectedNights() }} × {{ exp.priceArs | ars }} = <strong>{{ subtotal() | ars }}</strong>
+                    </div>
+                  </div>
+                </fieldset>
                 } @else {
                 <fieldset class="pay-fieldset">
                   <legend class="pay-label">Fecha de salida</legend>
@@ -220,26 +208,13 @@
                       }
                     </button>
                     } @empty {
-                    @if (hasNoFixedDates()) {
                     <div class="pay-no-dates-card">
                       <div class="pay-no-dates-info">
                         <strong>Salidas con fecha a convenir</strong>
-                        <p>Podés reservar tu experiencia ahora mismo y coordinar la fecha luego.</p>
+                        <p>Podés abonar tu reserva ahora mismo y coordinar la fecha luego directamente con el prestador.
+                        </p>
                       </div>
                     </div>
-                    } @else {
-                    <div class="pay-no-dates-card">
-                      <div class="pay-no-dates-info">
-                        <strong>No hay salidas programadas disponibles</strong>
-                        <p>Las fechas para esta experiencia se encuentran completas o cerradas. Podés consultar próximas
-                          aperturas por WhatsApp.</p>
-                      </div>
-                      <a [href]="whatsAppInquiryUrl()" target="_blank" rel="noopener noreferrer"
-                        class="pay-no-dates-wa-btn">
-                        <span>Consultar Próximas Fechas por WhatsApp</span>
-                      </a>
-                    </div>
-                    }
                     }
                   </div>
                   @if (
@@ -256,13 +231,8 @@
                 <div class="pay-field pay-packs-field">
                   <span class="pay-label">Elegí tu tarifa o pack promocional</span>
                   <div class="pay-packs-grid">
-                    <button
-                      type="button"
-                      class="pay-pack-card"
-                      [class.is-selected]="!selectedPricingPack()"
-                      [disabled]="submitting()"
-                      (click)="selectPricingPack(null)"
-                    >
+                    <button type="button" class="pay-pack-card" [class.is-selected]="!selectedPricingPack()"
+                      [disabled]="submitting()" (click)="selectPricingPack(null)">
                       <div class="pack-card-top">
                         <strong class="pack-card-title">Tarifa Individual</strong>
                         <span class="pack-card-price">{{ exp.priceArs | ars }}</span>
@@ -271,24 +241,22 @@
                     </button>
 
                     @for (pack of availablePacksForSelectedDate(); track pack.id) {
-                    <button
-                      type="button"
-                      class="pay-pack-card is-promo"
+                    <button type="button" class="pay-pack-card is-promo"
                       [class.is-selected]="selectedPricingPack()?.id === pack.id"
                       [disabled]="submitting() || (!hasNoFixedDates() && seatsForSelectedDate() < pack.seats)"
-                      (click)="selectPricingPack(pack)"
-                    >
+                      (click)="selectPricingPack(pack)">
                       <div class="pack-card-top">
                         <strong class="pack-card-title">{{ pack.label }}</strong>
                         <span class="pack-card-price">{{ pack.totalPriceArs | ars }}</span>
                       </div>
                       <div class="pack-card-bottom">
-                        <span class="pack-card-meta">Válido para {{ pack.seats }} {{ pack.seats === 1 ? 'persona' : 'personas' }}</span>
-                        @if (!hasNoFixedDates() && seatsForSelectedDate() < pack.seats) {
-                        <span class="pack-card-warn">Requiere disponibilidad para {{ pack.seats }} personas</span>
-                        } @else if (getPackSavingsArs(pack) > 0) {
-                        <span class="pack-card-save">Ahorrás {{ getPackSavingsArs(pack) | ars }}</span>
-                        }
+                        <span class="pack-card-meta">Válido para {{ pack.seats }} {{ pack.seats === 1 ? 'persona' :
+                          'personas' }}</span>
+                        @if (!hasNoFixedDates() && seatsForSelectedDate() < pack.seats) { <span class="pack-card-warn">
+                          Requiere disponibilidad para {{ pack.seats }} personas</span>
+                          } @else if (getPackSavingsArs(pack) > 0) {
+                          <span class="pack-card-save">Ahorrás {{ getPackSavingsArs(pack) | ars }}</span>
+                          }
                       </div>
                     </button>
                     }
@@ -302,14 +270,21 @@
                   </label>
                   @if (selectedPricingPack(); as activePack) {
                   <div class="pay-pack-locked-seats">
-                    <strong>Pase para {{ activePack.seats }} {{ activePack.seats === 1 ? (isLodging() ? 'huésped' : 'persona') : (isLodging() ? 'huéspedes' : 'personas') }}</strong>
+                    <strong>Pase para {{ activePack.seats }} {{ activePack.seats === 1 ? (isLodging() ? 'huésped' :
+                      'persona') : (isLodging() ? 'huéspedes' : 'personas') }}</strong>
                     <span>({{ activePack.label }} - total por la estadía)</span>
                   </div>
                   } @else {
-                  <select id="pay-participants" class="pay-input pay-select-plain" formControlName="participants">
+                  <select
+                    id="pay-participants"
+                    class="pay-input pay-select-plain"
+                    formControlName="participants"
+                    (change)="onParticipantsChange()"
+                  >
                     @for (n of participantOptions(); track n) {
                     <option [ngValue]="n">
-                      {{ n }} {{ isLodging() ? (n === 1 ? 'huésped' : 'huéspedes') : (n === 1 ? 'persona' : 'personas') }}
+                      {{ n }} {{ isLodging() ? (n === 1 ? 'huésped' : 'huéspedes') : (n === 1 ? 'persona' : 'personas')
+                      }}
                     </option>
                     }
                   </select>
@@ -572,7 +547,8 @@
                     <dd>
                       {{
                       isLodging() && checkInDate() && checkOutDate()
-                      ? (checkInDate() | fecha: 'corta') + ' al ' + (checkOutDate() | fecha: 'corta') + ' (' + selectedNights() + (selectedNights() === 1 ? ' noche)' : ' noches)')
+                      ? (checkInDate() | fecha: 'corta') + ' al ' + (checkOutDate() | fecha: 'corta') + ' (' +
+                      selectedNights() + (selectedNights() === 1 ? ' noche)' : ' noches)')
                       : (form.controls.date.value ? (form.controls.date.value | fecha: 'larga') : 'A elegir')
                       }}
                     </dd>
@@ -588,7 +564,8 @@
                   </div>
                   <div>
                     <dt>{{ isLodging() ? 'Huéspedes incluidos' : 'Personas que asisten' }}</dt>
-                    <dd>{{ activePack.seats }} {{ activePack.seats === 1 ? (isLodging() ? 'huésped' : 'persona') : (isLodging() ? 'huéspedes' : 'personas') }}</dd>
+                    <dd>{{ activePack.seats }} {{ activePack.seats === 1 ? (isLodging() ? 'huésped' : 'persona') :
+                      (isLodging() ? 'huéspedes' : 'personas') }}</dd>
                   </div>
                   @if (getPackSavingsArs(activePack) > 0) {
                   <div class="pay-discount-line">
@@ -608,7 +585,8 @@
                   </div>
                   <div>
                     <dt>Huéspedes</dt>
-                    <dd>{{ form.controls.participants.value }} {{ form.controls.participants.value === 1 ? 'huésped' : 'huéspedes' }}</dd>
+                    <dd>{{ form.controls.participants.value }} {{ form.controls.participants.value === 1 ? 'huésped' :
+                      'huéspedes' }}</dd>
                   </div>
                   } @else {
                   <div>
@@ -659,7 +637,8 @@
                 <button type="button" class="cta-primary-btn pay-submit pay-mp-btn"
                   [disabled]="submitting() || form.invalid" (click)="submitMercadoPago()"
                   style="color: #ffffff !important;">
-                  <span style="color: #ffffff !important;">{{ submitting() ? 'Iniciando Mercado Pago...' : 'Pagar con Mercado Pago' }}</span>
+                  <span style="color: #ffffff !important;">{{ submitting() ? 'Iniciando Mercado Pago...' : 'Pagar con
+                    Mercado Pago' }}</span>
                 </button>
                 } @else {
                 <button type="submit" class="cta-primary-btn cta-blue-btn pay-submit"
@@ -670,11 +649,12 @@
                 <p id="pay-submit-hint" class="pay-hint">
                   {{
                   paymentMethod() === 'mercadopago'
-                  ? (form.valid ? 'Hacé clic para abonar de forma protegida.' : 'Completá la fecha y tus
-                  datos para habilitar el pago.')
+                  ? (form.valid ? 'Hacé clic para abonar de forma protegida.' : (hasNoFixedDates() ? 'Completá tus datos
+                  para habilitar el pago.' : 'Completá la fecha y tus datos para habilitar el pago.'))
                   : (canSubmit()
                   ? 'Podés consultar el estado de tu reserva en cualquier momento desde tu perfil.'
-                  : 'Completá la fecha, tus datos y cargá el comprobante para habilitar el envío.')
+                  : (hasNoFixedDates() ? 'Completá tus datos y cargá el comprobante para habilitar el envío.' :
+                  'Completá la fecha, tus datos y cargá el comprobante para habilitar el envío.'))
                   }}
                 </p>
               </div>

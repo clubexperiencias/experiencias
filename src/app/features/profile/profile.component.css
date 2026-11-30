@@ -1208,7 +1208,7 @@
   border-radius: 0;
   overflow: hidden;
   transition: all 0.25s ease;
-  align-items: center;
+  align-items: stretch;
   height: 190px;
   min-height: 190px;
 }
@@ -1218,6 +1218,135 @@
   background-color: #779a9a !important;
   background: #779a9a !important;
   box-shadow: 0 8px 20px rgba(139, 186, 186, 0.2);
+}
+
+/* ==========================================================================
+  Loader y Estados de Historial de Actividades
+   ========================================================================== */
+.activities-header-loading-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-gold, #ffd42a);
+  background: rgba(255, 212, 42, 0.1);
+  border: 1px solid rgba(255, 212, 42, 0.3);
+  padding: 0.25rem 0.55rem;
+  border-radius: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mini-spinner {
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgba(255, 212, 42, 0.2);
+  border-top-color: var(--color-gold, #ffd42a);
+  border-radius: 50%;
+  animation: spinActivities 0.8s linear infinite;
+  display: inline-block;
+}
+
+.activities-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 3rem 1.5rem;
+  background: rgba(255, 212, 42, 0.04);
+  border: 1px dashed rgba(255, 212, 42, 0.28);
+  border-radius: 2px;
+  color: #ffffff;
+  margin-bottom: 0.75rem;
+}
+
+.activities-loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255, 212, 42, 0.2);
+  border-top-color: var(--color-gold, #ffd42a);
+  border-radius: 50%;
+  animation: spinActivities 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spinActivities {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.activities-loading-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.activities-loading-text strong {
+  font-size: 0.98rem;
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.activities-loading-text span {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.activities-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2.25rem 1.5rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  margin-bottom: 0.75rem;
+  gap: 0.4rem;
+}
+
+.empty-state-icon {
+  font-size: 2rem;
+  margin-bottom: 0.25rem;
+}
+
+.empty-state-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.empty-state-subtitle {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0 0 0.85rem 0;
+  max-width: 440px;
+  line-height: 1.4;
+}
+
+.btn-explore-catalog {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.25rem;
+  background: rgba(255, 212, 42, 0.15);
+  border: 1px solid var(--color-gold, #ffd42a);
+  border-radius: 2px;
+  color: var(--color-gold, #ffd42a);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-explore-catalog:hover {
+  background: var(--color-gold, #ffd42a);
+  color: #0b0704;
 }
 
 /* ==========================================================================
@@ -1315,26 +1444,37 @@
   align-items: center;
   gap: 0.65rem;
   margin-bottom: 0.65rem;
+  min-height: 22px;
 }
 
 .activity-status {
+  display: inline-flex;
+  align-items: center;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  padding: 0.15rem 0.45rem;
+  padding: 0 0.45rem 0 0 !important;
+  margin: 0 !important;
   border-radius: 2px;
+  line-height: 1.2;
 }
 
 .activity-status.completada {
   color: var(--color-gold);
-  background: rgba(255, 212, 42, 0.15);
-  border: 1px solid rgba(255, 212, 42, 0.45);
+  background: transparent;
+  border: none;
 }
 
 .activity-status.confirmada {
   color: var(--color-gold);
-  background: rgba(255, 212, 42, 0.15);
-  border: 1px solid rgba(255, 212, 42, 0.35);
+  background: transparent;
+  border: none;
+}
+
+.activity-status.pendiente_pago {
+  color: #fb923c;
+  background: transparent;
+  border: none;
 }
 
 .activity-region {
@@ -1390,17 +1530,22 @@
 .activity-actions {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   align-items: flex-end;
   gap: 0.6rem;
-  padding-right: 1.2rem;
+  padding: 1.15rem 1.2rem;
   border-left: 1px solid hsla(0, 0%, 100%, 0.08);
-  padding-left: 1.2rem;
+  box-sizing: border-box;
 }
 
 .receipt-amount-hint {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-gold);
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2;
 }
 
 .receipt-btn {
@@ -2035,38 +2180,45 @@
 
 .btn-save-testimonial {
   display: flex;
-  width: 100%;
   align-items: center;
   justify-content: center;
-  margin-left: 0;
-  background: #d99b00;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 212, 42, 0.4);
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.85rem 1.4rem;
+  box-sizing: border-box;
+  background: var(--color-gold);
+  border: none;
   border-radius: 2px;
-  padding: 0.85rem 1.6rem;
+  color: #ffffff !important;
   font-family: var(--font-sans);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(217, 155, 0, 0.3);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
 }
 
 .btn-save-testimonial span {
   color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .btn-save-testimonial:hover:not(:disabled) {
-  background: #e5ac00;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(217, 155, 0, 0.4);
+  background: var(--color-gold-hover);
+  color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(255, 212, 42, 0.35);
+  transform: none;
+}
+
+.btn-save-testimonial:hover:not(:disabled) span {
+  color: #ffffff !important;
 }
 
 .btn-save-testimonial:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
+  filter: grayscale(0.5);
   transform: none;
 }
 
