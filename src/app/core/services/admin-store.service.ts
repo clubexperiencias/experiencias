@@ -1142,7 +1142,8 @@ export class AdminStoreService {
             createdAt: w.createdAt || w.created_at || new Date().toISOString(),
           }));
 
-          const combined = [...socios, ...waitlistGooglePromoted, ...waitlist];
+          const rawCombined = [...socios, ...waitlistGooglePromoted, ...waitlist];
+          const combined = this.sortMembersDesc(this.ensureMemberPositions(rawCombined));
           this._members.set(combined);
           this.persistMembers(combined);
           this._lastRefreshedAt.set(new Date().toLocaleTimeString('es-AR'));
@@ -1153,7 +1154,7 @@ export class AdminStoreService {
 
         // 2. Fallback de consultas directas a la tabla public.socios (esquema canónico unificado)
         const [sociosRes, paidRows] = await Promise.all([
-          this.supabase.from('socios').select('*').order('position', { ascending: true }),
+          this.supabase.from('socios').select('*').order('created_at', { ascending: false }),
           this.supabase.from('pagos_transferencias' as any).select('email'),
         ]);
 
@@ -1229,7 +1230,8 @@ export class AdminStoreService {
           });
 
         if (!sociosRes.error) {
-          const combined = [...sociosList, ...waitlistOnly];
+          const rawCombined = [...sociosList, ...waitlistOnly];
+          const combined = this.sortMembersDesc(this.ensureMemberPositions(rawCombined));
           // Cuando Supabase está configurado, la fuente de la verdad es Supabase
           this._members.set(combined);
           this.persistMembers(combined);
@@ -2260,19 +2262,68 @@ export class AdminStoreService {
     }
   }
 
+  ensureMemberPositions(members: AdminMember[]): AdminMember[] {
+    const existingPositions = members
+      .map((m) => m.position)
+      .filter((p): p is number => typeof p === 'number' && p > 0 && p < 500);
+    let nextPos = existingPositions.length > 0 ? Math.max(...existingPositions) + 1 : 100;
+
+    return members.map((m) => {
+      const isSocio =
+        m.type === 'socio' ||
+        Boolean(m.googleLinked) ||
+        (m.membershipTier && m.membershipTier !== 'waitlist');
+      const isOutlier = typeof m.position === 'number' && m.position >= 500;
+      if (isSocio && (m.position === undefined || m.position === null || m.position <= 0 || isOutlier)) {
+        const assignedPos = nextPos++;
+        if (isSupabaseConfigured() && this.supabase && m.id) {
+          const table = (this.supabase as any).from?.('socios');
+          if (table && typeof table.update === 'function') {
+            void table
+              .update({
+                position: assignedPos,
+                membership_tier: m.membershipTier === 'waitlist' ? 'emergente' : m.membershipTier,
+              })
+              .eq('id', m.id);
+          }
+        }
+        return {
+          ...m,
+          type: 'socio' as const,
+          position: assignedPos,
+          membershipTier: m.membershipTier === 'waitlist' ? 'emergente' : m.membershipTier,
+        };
+      }
+      return m;
+    });
+  }
+
+  sortMembersDesc(members: AdminMember[]): AdminMember[] {
+    return [...members].sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return (b.position ?? 0) - (a.position ?? 0);
+    });
+  }
+
   private loadStoredMembers(): AdminMember[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.adminMembersCache);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
+      const filtered = parsed.filter(
         (m) =>
           m &&
           !['soc-100', 'soc-101', 'soc-102', 'soc-103', 'wl-201', 'wl-202', 'wl-203'].includes(
             m.id,
           ),
       );
+      const withPositions = this.ensureMemberPositions(filtered);
+      return this.sortMembersDesc(withPositions);
     } catch {
       return [];
     }

@@ -718,7 +718,7 @@ BEGIN
 
   SELECT COALESCE(MAX(position), 99) + 1 INTO v_next_pos
   FROM public.socios
-  WHERE position IS NOT NULL AND position < 10000;
+  WHERE position IS NOT NULL AND position < 500;
 
   PERFORM setval('public.socios_position_seq', v_next_pos, true);
 
@@ -871,11 +871,11 @@ CREATE TRIGGER socios_before_insert_link_auth
   BEFORE INSERT ON public.socios
   FOR EACH ROW EXECUTE FUNCTION public.link_socio_to_existing_auth_user();
 
--- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist
+-- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist o que tengan Google vinculado
 CREATE OR REPLACE FUNCTION public.assign_socio_position()
 RETURNS TRIGGER AS $$
 BEGIN
-  IF NEW.membership_tier <> 'waitlist' AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+  IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
     NEW.position := public.get_next_socio_position();
   END IF;
   RETURN NEW;
@@ -885,6 +885,12 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS socios_before_insert_assign_position ON public.socios;
 CREATE TRIGGER socios_before_insert_assign_position
   BEFORE INSERT ON public.socios
+  FOR EACH ROW
+  EXECUTE FUNCTION public.assign_socio_position();
+
+DROP TRIGGER IF EXISTS socios_before_update_assign_position ON public.socios;
+CREATE TRIGGER socios_before_update_assign_position
+  BEFORE UPDATE ON public.socios
   FOR EACH ROW
   EXECUTE FUNCTION public.assign_socio_position();
 
@@ -2013,10 +2019,10 @@ BEGIN
       v_check_date := p_date;
     END IF;
 
-    IF p_date = 'A coordinar' THEN
+    IF p_date ~* '^A coordinar' THEN
       IF NOT (
         (v_dates IS NULL OR jsonb_array_length(v_dates) = 0)
-        AND v_dates_on_request IS TRUE
+        OR v_dates_on_request IS TRUE
       ) THEN
         RETURN jsonb_build_object(
           'status', 'invalid_date',
@@ -2031,7 +2037,7 @@ BEGIN
     END IF;
 
     -- Validar si la fecha está bloqueada manualmente en alojamiento_disponibilidad
-    IF p_date <> 'A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
+    IF p_date !~* '^A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
       IF EXISTS (
         SELECT 1 FROM public.alojamiento_disponibilidad
         WHERE experience_id = p_experience_id
@@ -2046,7 +2052,7 @@ BEGIN
     END IF;
 
     -- Validar si el slot específico de fecha está cerrado o tiene cupo diferenciado
-    IF p_date <> 'A coordinar' AND v_date_slots IS NOT NULL AND jsonb_array_length(v_date_slots) > 0 THEN
+    IF p_date !~* '^A coordinar' AND v_date_slots IS NOT NULL AND jsonb_array_length(v_date_slots) > 0 THEN
       FOR v_slot IN SELECT * FROM jsonb_array_elements(v_date_slots)
       LOOP
         IF (v_slot ->> 'date') = v_check_date THEN
@@ -2088,6 +2094,28 @@ BEGIN
                 FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
                 WHERE wd::integer = EXTRACT(DOW FROM p_date::date)::integer
               ) INTO v_pack_date_valid;
+            END IF;
+          ELSIF p_date ~* '^A coordinar' THEN
+            IF v_pack_has_dates THEN
+              v_pack_date_valid := false;
+            ELSIF v_pack_has_weekdays THEN
+              IF p_date ~* 'lunes\s*a\s*viernes' OR p_date ~* 'd[ií]as?\s*h[aá]biles?' THEN
+                SELECT EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
+                  WHERE wd::integer IN (1, 2, 3, 4, 5)
+                ) INTO v_pack_date_valid;
+              ELSIF p_date ~* 'fin(es)?\s*de\s*semana' THEN
+                SELECT EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
+                  WHERE wd::integer IN (0, 6)
+                ) INTO v_pack_date_valid;
+              ELSE
+                v_pack_date_valid := true;
+              END IF;
+            ELSE
+              v_pack_date_valid := true;
             END IF;
           END IF;
 
@@ -2177,7 +2205,7 @@ BEGIN
     v_expected_discount := COALESCE(p_discount_ars, 0);
   END IF;
 
-  IF p_date <> 'A coordinar' AND NOT v_is_stay THEN
+  IF p_date !~* '^A coordinar' AND NOT v_is_stay THEN
     SELECT COALESCE(SUM(participants), 0) INTO v_reserved
     FROM public.pagos_transferencias
     WHERE experience_id = p_experience_id
@@ -2484,6 +2512,28 @@ BEGIN
     RAISE EXCEPTION 'Acceso denegado: solo administradores activos pueden acceder a la nómina';
   END IF;
 
+  -- Auto-asignación de posición (# socio) a socios que tengan cuenta Google vinculada o nivel de socio sin posición
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      membership_tier = CASE WHEN s.membership_tier = 'waitlist' THEN 'emergente' ELSE s.membership_tier END,
+      auth_user_id = COALESCE(s.auth_user_id, u.id),
+      updated_at = now()
+  FROM auth.users u
+  WHERE (s.auth_user_id = u.id OR LOWER(TRIM(s.email)) = LOWER(TRIM(u.email)))
+    AND s.position IS NULL;
+
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.membership_tier <> 'waitlist'
+    AND s.position IS NULL;
+
+  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.position >= 500;
+
   -- Socios oficiales:
   SELECT COALESCE(
     jsonb_agg(
@@ -2514,7 +2564,7 @@ BEGIN
         'experiencesOther', s.experiences_other,
         'createdAt', s.created_at
       )
-      ORDER BY s.position ASC NULLS LAST, s.created_at DESC
+      ORDER BY s.created_at DESC, s.position DESC NULLS LAST
     ),
     '[]'::jsonb
   ) INTO v_socios
@@ -2659,6 +2709,28 @@ BEGIN
     RAISE EXCEPTION 'Acceso denegado: solo administradores activos pueden acceder a la nómina';
   END IF;
 
+  -- Auto-asignación de posición (# socio) a socios que tengan cuenta Google vinculada o nivel de socio sin posición
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      membership_tier = CASE WHEN s.membership_tier = 'waitlist' THEN 'emergente' ELSE s.membership_tier END,
+      auth_user_id = COALESCE(s.auth_user_id, u.id),
+      updated_at = now()
+  FROM auth.users u
+  WHERE (s.auth_user_id = u.id OR LOWER(TRIM(s.email)) = LOWER(TRIM(u.email)))
+    AND s.position IS NULL;
+
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.membership_tier <> 'waitlist'
+    AND s.position IS NULL;
+
+  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.position >= 500;
+
   -- Socios oficiales:
   SELECT COALESCE(
     jsonb_agg(
@@ -2689,7 +2761,7 @@ BEGIN
         'experiencesOther', s.experiences_other,
         'createdAt', s.created_at
       )
-      ORDER BY s.position ASC NULLS LAST, s.created_at DESC
+      ORDER BY s.created_at DESC, s.position DESC NULLS LAST
     ),
     '[]'::jsonb
   ) INTO v_socios

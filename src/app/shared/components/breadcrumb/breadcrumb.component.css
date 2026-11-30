@@ -364,6 +364,7 @@
 /* Volver atrás posicionado a la izquierda */
 .desktop-floating-back-btn {
   left: 1.85rem;
+  z-index: 2500;
 }
 
 /* Soporte técnico posicionado a la derecha */
@@ -413,6 +414,7 @@
   .desktop-floating-back-btn {
     left: 1rem;
     right: auto;
+    z-index: 2500;
   }
 
   .desktop-floating-support-btn {

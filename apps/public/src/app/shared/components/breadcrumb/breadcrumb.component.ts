@@ -1,4 +1,4 @@
-import { Component, input, signal, inject, OnInit } from '@angular/core';
+import { Component, input, output, signal, inject, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MenuCardComponent, RECOMMENDED_CARD } from './menu-card/menu-card.component';
@@ -38,6 +38,8 @@ export class BreadcrumbComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly items = input<BreadcrumbItem[]>([]);
+  readonly backAction = input<(() => boolean | void) | null>(null);
+  readonly back = output<void>();
   readonly activeMobileIndex = signal<number | null>(null);
   readonly isHoverSuppressed = signal(false);
   private mobileTimer: ReturnType<typeof setTimeout> | null = null;
@@ -365,6 +367,18 @@ export class BreadcrumbComponent implements OnInit {
   }
 
   goBack(): void {
+    const customAction = this.backAction();
+    if (customAction) {
+      const handled = customAction();
+      if (handled !== false) {
+        return;
+      }
+    }
+    this.back.emit();
+    this.performDefaultGoBack();
+  }
+
+  performDefaultGoBack(): void {
     const list = this.items();
     // 1. Navegar al paso jerárquico anterior en el breadcrumb que tenga URL definida
     if (list && list.length > 1) {
