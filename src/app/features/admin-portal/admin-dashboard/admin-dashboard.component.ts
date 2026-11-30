@@ -3701,6 +3701,7 @@ export class AdminDashboardComponent {
     const exps = typeof this.webExperiences === 'function' ? this.webExperiences() : (this.experienceService.publishedExperiences?.() || this.experienceService.experiences?.() || []);
     const members = typeof this.store.members === 'function' ? this.store.members() : [];
     const localFavs = typeof this.favoritesService?.favoriteSlugs === 'function' ? this.favoritesService.favoriteSlugs() : [];
+    const expFavs = typeof this.store.experienceFavorites === 'function' ? this.store.experienceFavorites() : [];
 
     const publishedExperiences = exps.filter(
       (e) => (e.status === 'publicada' || (e.status !== 'oculta' && !e.status)) && !e.deletedAt && !(e as any).isSoftDeleted,
@@ -3723,6 +3724,35 @@ export class AdminDashboardComponent {
             candidateKeys.add(e.slug.trim().toLowerCase());
           }
         }
+        if (e.id) {
+          const stripped = e.id.trim().toLowerCase().replace(/^exp-/, '');
+          candidateKeys.add(stripped);
+          candidateKeys.add(`exp-${stripped}`);
+        }
+        if (e.slug) {
+          const stripped = e.slug.trim().toLowerCase().replace(/^exp-/, '');
+          candidateKeys.add(stripped);
+          candidateKeys.add(`exp-${stripped}`);
+        }
+
+        // Deduplicación e identificación de socios exactamente igual que en AdminExperiencesComponent
+        const seen = new Set<string>();
+        let registeredFavoritesCount = 0;
+
+        for (const row of expFavs) {
+          const rowExpId = String(row.experience_id || '').trim().toLowerCase();
+          if (candidateKeys.has(rowExpId)) {
+            const socioId = row.socio_id ? String(row.socio_id).trim() : '';
+            const socioEmail = String(row.socio_email || '').toLowerCase().trim();
+            const uniqueKey = socioEmail || socioId || (row as any).id;
+            if (uniqueKey && !seen.has(uniqueKey)) {
+              seen.add(uniqueKey);
+              if (socioEmail) seen.add(socioEmail);
+              if (socioId) seen.add(socioId);
+              registeredFavoritesCount++;
+            }
+          }
+        }
 
         // Contar socios registrados no dados de baja que guardaron la experiencia en su lista de deseos
         let memberWishlistCount = 0;
@@ -3741,6 +3771,17 @@ export class AdminDashboardComponent {
             });
             if (hasMatch) {
               memberWishlistCount++;
+              const mEmail = (m.email || '').toLowerCase().trim();
+              const mId = m.id ? String(m.id).trim() : '';
+              const mKey = mEmail || mId || m.fullName;
+              if (mKey && !seen.has(mKey)) {
+                if ((!mEmail || !seen.has(mEmail)) && (!mId || !seen.has(mId))) {
+                  seen.add(mKey);
+                  if (mEmail) seen.add(mEmail);
+                  if (mId) seen.add(mId);
+                  registeredFavoritesCount++;
+                }
+              }
             }
           }
         }
@@ -3752,6 +3793,7 @@ export class AdminDashboardComponent {
 
         const count = Math.max(
           e.favoritesCount || 0,
+          registeredFavoritesCount,
           memberWishlistCount,
           hasLocalFav ? 1 : 0,
         );
@@ -3880,6 +3922,7 @@ export class AdminDashboardComponent {
     void this.store.loadAllMembers?.();
     void this.store.loadAllSubmissions?.();
     void this.store.loadAllApplications?.();
+    void this.store.loadAllExperienceFavorites?.();
     void this.experienceService.reloadFromSupabase?.();
   }
 

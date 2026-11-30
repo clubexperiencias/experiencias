@@ -29,12 +29,10 @@
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  background: linear-gradient(
-    180deg,
-    rgba(8, 14, 28, 0.2) 0%,
-    rgba(8, 14, 28, 0.26) 50%,
-    rgba(8, 14, 28, 0.32) 100%
-  ) !important;
+  background: linear-gradient(180deg,
+      rgba(8, 14, 28, 0.2) 0%,
+      rgba(8, 14, 28, 0.26) 50%,
+      rgba(8, 14, 28, 0.32) 100%) !important;
   z-index: 1 !important;
   pointer-events: none !important;
 }
@@ -545,6 +543,7 @@ mat-icon.chevron-icon.rotated {
     opacity: 0;
     transform: translateY(16px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -729,6 +728,63 @@ mat-icon.arrow-icon {
   justify-content: center;
 }
 
+.hero-google-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 1rem;
+  width: 100%;
+}
+
+.hero-google-or {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #ffffff;
+  text-transform: lowercase;
+}
+
+.btn-hero-google {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  padding: 0.5rem 1.1rem;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.1);
+}
+
+.btn-hero-google:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 18px rgba(255, 255, 255, 0.28);
+}
+
+.btn-hero-google:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-hero-google:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-hero-google .google-svg {
+  flex-shrink: 0;
+}
+
 .spinner {
   width: 18px;
   height: 18px;
@@ -760,11 +816,11 @@ mat-icon.arrow-icon {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-.error-text + .micro-copy {
+.error-text+.micro-copy {
   margin-top: 0.95rem;
 }
 
-.error-text + .user-active-session-hint {
+.error-text+.user-active-session-hint {
   margin-top: 1.35rem;
 }
 
@@ -862,6 +918,7 @@ mat-icon.arrow-icon {
   from {
     width: 100%;
   }
+
   to {
     width: 0%;
   }
@@ -972,9 +1029,11 @@ mat-icon.arrow-icon {
   .manifesto-card {
     padding: 1.35rem 1.3rem;
   }
+
   .manifesto-title {
     font-size: 1.18rem;
   }
+
   .manifesto-body {
     font-size: 0.88rem;
     line-height: 1.6;
@@ -2042,11 +2101,9 @@ mat-icon.arrow-icon {
 /* Modal Postulación Socio Fundador - Premium Luxury V2 */
 .founder-modal-card {
   max-width: 680px;
-  background: radial-gradient(
-    circle at top right,
-    rgba(255, 212, 42, 0.08) 0%,
-    hsla(220, 24%, 9%, 0.52) 60%
-  );
+  background: radial-gradient(circle at top right,
+      rgba(255, 212, 42, 0.08) 0%,
+      hsla(220, 24%, 9%, 0.52) 60%);
   border: 1px solid rgba(255, 212, 42, 0.35);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.7),
@@ -4302,6 +4359,12 @@ mat-icon.arrow-icon {
     max-width: 395px;
   }
 
+  .hero-google-row {
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 0.85rem;
+  }
+
   .pill-form {
     padding: 0.35rem 0.4rem 0.35rem 1rem;
   }
@@ -4468,6 +4531,7 @@ mat-icon.arrow-icon {
     opacity: 0;
     transform: translateY(-8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -4616,6 +4680,7 @@ mat-icon.arrow-icon {
   from {
     width: 100%;
   }
+
   to {
     width: 0%;
   }
@@ -4626,6 +4691,7 @@ mat-icon.arrow-icon {
     opacity: 0;
     transform: translateY(16px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -4727,13 +4793,16 @@ mat-icon.arrow-icon {
     align-items: stretch;
     gap: 0.75rem;
   }
+
   .fav-toast-banner.is-construction-toast .fav-toast-actions {
     justify-content: stretch;
   }
+
   .fav-toast-banner.is-construction-toast .fav-toast-btn {
     flex: 1;
     justify-content: center;
   }
+
   .fav-toast-banner.is-construction-toast .fav-toast-text {
     max-width: none;
     white-space: normal;

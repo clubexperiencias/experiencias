@@ -307,8 +307,7 @@ export class ExperiencePaymentComponent implements OnInit {
       exp && (
         exp.datesOnRequest ||
         !exp.dates ||
-        exp.dates.length === 0 ||
-        this.dateOptions().length === 0
+        exp.dates.length === 0
       )
     );
   });
@@ -388,6 +387,8 @@ export class ExperiencePaymentComponent implements OnInit {
   });
 
   readonly selectedPricingPackId = signal<string | null>(null);
+  private initializedPricingPackSlug: string | null = null;
+  private userExplicitlyChoseIndividualTariff = false;
 
   readonly availablePacksForSelectedDate = computed<ExperiencePricingPack[]>(() => {
     const exp = this.experience();
@@ -1170,12 +1171,20 @@ export class ExperiencePaymentComponent implements OnInit {
       }
     });
 
-    // Auto-seleccionar pack si la experiencia tiene solo 1 pack promocional o su título/slug lo indica
+    // Auto-seleccionar pack si la experiencia tiene solo 1 pack promocional o su título/slug lo indica (solo durante inicialización)
     effect(() => {
       const exp = this.experience();
       const packs = this.availablePacksForSelectedDate();
       if (!exp || packs.length === 0) return;
-      if (this.selectedPricingPackId() === null) {
+
+      const currentSlug = exp.slug || exp.id || '';
+      if (this.initializedPricingPackSlug !== currentSlug) {
+        this.initializedPricingPackSlug = currentSlug;
+
+        if (this.userExplicitlyChoseIndividualTariff) {
+          return;
+        }
+
         const isPromo = exp.slug.toLowerCase().includes('promo') || exp.title.toLowerCase().includes('promo');
         if (isPromo || packs.length === 1) {
           const packToSelect = packs.find((p) => p.label.toLowerCase().includes('promo')) || packs[0];
@@ -1524,6 +1533,7 @@ export class ExperiencePaymentComponent implements OnInit {
   selectPricingPack(pack: ExperiencePricingPack | null): void {
     if (this.submitting()) return;
     if (!pack) {
+      this.userExplicitlyChoseIndividualTariff = true;
       this.selectedPricingPackId.set(null);
       this.form.controls.participants.setValidators([
         Validators.required,
@@ -1536,6 +1546,7 @@ export class ExperiencePaymentComponent implements OnInit {
       this.form.controls.participants.updateValueAndValidity();
       return;
     }
+    this.userExplicitlyChoseIndividualTariff = false;
     if (!this.hasNoFixedDates() && this.seatsForSelectedDate() < pack.seats) {
       return;
     }
@@ -1544,10 +1555,19 @@ export class ExperiencePaymentComponent implements OnInit {
       const isWeekdayPack = pack.validWeekdays.some((w) => w >= 1 && w <= 5);
       const isWeekendPack = pack.validWeekdays.some((w) => w === 0 || w === 6);
       const curr = (this.form.controls.date.value || '').toLowerCase();
-      if (isWeekdayPack && !curr.includes('lunes a viernes')) {
-        this.form.controls.date.setValue('A coordinar (Lunes a Viernes)');
-      } else if (isWeekendPack && !curr.includes('fin de semana')) {
-        this.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+      const isCurrWeekday = curr.includes('lunes a viernes') || curr.includes('hábiles');
+      const isCurrWeekend = curr.includes('fin de semana') || curr.includes('fines de semana');
+
+      const isCurrentCompatible =
+        (isCurrWeekday && isWeekdayPack) ||
+        (isCurrWeekend && isWeekendPack);
+
+      if (!isCurrentCompatible) {
+        if (isWeekdayPack) {
+          this.form.controls.date.setValue('A coordinar (Lunes a Viernes)');
+        } else if (isWeekendPack) {
+          this.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+        }
       }
     }
 

@@ -81,6 +81,35 @@ VALUES
   ('admin@experiencias.club', 'Administrador Experiencias', 'superadmin', true)
 ON CONFLICT (email) DO NOTHING;
 
+-- Funciones auxiliares para verificar administradores activos sin recursión RLS
+CREATE OR REPLACE FUNCTION public.is_active_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.administradores
+    WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+      AND active = true
+  );
+$$;
+
+-- Alias retrocompatible
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT public.is_active_admin();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+
 -- 2.4 postulaciones_fundadores (Postulaciones para Socio Fundador)
 CREATE TABLE IF NOT EXISTS public.postulaciones_fundadores (
   id                   UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -720,6 +749,12 @@ BEGIN
   FROM public.socios
   WHERE position IS NOT NULL AND position < 500;
 
+  -- Considerar posiciones ocupadas >= 500 y evitar reutilizar 500 o valores ocupados
+  LOOP
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.socios WHERE position = v_next_pos);
+    v_next_pos := v_next_pos + 1;
+  END LOOP;
+
   PERFORM setval('public.socios_position_seq', v_next_pos, true);
 
   RETURN v_next_pos;
@@ -874,13 +909,66 @@ CREATE TRIGGER socios_before_insert_link_auth
 -- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist o que tengan Google vinculado
 CREATE OR REPLACE FUNCTION public.assign_socio_position()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_jwt_role TEXT;
+  v_is_admin BOOLEAN := false;
+  v_context TEXT := '';
 BEGIN
-  IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
-    NEW.position := public.get_next_socio_position();
+  -- En INSERT, siempre asignar posición si corresponde (no waitlist o con auth_user_id)
+  IF TG_OP = 'INSERT' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
   END IF;
+
+  -- En UPDATE:
+  -- Prevenir la auto-asignación durante actualizaciones de perfil de usuarios no-administradores.
+  -- Preservar la auto-asignación solo en vías autorizadas (sistema interno, service_role, RPCs de registro o administradores).
+  IF auth.jwt() IS NULL THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  v_jwt_role := COALESCE(auth.jwt() ->> 'role', '');
+  IF v_jwt_role = 'service_role' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  GET DIAGNOSTICS v_context = PG_CONTEXT;
+  IF v_context LIKE '%register_socio%' OR v_context LIKE '%activate_socio_pleno%' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  SELECT public.is_active_admin() INTO v_is_admin;
+  IF v_is_admin THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- Usuario no-administrador en actualización de perfil:
+  -- No auto-asignar posición. Si no intentó modificar position (NEW.position es igual a OLD.position o ambos NULL),
+  -- se preserva OLD.position inalterado para permitir actualizaciones como el teléfono.
+  -- Si NEW.position vino alterado por el cliente, se deja para que trg_check_socio_update lo rechace.
+  IF NEW.position IS NULL AND OLD.position IS NULL THEN
+    NEW.position := NULL;
+  ELSIF NEW.position IS NOT DISTINCT FROM OLD.position THEN
+    NEW.position := OLD.position;
+  END IF;
+
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS socios_before_insert_assign_position ON public.socios;
 CREATE TRIGGER socios_before_insert_assign_position
@@ -1182,28 +1270,42 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_exp_id TEXT;
+  v_exp_key TEXT;
+  v_resolved_exp_id TEXT;
+  v_resolved_exp_slug TEXT;
   v_count INTEGER;
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    v_exp_id := OLD.experience_id;
+    v_exp_key := OLD.experience_id;
   ELSE
-    v_exp_id := NEW.experience_id;
+    v_exp_key := NEW.experience_id;
   END IF;
 
-  IF v_exp_id IS NOT NULL THEN
-    PERFORM 1
+  IF v_exp_key IS NOT NULL AND TRIM(v_exp_key) <> '' THEN
+    -- Resolver ID canónico y slug de la experiencia en public.experiencias
+    SELECT id, slug INTO v_resolved_exp_id, v_resolved_exp_slug
     FROM public.experiencias
-    WHERE id = v_exp_id
-    FOR UPDATE;
+    WHERE id = v_exp_key
+       OR LOWER(slug) = LOWER(v_exp_key)
+       OR id = 'exp-' || v_exp_key
+       OR LOWER(slug) = LOWER(REPLACE(v_exp_key, 'exp-', ''))
+    LIMIT 1;
 
-    SELECT COUNT(*)::INTEGER INTO v_count
-    FROM public.experiencias_favoritas
-    WHERE experience_id = v_exp_id;
+    IF v_resolved_exp_id IS NOT NULL THEN
+      -- Contar socios únicos que guardaron la experiencia bajo cualquiera de sus identificadores/slugs
+      SELECT COUNT(DISTINCT LOWER(TRIM(COALESCE(socio_email, socio_id::text, id::text))))::INTEGER
+      INTO v_count
+      FROM public.experiencias_favoritas
+      WHERE experience_id = v_resolved_exp_id
+         OR experience_id = v_exp_key
+         OR (v_resolved_exp_slug IS NOT NULL AND LOWER(experience_id) = LOWER(v_resolved_exp_slug))
+         OR LOWER(experience_id) = LOWER(REPLACE(v_resolved_exp_id, 'exp-', ''))
+         OR LOWER(experience_id) = LOWER('exp-' || REPLACE(v_resolved_exp_id, 'exp-', ''));
 
-    UPDATE public.experiencias
-    SET favorites_count = v_count
-    WHERE id = v_exp_id;
+      UPDATE public.experiencias
+      SET favorites_count = v_count
+      WHERE id = v_resolved_exp_id;
+    END IF;
   END IF;
 
   RETURN NULL;
@@ -3102,11 +3204,13 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT COUNT(*)::INTEGER INTO v_total_favs
+  SELECT COUNT(DISTINCT LOWER(TRIM(COALESCE(socio_email, socio_id::text, id::text))))::INTEGER INTO v_total_favs
   FROM public.experiencias_favoritas
   WHERE experience_id = v_resolved_exp_id
      OR experience_id = p_experience_id
-     OR (v_resolved_exp_slug IS NOT NULL AND experience_id = v_resolved_exp_slug);
+     OR (v_resolved_exp_slug IS NOT NULL AND LOWER(experience_id) = LOWER(v_resolved_exp_slug))
+     OR LOWER(experience_id) = LOWER(REPLACE(v_resolved_exp_id, 'exp-', ''))
+     OR LOWER(experience_id) = LOWER('exp-' || REPLACE(v_resolved_exp_id, 'exp-', ''));
 
   -- Actualizar el contador en la tabla de experiencias si existe
   UPDATE public.experiencias
@@ -3735,6 +3839,19 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION public.is_active_admin() TO anon, authenticated;
+
+-- Alias retrocompatible
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT public.is_active_admin();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Admins can view admin_access" ON public.administradores;
 DROP POLICY IF EXISTS "Users can view own admin_access" ON public.administradores;

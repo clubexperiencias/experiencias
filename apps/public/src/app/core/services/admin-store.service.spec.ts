@@ -1172,5 +1172,45 @@ describe('AdminStoreService - Provider Status Update Flow', () => {
       expect(result[0].position).toBe(104);
       expect(result[1].position).toBe(105);
     });
+
+    it('should consider occupied positions >= 500 and not reuse 500 when reached during allocation', () => {
+      const input: any[] = [
+        { id: 'soc-1', type: 'socio', position: 499, googleLinked: true },
+        { id: 'non-socio-reserved', type: 'waitlist', position: 500, googleLinked: false, membershipTier: 'waitlist' },
+        { id: 'soc-new', type: 'socio', position: null, googleLinked: true, membershipTier: 'emergente' },
+      ];
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(499);
+      expect(result[1].position).toBe(500);
+      expect(result[2].position).toBe(501);
+    });
+
+    it('should consume and handle direct-table position update error and revert in-memory state', async () => {
+      const updateSpy = vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: { message: 'Database write error' } }),
+      });
+      (adminStore as any).supabase = {
+        from: (table: string) => {
+          if (table === 'socios') return { update: updateSpy };
+          return {};
+        },
+      };
+
+      const input: any[] = [
+        { id: 'soc-failed', type: 'socio', position: 660, googleLinked: true, membershipTier: 'emergente' },
+      ];
+
+      (adminStore as any)._members.set([{ ...input[0] }]);
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(100);
+
+      // Wait for promise microtasks to settle
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const memberInStore = adminStore.members().find((m) => m.id === 'soc-failed');
+      expect(memberInStore?.position).toBe(660);
+    });
   });
 });

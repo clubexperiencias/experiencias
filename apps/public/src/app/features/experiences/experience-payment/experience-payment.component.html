@@ -208,36 +208,46 @@
                       }
                     </button>
                     } @empty {
-                    @if (openDateOptions().length > 1) {
-                    <div class="pay-open-dates-wrapper">
-                      <div class="pay-open-dates-banner">
-                        <strong>Salidas con fecha a convenir</strong>
-                        <p>Elegí la opción de pase según los días en que realizarás la actividad. Luego coordinás el día
-                          exacto con el prestador.</p>
-                      </div>
-                      <div class="pay-open-options-grid">
-                        @for (opt of openDateOptions(); track opt.id) {
-                        <button type="button" class="pay-date-tile pay-open-date-tile"
-                          [class.is-selected]="form.controls.date.value === opt.value" [class.is-promo]="opt.isPromo"
-                          [attr.aria-pressed]="form.controls.date.value === opt.value"
-                          (click)="selectOpenDateOption(opt.value)">
-                          <span class="pay-date-day">{{ opt.title }}</span>
-                          <span class="pay-date-seats">{{ opt.subtitle }}</span>
-                          @if (opt.promoTag) {
-                          <span class="pay-date-promo-tag">{{ opt.promoTag }}</span>
+                    @if (hasNoFixedDates()) {
+                      @if (openDateOptions().length > 1) {
+                      <div class="pay-open-dates-wrapper">
+                        <div class="pay-open-dates-banner">
+                          <strong>Salidas con fecha a convenir</strong>
+                          <p>Elegí la opción de pase según los días en que realizarás la actividad. Luego coordinás el día
+                            exacto con el prestador.</p>
+                        </div>
+                        <div class="pay-open-options-grid">
+                          @for (opt of openDateOptions(); track opt.id) {
+                          <button type="button" class="pay-date-tile pay-open-date-tile"
+                            [class.is-selected]="form.controls.date.value === opt.value" [class.is-promo]="opt.isPromo"
+                            [disabled]="submitting()"
+                            [attr.aria-pressed]="form.controls.date.value === opt.value"
+                            (click)="selectOpenDateOption(opt.value)">
+                            <span class="pay-date-day">{{ opt.title }}</span>
+                            <span class="pay-date-seats">{{ opt.subtitle }}</span>
+                            @if (opt.promoTag) {
+                            <span class="pay-date-promo-tag">{{ opt.promoTag }}</span>
+                            }
+                          </button>
                           }
-                        </button>
-                        }
+                        </div>
                       </div>
-                    </div>
+                      } @else {
+                      <div class="pay-no-dates-card">
+                        <div class="pay-no-dates-info">
+                          <strong>Salidas con fecha a convenir</strong>
+                          <p>Podés abonar tu reserva ahora mismo y coordinar la fecha luego directamente con el prestador.
+                          </p>
+                        </div>
+                      </div>
+                      }
                     } @else {
-                    <div class="pay-no-dates-card">
-                      <div class="pay-no-dates-info">
-                        <strong>Salidas con fecha a convenir</strong>
-                        <p>Podés abonar tu reserva ahora mismo y coordinar la fecha luego directamente con el prestador.
-                        </p>
+                      <div class="pay-no-dates-card">
+                        <div class="pay-no-dates-info">
+                          <strong>No hay fechas disponibles próximas</strong>
+                          <p>Esta experiencia no cuenta con salidas programadas en este momento.</p>
+                        </div>
                       </div>
-                    </div>
                     }
                     }
                   </div>

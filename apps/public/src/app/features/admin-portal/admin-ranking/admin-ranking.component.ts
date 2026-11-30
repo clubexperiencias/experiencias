@@ -1615,6 +1615,46 @@ export class AdminRankingComponent {
       }
     }
 
+    // Complementar con favoritos registrados en experiencias_favoritas
+    const expFavs = typeof (this.adminStore as any).experienceFavorites === 'function'
+      ? (this.adminStore as any).experienceFavorites()
+      : [];
+    const seenExpFavSocio = new Set<string>();
+
+    for (const row of expFavs) {
+      const k = String(row.experience_id || '').trim().toLowerCase();
+      if (!k || isExcludedSurveyKey(k)) continue;
+      const socioEmail = String(row.socio_email || '').trim().toLowerCase();
+      const socioId = String(row.socio_id || '').trim();
+      const uniqueKey = `${k}:${socioEmail || socioId || (row as any).id}`;
+      if (!seenExpFavSocio.has(uniqueKey)) {
+        seenExpFavSocio.add(uniqueKey);
+        const matchedMember = members.find((m) => {
+          if (socioId && m.id === socioId) return true;
+          if (socioEmail && m.email && m.email.toLowerCase().trim() === socioEmail) return true;
+          return false;
+        });
+        if (
+          matchedMember &&
+          (matchedMember.membershipTier === 'waitlist' ||
+            matchedMember.membershipTier === 'dado_de_baja' ||
+            (matchedMember as any).type === 'waitlist')
+        ) {
+          continue;
+        }
+        const socioKey = socioEmail || socioId;
+        if (
+          socioKey &&
+          matchedMember &&
+          Array.isArray(matchedMember.experiencesWishlist) &&
+          matchedMember.experiencesWishlist.some((w: any) => String(w || '').trim().toLowerCase() === k)
+        ) {
+          continue;
+        }
+        countsMap.set(k, (countsMap.get(k) || 0) + 1);
+      }
+    }
+
     // Agregar favoritos locales si no están en members
     for (const fav of localFavs) {
       if (fav && !isExcludedSurveyKey(fav) && !countsMap.has(fav)) {

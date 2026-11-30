@@ -80,10 +80,23 @@ export class NewsletterService {
   private readonly baseWaitlistCount = 100;
 
   private calculateNextSocioPosition(): number {
-    const existing = this._entries()
+    const occupied = new Set(
+      this._entries()
+        .map((e) => e.position)
+        .filter((p): p is number => typeof p === 'number' && p > 0),
+    );
+    const basePositions = this._entries()
       .map((e) => e.position)
       .filter((p): p is number => typeof p === 'number' && p > 0 && p < 500);
-    return existing.length > 0 ? Math.max(...existing) + 1 : this.baseWaitlistCount;
+
+    let candidate = Math.max(
+      this.baseWaitlistCount,
+      basePositions.length > 0 ? Math.max(...basePositions) + 1 : this.baseWaitlistCount,
+    );
+    while (occupied.has(candidate)) {
+      candidate++;
+    }
+    return candidate;
   }
 
   readonly isSupabaseConnected = signal<boolean>(isSupabaseConfigured());

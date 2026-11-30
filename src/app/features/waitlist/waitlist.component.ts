@@ -373,6 +373,10 @@ export class WaitlistComponent implements OnInit {
     this.profileSaved.set(false);
   }
 
+  async signInGoogle(): Promise<void> {
+    await this.newsletter.signInWithGoogle('/socios/emergentes');
+  }
+
   async submit(): Promise<void> {
     const cleanEmail = this.email().trim().toLowerCase();
     if (!cleanEmail || this.newsletter.isLoading()) return;

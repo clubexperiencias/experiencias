@@ -442,6 +442,29 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     expect(testComponent.form.controls.participants.value).toBe(2);
     expect(testComponent.total()).toBe(16000);
 
+    // Explicit choice of individual tariff must not be overridden by auto-selection effect
+    testComponent.selectPricingPack(null);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()).toBeNull();
+    testComponent.form.controls.participants.setValue(1);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()).toBeNull();
+    expect(testComponent.form.controls.participants.value).toBe(1);
+    expect(testComponent.total()).toBe(16000);
+
+    // Setting 2 participants with individual tariff calculates 2 * priceArs = 32000
+    testComponent.form.controls.participants.setValue(2);
+    testFixture.detectChanges();
+    expect(testComponent.total()).toBe(32000);
+
+    // Re-selecting the promo pack explicitly should restore pack price
+    const promoPack = testComponent.availablePacksForSelectedDate()[0];
+    testComponent.selectPricingPack(promoPack);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()?.id).toBe('pack-2x1');
+    expect(testComponent.form.controls.participants.value).toBe(2);
+    expect(testComponent.total()).toBe(16000);
+
     // Switching to weekend mode
     testComponent.selectOpenDateOption('A coordinar (Fines de semana y feriados)');
     expect(testComponent.availablePacksForSelectedDate().length).toBe(0);
@@ -460,5 +483,74 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     });
     testComponent.receiptFile.set(new File(['dummy'], 'recibo.jpg', { type: 'image/jpeg' }));
     expect(testComponent.canSubmit()).toBe(true);
+
+    // Verify open-date tiles in DOM when user is authenticated and auth is ready
+    testComponent.authReady.set(true);
+    testComponent.checkoutMember.set({ id: 'm-1', email: 'test@example.com' } as any);
+    testFixture.detectChanges();
+
+    const openDateButtons = testFixture.nativeElement.querySelectorAll('.pay-open-date-tile');
+    expect(openDateButtons.length).toBe(2);
+    expect(openDateButtons[0].disabled).toBe(false);
+
+    testComponent.submitting.set(true);
+    testFixture.detectChanges();
+    expect(openDateButtons[0].disabled).toBe(true);
+    expect(openDateButtons[1].disabled).toBe(true);
+  });
+
+  it('should preserve compatible weekday or weekend date selection when selecting a pack with [1, 6] validWeekdays', () => {
+    const mixedPackExp: Experience = {
+      id: 'exp-mixed-pack',
+      slug: 'cabana-del-valle',
+      title: 'Paseo en kayak',
+      category: 'expediciones',
+      priceArs: 15000,
+      dates: [],
+      pricingPacks: [
+        {
+          id: 'pack-mixed',
+          label: 'Pack Mixto',
+          seats: 2,
+          totalPriceArs: 25000,
+          validWeekdays: [1, 6],
+          active: true,
+        },
+      ],
+      status: 'publicada',
+      providerId: 'prov-kayak',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(mixedPackExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(mixedPackExp);
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testFixture.detectChanges();
+
+    const mixedPack = mixedPackExp.pricingPacks![0];
+
+    // 1. Current date option is weekend: selecting pack should preserve weekend option
+    testComponent.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+    testComponent.selectPricingPack(mixedPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Fines de semana y feriados)');
+
+    // 2. Current date option is weekday: selecting pack should preserve weekday option
+    testComponent.form.controls.date.setValue('A coordinar (Lunes a Viernes)');
+    testComponent.selectPricingPack(mixedPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
+
+    // 3. For a weekday-only pack ([1, 2, 3]), selecting it from weekend should change to weekday
+    const weekdayOnlyPack = {
+      ...mixedPack,
+      id: 'pack-weekday-only',
+      validWeekdays: [1, 2, 3],
+    };
+    testComponent.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+    testComponent.selectPricingPack(weekdayOnlyPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
   });
 });

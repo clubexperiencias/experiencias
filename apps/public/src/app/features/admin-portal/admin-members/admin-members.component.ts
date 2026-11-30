@@ -2107,7 +2107,7 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
         padding: 0.55rem 0.85rem;
         background: rgba(255, 95, 0, 0.15);
         border: 1px solid rgba(255, 95, 0, 0.4);
-        color: #ff5f00;
+        color: #ffffff;
         font-size: 0.8rem;
         font-weight: 600;
         border-radius: 4px;
@@ -2465,15 +2465,30 @@ export class AdminMembersComponent implements OnInit {
 
   /**
    * Determina la siguiente posición única disponible para un socio.
-   * Utiliza 100 como base inicial o el entero inmediatamente superior a la posición máxima registrada.
+   * Utiliza 100 como base inicial o el entero inmediatamente superior a la posición máxima registrada,
+   * omitiendo valores ocupados por otros socios para garantizar unicidad.
    */
   allocateNextPosition(excludeId?: string): number {
-    const existingPositions = this.store
+    const otherMembers = this.store
       .members()
-      .filter((m) => (!excludeId || m.id !== excludeId) && (m.position ?? 0) < 500)
+      .filter((m) => !excludeId || m.id !== excludeId);
+
+    const occupied = new Set(
+      otherMembers
+        .map((m) => m.position)
+        .filter((pos): pos is number => typeof pos === 'number' && pos > 0),
+    );
+
+    const basePositions = otherMembers
+      .filter((m) => (m.position ?? 0) < 500)
       .map((m) => m.position)
       .filter((pos): pos is number => typeof pos === 'number' && pos > 0);
-    return existingPositions.length > 0 ? Math.max(...existingPositions) + 1 : 100;
+
+    let candidate = Math.max(100, basePositions.length > 0 ? Math.max(...basePositions) + 1 : 100);
+    while (occupied.has(candidate)) {
+      candidate++;
+    }
+    return candidate;
   }
 
   normalizeSelectedMemberPosition(): void {
@@ -2551,7 +2566,7 @@ export class AdminMembersComponent implements OnInit {
       try {
         let targetPosition = m.position;
         if (!targetPosition || targetPosition <= 0) {
-          targetPosition = this.allocateNextPosition();
+          targetPosition = this.allocateNextPosition(m.id);
         }
 
         const res = await this.store.updateMemberProfile(m.id, {

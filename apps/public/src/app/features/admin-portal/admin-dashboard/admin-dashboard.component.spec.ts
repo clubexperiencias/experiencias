@@ -19,6 +19,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       members: signal([]),
       submissions: signal([]),
       applications: signal([]),
+      experienceFavorites: signal([]),
       pendingApplications: signal([]),
       pendingApplicationCount: signal(0),
       pendingExperienceRequestsCount: signal(1),
@@ -38,6 +39,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       loadAllMembers: vi.fn().mockResolvedValue(undefined),
       loadAllSubmissions: vi.fn().mockResolvedValue(undefined),
       loadAllApplications: vi.fn().mockResolvedValue(undefined),
+      loadAllExperienceFavorites: vi.fn().mockResolvedValue(undefined),
     };
 
     const expSignal = signal<any[]>([]);
@@ -210,6 +212,40 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       const trekkingRow = top.find((r) => r.slug === 'trekking-valle');
       expect(kayakRow?.favoritesCount).toBe(1);
       expect(trekkingRow?.favoritesCount).toBe(1);
+    });
+
+    it('should reflect 15 favorites from direct table when catalog favoritesCount is outdated (e.g. 2)', () => {
+      mockExpService.experiences.set([
+        {
+          id: 'exp-promo-2x1-hidropedales-kayaks',
+          slug: 'promo-2x1-hidropedales-kayaks',
+          title: 'Promo 2x1 hidropedales y kayaks',
+          status: 'publicada',
+          favoritesCount: 2, // Outdated database value
+        },
+      ]);
+
+      mockStore.experienceFavorites.set(
+        Array.from({ length: 15 }, (_, i) => ({
+          experience_id: i % 2 === 0 ? 'promo-2x1-hidropedales-kayaks' : 'exp-promo-2x1-hidropedales-kayaks',
+          socio_email: `socio${i}@test.com`,
+          socio_id: `socio-uuid-${i}`,
+        }))
+      );
+
+      mockStore.members.set([
+        {
+          id: 'socio-uuid-0',
+          email: 'socio0@test.com',
+          membershipTier: 'activo',
+          type: 'socio',
+          experiencesWishlist: ['promo-2x1-hidropedales-kayaks'],
+        },
+      ]);
+
+      const top = component.topFavoritedExperiences();
+      const kayakRow = top.find((r) => r.slug === 'promo-2x1-hidropedales-kayaks');
+      expect(kayakRow?.favoritesCount).toBe(15);
     });
   });
 

@@ -3118,9 +3118,12 @@ export class ProviderStoreService {
         }
       }
     } else {
-      if (input.date === 'A coordinar') {
+      const isCoordinationDate =
+        input.date === 'A coordinar' ||
+        (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+      if (isCoordinationDate) {
         const allowsOnRequest = Boolean(
-          experience.datesOnRequest &&
+          experience.datesOnRequest ||
           (!experience.dates || experience.dates.length === 0)
         );
         if (!allowsOnRequest) {
@@ -3142,14 +3145,42 @@ export class ProviderStoreService {
       ? (experience.pricingPacks || []).find((p) => p.id === input.pricingPackId)
       : undefined;
     if (input.pricingPackId) {
-      const validForDate =
-        selectedPack &&
-        (experience.dates.length === 0 || input.date === 'A coordinar'
-          ? selectedPack.active !== false &&
-          selectedPack.seats >= 1 &&
-          (!selectedPack.validDates || selectedPack.validDates.length === 0) &&
-          (!selectedPack.validWeekdays || selectedPack.validWeekdays.length === 0)
-          : isPricingPackValidForDate(selectedPack, input.date));
+      const isCoordinationDate =
+        input.date === 'A coordinar' ||
+        (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+      const hasNoFixedDates = Boolean(
+        experience.datesOnRequest ||
+        (!experience.dates || experience.dates.length === 0)
+      );
+      const isNoFixedDateMode = hasNoFixedDates || isCoordinationDate;
+
+      const dateStr = typeof input.date === 'string' ? input.date.toLowerCase() : '';
+      const isWeekday = dateStr.includes('lunes a viernes') || dateStr.includes('hábiles');
+      const isWeekend = dateStr.includes('fin de semana') || dateStr.includes('fines de semana');
+
+      let validForDate = false;
+      if (selectedPack) {
+        if (isNoFixedDateMode) {
+          if (
+            selectedPack.active !== false &&
+            selectedPack.seats >= 1 &&
+            (!selectedPack.validDates || selectedPack.validDates.length === 0)
+          ) {
+            if (!Array.isArray(selectedPack.validWeekdays) || selectedPack.validWeekdays.length === 0) {
+              validForDate = true;
+            } else if (isWeekday) {
+              validForDate = selectedPack.validWeekdays.some((w) => w >= 1 && w <= 5);
+            } else if (isWeekend) {
+              validForDate = selectedPack.validWeekdays.some((w) => w === 0 || w === 6);
+            } else {
+              validForDate = true;
+            }
+          }
+        } else {
+          validForDate = isPricingPackValidForDate(selectedPack, checkDate);
+        }
+      }
+
       if (!selectedPack || !validForDate || selectedPack.seats !== input.participants) {
         throw new Error('El pack promocional seleccionado no es válido para esta fecha o cantidad de cupos.');
       }
@@ -3611,9 +3642,12 @@ export class ProviderStoreService {
         }
       }
     } else {
-      if (input.date === 'A coordinar') {
+      const isCoordinationDate =
+        input.date === 'A coordinar' ||
+        (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+      if (isCoordinationDate) {
         const allowsOnRequest = Boolean(
-          experience.datesOnRequest &&
+          experience.datesOnRequest ||
           (!experience.dates || experience.dates.length === 0)
         );
         if (!allowsOnRequest) {
@@ -3641,10 +3675,14 @@ export class ProviderStoreService {
     // Liberar reservas pendientes de Mercado Pago expiradas (> 30 min) antes de validar cupos disponibles
     await this.releaseExpiredMercadoPagoPending(experience.id, input.date);
 
+    const isCoordinationDate =
+      input.date === 'A coordinar' ||
+      (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+
     if (
       !isStay &&
       experience.dates.length > 0 &&
-      input.date !== 'A coordinar' &&
+      !isCoordinationDate &&
       input.participants > this.availableSeats(experience, input.date)
     ) {
       throw new Error('No quedan cupos suficientes para esa fecha.');
