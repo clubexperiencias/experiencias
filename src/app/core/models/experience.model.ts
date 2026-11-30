@@ -153,6 +153,7 @@ export interface Experience {
   notIncluded?: string[];
   dates?: string[];
   datesOnRequest?: boolean;
+  blockBookingWithoutDates?: boolean;
   dateSlots?: {
     date: string;
     capacity?: number;
@@ -187,5 +188,6 @@ export interface Experience {
   mpCollectorId?: string;
   pendingRemoteSync?: boolean;
   favoritesCount?: number;
+  createdAt?: string;
   deletedAt?: string | null;
 }

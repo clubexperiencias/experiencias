@@ -676,6 +676,44 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       component.clearAllDates();
       expect(component.dates()).toEqual([]);
     });
+
+    it('should filter past dates on populateForm and clearPastDates', () => {
+      component.populateForm({
+        id: 'exp-past',
+        title: 'Test Exp',
+        priceArs: 10000,
+        dates: ['2020-01-01', '2020-01-02', '2099-12-31'],
+        pricingPacks: [
+          {
+            id: 'pack-1',
+            label: '2x1',
+            seats: 2,
+            totalPriceArs: 15000,
+            validWeekdays: [],
+            validDates: ['2020-01-01', '2099-12-31'],
+            active: true,
+          },
+        ],
+      } as any);
+
+      expect(component.dates()).toEqual(['2099-12-31']);
+      expect(component.pricingPacks()[0].validDates).toEqual(['2099-12-31']);
+
+      component.dates.set(['2020-05-10', '2099-12-31']);
+      expect(component.hasPastDates()).toBe(true);
+      expect(component.pastDatesCount()).toBe(1);
+
+      component.clearPastDates();
+      expect(component.dates()).toEqual(['2099-12-31']);
+      expect(component.hasPastDates()).toBe(false);
+    });
+
+    it('should reject adding a past date in addDate', () => {
+      component.newDate.set('2020-01-01');
+      component.addDate();
+      expect(component.datesError()).toBe('No podés agregar una fecha anterior a hoy.');
+      expect(component.dates()).not.toContain('2020-01-01');
+    });
   });
 
   describe('Portal adaptation & consistency', () => {
@@ -715,6 +753,23 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       fixture.detectChanges();
       el = fixture.nativeElement as HTMLElement;
       expect(el.textContent).toContain('1. Información General & Ruta Web');
+    });
+
+    it('should toggle and populate blockBookingWithoutDates correctly', () => {
+      component.populateForm({
+        ...component.initialExperience,
+        blockBookingWithoutDates: true,
+      } as any);
+      expect(component.blockBookingWithoutDates()).toBe(true);
+      expect(component.datesOnRequest()).toBe(false);
+
+      component.toggleBlockBookingWithoutDates(false);
+      expect(component.blockBookingWithoutDates()).toBe(false);
+      expect(component.datesOnRequest()).toBe(true);
+
+      component.toggleBlockBookingWithoutDates(true);
+      expect(component.blockBookingWithoutDates()).toBe(true);
+      expect(component.datesOnRequest()).toBe(false);
     });
   });
 });

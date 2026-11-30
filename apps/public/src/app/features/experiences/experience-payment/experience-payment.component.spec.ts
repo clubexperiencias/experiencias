@@ -428,6 +428,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
 
     const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
     const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
     testFixture.detectChanges();
 
     expect(testComponent.hasNoFixedDates()).toBe(true);
@@ -529,6 +530,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
 
     const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
     const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
     testFixture.detectChanges();
 
     const mixedPack = mixedPackExp.pricingPacks![0];
@@ -552,5 +554,86 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     testComponent.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
     testComponent.selectPricingPack(weekdayOnlyPack);
     expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
+  });
+
+  it('should paginate dateOptions by weeks and reveal more on loadMoreWeeks', () => {
+    const dates = [
+      '2099-01-01',
+      '2099-01-03',
+      '2099-01-10',
+      '2099-01-18',
+    ];
+    const paginatedExp = {
+      ...MOCK_LODGING_EXP,
+      category: 'paseos-en-barco' as any,
+      dates,
+    };
+    const expService = TestBed.inject(ExperienceService);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(paginatedExp);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    expect(testComponent.visibleWeeksCount()).toBe(1);
+    expect(testComponent.visibleDateOptions().map((o: any) => o.date)).toEqual(['2099-01-01', '2099-01-03']);
+    expect(testComponent.hasMoreWeeks()).toBe(true);
+
+    testComponent.loadMoreWeeks();
+    expect(testComponent.visibleDateOptions().map((o: any) => o.date)).toEqual(['2099-01-01', '2099-01-03', '2099-01-10']);
+    expect(testComponent.hasMoreWeeks()).toBe(true);
+
+    testComponent.loadMoreWeeks();
+    expect(testComponent.visibleDateOptions().map((o: any) => o.date)).toEqual([
+      '2099-01-01',
+      '2099-01-03',
+      '2099-01-10',
+      '2099-01-18',
+    ]);
+    expect(testComponent.hasMoreWeeks()).toBe(false);
+  });
+
+  it('should block booking, blur payment/data sections, and show provider profile link when blockBookingWithoutDates is true and no dates exist', () => {
+    const blockedExp: Experience = {
+      id: 'exp-blocked-kayak',
+      slug: 'cabana-del-valle',
+      title: 'Kayak Sin Fechas',
+      category: 'expediciones',
+      priceArs: 20000,
+      dates: [],
+      blockBookingWithoutDates: true,
+      status: 'publicada',
+      providerId: 'prov-1',
+      providerSlug: 'guia-aventura',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(blockedExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(blockedExp);
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    expect(testComponent.isBookingBlocked()).toBe(true);
+    expect(testComponent.hasNoFixedDates()).toBe(false);
+    expect(testComponent.canSubmit()).toBe(false);
+    expect(testComponent.providerProfileRoute()).toBe('/prestadores/guia-aventura');
+
+    const el = testFixture.nativeElement as HTMLElement;
+    const blockedNotice = el.querySelector('.pay-no-dates-blocked');
+    expect(blockedNotice).toBeTruthy();
+    expect(blockedNotice?.textContent).toContain('No hay fechas disponibles próximas');
+
+    const providerBtn = el.querySelector('.pay-provider-profile-btn');
+    expect(providerBtn).toBeTruthy();
+    expect(providerBtn?.textContent).toContain('Visitar perfil del prestador');
+
+    const blurredSections = el.querySelectorAll('.pay-section-blurred');
+    expect(blurredSections.length).toBeGreaterThanOrEqual(2);
   });
 });

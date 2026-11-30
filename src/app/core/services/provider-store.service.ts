@@ -72,6 +72,7 @@ export interface ExperienceProposalRequest {
   season: string;
   dates: string;
   datesOnRequest?: boolean;
+  blockBookingWithoutDates?: boolean;
   priceArs: number;
   priceUsd?: number | null;
   promosAndPricing?: string;
@@ -178,6 +179,7 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     capacityPerDate: live.maxSpotsPerGroup,
     dates: live.dates || [],
     datesOnRequest: live.datesOnRequest,
+    blockBookingWithoutDates: live.blockBookingWithoutDates,
     dateSlots: live.dateSlots || [],
     status: live.status,
     coverImage: live.coverImage,
@@ -3122,9 +3124,14 @@ export class ProviderStoreService {
         input.date === 'A coordinar' ||
         (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
       if (isCoordinationDate) {
+        const today = new Date().toISOString().split('T')[0];
+        const hasUpcomingDates =
+          Array.isArray(experience.dates) &&
+          experience.dates.some((d) => d >= today && !this.isDateClosed(experience, d));
         const allowsOnRequest = Boolean(
           experience.datesOnRequest ||
-          (!experience.dates || experience.dates.length === 0)
+          (!experience.dates || experience.dates.length === 0) ||
+          !hasUpcomingDates
         );
         if (!allowsOnRequest) {
           throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');
@@ -3148,9 +3155,14 @@ export class ProviderStoreService {
       const isCoordinationDate =
         input.date === 'A coordinar' ||
         (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+      const today = new Date().toISOString().split('T')[0];
+      const hasUpcomingDates =
+        Array.isArray(experience.dates) &&
+        experience.dates.some((d) => d >= today && !this.isDateClosed(experience, d));
       const hasNoFixedDates = Boolean(
         experience.datesOnRequest ||
-        (!experience.dates || experience.dates.length === 0)
+        (!experience.dates || experience.dates.length === 0) ||
+        !hasUpcomingDates
       );
       const isNoFixedDateMode = hasNoFixedDates || isCoordinationDate;
 
@@ -3646,9 +3658,14 @@ export class ProviderStoreService {
         input.date === 'A coordinar' ||
         (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
       if (isCoordinationDate) {
+        const today = new Date().toISOString().split('T')[0];
+        const hasUpcomingDates =
+          Array.isArray(experience.dates) &&
+          experience.dates.some((d) => d >= today && !this.isDateClosed(experience, d));
         const allowsOnRequest = Boolean(
           experience.datesOnRequest ||
-          (!experience.dates || experience.dates.length === 0)
+          (!experience.dates || experience.dates.length === 0) ||
+          !hasUpcomingDates
         );
         if (!allowsOnRequest) {
           throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');

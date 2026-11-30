@@ -300,15 +300,92 @@ export class ExperiencePaymentComponent implements OnInit {
       });
   });
 
-  readonly hasNoFixedDates = computed(() => {
+  readonly visibleWeeksCount = signal<number>(1);
+
+  readonly visibleDateOptions = computed(() => {
+    const all = this.dateOptions();
+    if (all.length === 0) return [];
+
+    const firstDateStr = all[0].date;
+    const firstDate = new Date(firstDateStr + 'T00:00:00');
+    const weeks = this.visibleWeeksCount();
+    const cutoff = new Date(firstDate.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+    const cutoffIso = cutoff.toISOString().slice(0, 10);
+
+    const selected = this.formValue().date;
+    return all.filter((opt) => opt.date < cutoffIso || opt.date === selected);
+  });
+
+  readonly hasMoreWeeks = computed(() => {
+    const all = this.dateOptions();
+    if (all.length === 0) return false;
+    const visible = this.visibleDateOptions();
+    return visible.length < all.length;
+  });
+
+  loadMoreWeeks(): void {
+    const all = this.dateOptions();
+    if (all.length === 0) return;
+    const firstDate = new Date(all[0].date + 'T00:00:00');
+    let currentWeeks = this.visibleWeeksCount();
+    const prevCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const prevCount = all.filter((d) => d.date < prevCutoff).length;
+
+    while (currentWeeks < 100) {
+      currentWeeks++;
+      const nextCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const nextCount = all.filter((d) => d.date < nextCutoff).length;
+      if (nextCount > prevCount || nextCount >= all.length) {
+        break;
+      }
+    }
+
+    this.visibleWeeksCount.set(currentWeeks);
+  }
+
+  readonly isBookingBlocked = computed(() => {
     if (this.isLodging()) return false;
     const exp = this.experience();
+    if (!exp) return false;
+    const noUpcomingDates = !exp.dates || exp.dates.length === 0 || this.visibleDateOptions().length === 0;
+    if (!noUpcomingDates) return false;
+
+    if (exp.blockBookingWithoutDates === true) return true;
+    return false;
+  });
+
+  readonly providerProfileRoute = computed(() => {
+    const exp = this.experience();
+    if (!exp) return '/prestadores';
+    if (exp.providerSlug) {
+      return `/prestadores/${exp.providerSlug.trim().toLowerCase()}`;
+    }
+    if (exp.providerName) {
+      const slug = exp.providerName
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+      return `/prestadores/${slug}`;
+    }
+    return '/prestadores';
+  });
+
+  readonly hasNoFixedDates = computed(() => {
+    if (this.isLodging()) return false;
+    if (this.isBookingBlocked()) return false;
+    const exp = this.experience();
+    if (!exp) return false;
     return Boolean(
-      exp && (
-        exp.datesOnRequest ||
-        !exp.dates ||
-        exp.dates.length === 0
-      )
+      exp.datesOnRequest ||
+      !exp.dates ||
+      exp.dates.length === 0 ||
+      this.dateOptions().length === 0
     );
   });
 
@@ -806,7 +883,7 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   readonly canSubmit = computed(() => {
-    if (this.submitting()) return false;
+    if (this.submitting() || this.isBookingBlocked()) return false;
     if (this.isLodging()) {
       if (!this.isCheckOutValid() || !this.form.controls.date.value) {
         return false;
@@ -828,6 +905,7 @@ export class ExperiencePaymentComponent implements OnInit {
   });
 
   async submitMercadoPago(): Promise<void> {
+    if (this.isBookingBlocked()) return;
     if (this.hasNoFixedDates()) {
       const currentVal = this.form.controls.date.value;
       if (!currentVal || !currentVal.startsWith('A coordinar')) {
@@ -1322,7 +1400,7 @@ export class ExperiencePaymentComponent implements OnInit {
             if (!verifyRes.ok || !verifyData?.verified || verifyData?.status !== 'approved') {
               this.submitError.set(
                 verifyData?.error ||
-                  'No se pudo verificar la aprobación del pago. Si el importe fue debitado, contactanos para registrar tus cupos.',
+                'No se pudo verificar la aprobación del pago. Si el importe fue debitado, contactanos para registrar tus cupos.',
               );
               return;
             }
@@ -1641,6 +1719,7 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   async submit(): Promise<void> {
+    if (this.isBookingBlocked()) return;
     this.submitError.set(null);
     if (this.hasNoFixedDates()) {
       const currentVal = this.form.controls.date.value;

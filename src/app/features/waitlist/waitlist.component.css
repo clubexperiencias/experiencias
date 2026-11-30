@@ -29,10 +29,12 @@
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  background: linear-gradient(180deg,
-      rgba(8, 14, 28, 0.2) 0%,
-      rgba(8, 14, 28, 0.26) 50%,
-      rgba(8, 14, 28, 0.32) 100%) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 14, 28, 0.2) 0%,
+    rgba(8, 14, 28, 0.26) 50%,
+    rgba(8, 14, 28, 0.32) 100%
+  ) !important;
   z-index: 1 !important;
   pointer-events: none !important;
 }
@@ -543,7 +545,6 @@ mat-icon.chevron-icon.rotated {
     opacity: 0;
     transform: translateY(16px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -751,7 +752,7 @@ mat-icon.arrow-icon {
   gap: 0.55rem;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
+  border-radius: 2px;
   padding: 0.5rem 1.1rem;
   color: #ffffff;
   font-family: var(--font-sans);
@@ -816,11 +817,11 @@ mat-icon.arrow-icon {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-.error-text+.micro-copy {
+.error-text + .micro-copy {
   margin-top: 0.95rem;
 }
 
-.error-text+.user-active-session-hint {
+.error-text + .user-active-session-hint {
   margin-top: 1.35rem;
 }
 
@@ -918,7 +919,6 @@ mat-icon.arrow-icon {
   from {
     width: 100%;
   }
-
   to {
     width: 0%;
   }
@@ -1029,11 +1029,9 @@ mat-icon.arrow-icon {
   .manifesto-card {
     padding: 1.35rem 1.3rem;
   }
-
   .manifesto-title {
     font-size: 1.18rem;
   }
-
   .manifesto-body {
     font-size: 0.88rem;
     line-height: 1.6;
@@ -2101,9 +2099,11 @@ mat-icon.arrow-icon {
 /* Modal Postulación Socio Fundador - Premium Luxury V2 */
 .founder-modal-card {
   max-width: 680px;
-  background: radial-gradient(circle at top right,
-      rgba(255, 212, 42, 0.08) 0%,
-      hsla(220, 24%, 9%, 0.52) 60%);
+  background: radial-gradient(
+    circle at top right,
+    rgba(255, 212, 42, 0.08) 0%,
+    hsla(220, 24%, 9%, 0.52) 60%
+  );
   border: 1px solid rgba(255, 212, 42, 0.35);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.7),
@@ -4531,7 +4531,6 @@ mat-icon.arrow-icon {
     opacity: 0;
     transform: translateY(-8px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -4680,7 +4679,6 @@ mat-icon.arrow-icon {
   from {
     width: 100%;
   }
-
   to {
     width: 0%;
   }
@@ -4691,7 +4689,6 @@ mat-icon.arrow-icon {
     opacity: 0;
     transform: translateY(16px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -4793,16 +4790,13 @@ mat-icon.arrow-icon {
     align-items: stretch;
     gap: 0.75rem;
   }
-
   .fav-toast-banner.is-construction-toast .fav-toast-actions {
     justify-content: stretch;
   }
-
   .fav-toast-banner.is-construction-toast .fav-toast-btn {
     flex: 1;
     justify-content: center;
   }
-
   .fav-toast-banner.is-construction-toast .fav-toast-text {
     max-width: none;
     white-space: normal;

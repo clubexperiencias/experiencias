@@ -474,6 +474,23 @@
   color: #ffffff;
 }
 
+.clear-past-dates-btn {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+  margin-left: auto;
+}
+
+.clear-past-dates-btn:hover {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #f59e0b;
+  color: #ffffff;
+}
+
+.clear-past-dates-btn + .clear-dates-btn {
+  margin-left: 0.5rem;
+}
+
 /* Panel Generador Recurrente */
 .recurring-generator-card {
   margin-top: 0.9rem;
@@ -721,7 +738,7 @@
 }
 
 .preview-status-icon.success {
-  color: #34d399;
+  color: #ffffff;
 }
 
 .preview-status-icon.warning {
@@ -748,6 +765,28 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.recurring-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 1.25rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.recurring-cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
 
 .recurring-apply-btn {
@@ -821,6 +860,13 @@
   height: 1rem;
 }
 
+.dates-on-request-hint {
+  font-size: 0.775rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0.35rem 0 0 1.5rem;
+  line-height: 1.35;
+}
+
 .dates-empty-hint {
   font-size: 0.8125rem;
   color: rgba(255, 255, 255, 0.5);
@@ -849,6 +895,24 @@
   font-weight: 600;
 }
 
+.date-chip.is-past-date {
+  opacity: 0.7;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.chip-past-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.1rem 0.35rem;
+  border-radius: 2px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  margin-left: 0.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .chip-remove {
   background: transparent;
   border: none;
@@ -860,6 +924,35 @@
 }
 
 .chip-remove:hover {
+  color: #ffffff;
+}
+
+.form-dates-load-more-wrap {
+  margin-top: 0.65rem;
+  display: flex;
+  align-items: center;
+}
+
+.form-load-more-dates-btn {
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 0.85rem;
+  font-size: 0.775rem;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.form-load-more-dates-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
   color: #ffffff;
 }
 

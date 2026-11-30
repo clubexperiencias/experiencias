@@ -969,7 +969,7 @@ export class NewsletterService {
               message:
                 atomicPayload?.message ||
                 (atomicPayload?.status === 'already_registered' ||
-                atomicPayload?.status === 'already_registered_email'
+                  atomicPayload?.status === 'already_registered_email'
                   ? 'Ya existe un socio registrado con este correo electrónico. Iniciá sesión para acceder a tu cuenta.'
                   : 'No se pudo completar el registro del socio.'),
             };
@@ -1905,7 +1905,7 @@ export class NewsletterService {
       /* ignore */
     }
     if (this.isSupabaseConnected()) {
-      void this.supabase.auth.signOut().catch(() => {});
+      void this.supabase.auth.signOut().catch(() => { });
     }
   }
 
