@@ -79,6 +79,26 @@ export class NewsletterService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly baseWaitlistCount = 100;
 
+  private calculateNextSocioPosition(): number {
+    const occupied = new Set(
+      this._entries()
+        .map((e) => e.position)
+        .filter((p): p is number => typeof p === 'number' && p > 0),
+    );
+    const basePositions = this._entries()
+      .map((e) => e.position)
+      .filter((p): p is number => typeof p === 'number' && p > 0 && p < 500);
+
+    let candidate = Math.max(
+      this.baseWaitlistCount,
+      basePositions.length > 0 ? Math.max(...basePositions) + 1 : this.baseWaitlistCount,
+    );
+    while (occupied.has(candidate)) {
+      candidate++;
+    }
+    return candidate;
+  }
+
   readonly isSupabaseConnected = signal<boolean>(isSupabaseConfigured());
   readonly lastProspectEmail = signal<string>(this.loadLastProspectEmail());
 
@@ -949,7 +969,7 @@ export class NewsletterService {
               message:
                 atomicPayload?.message ||
                 (atomicPayload?.status === 'already_registered' ||
-                atomicPayload?.status === 'already_registered_email'
+                  atomicPayload?.status === 'already_registered_email'
                   ? 'Ya existe un socio registrado con este correo electrónico. Iniciá sesión para acceder a tu cuenta.'
                   : 'No se pudo completar el registro del socio.'),
             };
@@ -1016,9 +1036,7 @@ export class NewsletterService {
       };
     }
 
-    const position = existingLocal
-      ? existingLocal.position
-      : this.baseWaitlistCount + this._entries().length;
+    const position = existingLocal?.position || this.calculateNextSocioPosition();
 
     const newSocio: WaitlistEntry = {
       id: existingLocal ? existingLocal.id : 'socio_' + Date.now().toString(),
@@ -1299,7 +1317,7 @@ export class NewsletterService {
         message: 'Ya existe un socio registrado con este número de DNI.',
       };
     }
-    const position = existing?.position || this._entries().length + 1;
+    const position = existing?.position || this.calculateNextSocioPosition();
     const today = new Date();
     const durationMonths =
       dto.durationMonths && Number(dto.durationMonths) > 0 ? Number(dto.durationMonths) : null;
@@ -1887,7 +1905,7 @@ export class NewsletterService {
       /* ignore */
     }
     if (this.isSupabaseConnected()) {
-      void this.supabase.auth.signOut().catch(() => {});
+      void this.supabase.auth.signOut().catch(() => { });
     }
   }
 

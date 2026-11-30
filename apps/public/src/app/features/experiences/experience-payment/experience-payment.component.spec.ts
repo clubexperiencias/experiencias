@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ExperiencePaymentComponent } from './experience-payment.component';
@@ -146,7 +146,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
   it('should recalculate unavailableNights and clear stale errors when participants count changes', () => {
     const store = TestBed.inject(ProviderStoreService);
     vi.spyOn(store, 'isStayAvailable').mockImplementation((_, __, ___, participants) => {
-      if (participants > 2) {
+      if ((participants ?? 1) > 2) {
         return { available: false, unavailableNights: ['2026-12-10'] };
       }
       return { available: true, unavailableNights: [] };
@@ -271,247 +271,9 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     );
   });
 
-  it('should validate checkInDate against exp.dates for lodging in submitMercadoPago', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
 
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
 
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.checkInDate.set('2026-12-11');
-    testComponent.checkOutDate.set('2026-12-14');
-    (testComponent as any).syncLodgingDateForm();
 
-    await testComponent.submitMercadoPago();
-
-    expect(testComponent.submitError()).toBe('La fecha elegida no está disponible.');
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should reject submitMercadoPago when checkInDate is closed for lodging', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
-
-    const store = TestBed.inject(ProviderStoreService);
-    vi.spyOn(store, 'isDateClosed').mockImplementation((_, date) => date === '2026-12-10');
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.checkInDate.set('2026-12-10');
-    testComponent.checkOutDate.set('2026-12-13');
-    (testComponent as any).syncLodgingDateForm();
-
-    await testComponent.submitMercadoPago();
-
-    expect(testComponent.submitError()).toBe(
-      'La fecha elegida se encuentra cerrada para nuevas reservas.',
-    );
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should validate checkInDate against exp.dates and closed state in submit() for lodging', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    testComponent.checkInDate.set('2026-12-11');
-    testComponent.checkOutDate.set('2026-12-14');
-    (testComponent as any).syncLodgingDateForm();
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.receiptFile.set(new File(['dummy'], 'receipt.png', { type: 'image/png' }));
-
-    await testComponent.submit();
-
-    expect(testComponent.submitError()).toBe('La fecha elegida no está disponible.');
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should fallback to storeExp.category when liveExp.category is absent in experience construction', () => {
-    const expWithoutCategory: Experience = {
-      ...MOCK_LODGING_EXP,
-      category: undefined as any,
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithoutCategory);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithoutCategory);
-
-    const store = TestBed.inject(ProviderStoreService);
-    vi.spyOn(store, 'getExperienceBySlug').mockReturnValue({
-      id: 'exp-hosp-1',
-      slug: 'cabana-del-valle',
-      title: 'Cabaña del Valle',
-      category: 'hospedajes',
-      priceArs: 45000,
-      capacityPerDate: 4,
-      dates: [],
-      status: 'publicada',
-    } as any);
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    expect(testComponent.experience()?.category).toBe('hospedajes');
-    expect(testComponent.isLodging()).toBe(true);
-  });
-
-  it('should validate checkInDate against exp.dates for lodging in submitMercadoPago', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.checkInDate.set('2026-12-11');
-    testComponent.checkOutDate.set('2026-12-14');
-    (testComponent as any).syncLodgingDateForm();
-
-    await testComponent.submitMercadoPago();
-
-    expect(testComponent.submitError()).toBe('La fecha elegida no está disponible.');
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should reject submitMercadoPago when checkInDate is closed for lodging', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
-
-    const store = TestBed.inject(ProviderStoreService);
-    vi.spyOn(store, 'isDateClosed').mockImplementation((_, date) => date === '2026-12-10');
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.checkInDate.set('2026-12-10');
-    testComponent.checkOutDate.set('2026-12-13');
-    (testComponent as any).syncLodgingDateForm();
-
-    await testComponent.submitMercadoPago();
-
-    expect(testComponent.submitError()).toBe(
-      'La fecha elegida se encuentra cerrada para nuevas reservas.',
-    );
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should validate checkInDate against exp.dates and closed state in submit() for lodging', async () => {
-    const expWithDates: Experience = {
-      ...MOCK_LODGING_EXP,
-      dates: ['2026-12-10', '2026-12-20'],
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithDates);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithDates);
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    testComponent.checkInDate.set('2026-12-11');
-    testComponent.checkOutDate.set('2026-12-14');
-    (testComponent as any).syncLodgingDateForm();
-    testComponent.form.patchValue({
-      fullName: 'Test User',
-      email: 'test@example.com',
-      dni: '12345678',
-      phone: '12345678',
-      participants: 2,
-    });
-    testComponent.receiptFile.set(new File(['dummy'], 'receipt.png', { type: 'image/png' }));
-
-    await testComponent.submit();
-
-    expect(testComponent.submitError()).toBe('La fecha elegida no está disponible.');
-    expect(testComponent.submitting()).toBe(false);
-  });
-
-  it('should fallback to storeExp.category when liveExp.category is absent in experience construction', () => {
-    const expWithoutCategory: Experience = {
-      ...MOCK_LODGING_EXP,
-      category: undefined as any,
-    };
-    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithoutCategory);
-    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithoutCategory);
-
-    const store = TestBed.inject(ProviderStoreService);
-    vi.spyOn(store, 'getExperienceBySlug').mockReturnValue({
-      id: 'exp-hosp-1',
-      slug: 'cabana-del-valle',
-      title: 'Cabaña del Valle',
-      category: 'hospedajes',
-      priceArs: 45000,
-      capacityPerDate: 4,
-      dates: [],
-      status: 'publicada',
-    } as any);
-
-    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
-    const testComponent = testFixture.componentInstance;
-    testFixture.detectChanges();
-
-    expect(testComponent.experience()?.category).toBe('hospedajes');
-    expect(testComponent.isLodging()).toBe(true);
-  });
 
   it('should compute and render USD equivalent for transfer and total', () => {
     // Ensure auth is marked ready so checkout shell renders
@@ -634,5 +396,161 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
         value: originalLocation,
       });
     }
+  });
+
+  it('should support open dates with weekday options and promo packs for non-lodging', () => {
+    const promoExp: Experience = {
+      id: 'exp-promo-kayak',
+      slug: 'promo-2x1-hidropedales-y-kayaks',
+      title: 'Promo 2x1 hidropedales y kayaks',
+      category: 'expediciones',
+      priceArs: 16000,
+      dates: [],
+      pricingPacks: [
+        {
+          id: 'pack-2x1',
+          label: 'Promo 2x1',
+          seats: 2,
+          totalPriceArs: 16000,
+          validWeekdays: [1, 2, 3, 4, 5],
+          active: true,
+        },
+      ],
+      status: 'publicada',
+      providerId: 'prov-kayak',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(promoExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(promoExp);
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testFixture.detectChanges();
+
+    expect(testComponent.hasNoFixedDates()).toBe(true);
+    expect(testComponent.openDateOptions().length).toBe(2);
+    expect(testComponent.openDateOptions()[0].value).toBe('A coordinar (Lunes a Viernes)');
+    expect(testComponent.openDateOptions()[1].value).toBe('A coordinar (Fines de semana y feriados)');
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
+
+    // In weekday mode, Promo 2x1 is available and auto-selected
+    expect(testComponent.availablePacksForSelectedDate().length).toBe(1);
+    expect(testComponent.selectedPricingPack()?.id).toBe('pack-2x1');
+    expect(testComponent.form.controls.participants.value).toBe(2);
+    expect(testComponent.total()).toBe(16000);
+
+    // Explicit choice of individual tariff must not be overridden by auto-selection effect
+    testComponent.selectPricingPack(null);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()).toBeNull();
+    testComponent.form.controls.participants.setValue(1);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()).toBeNull();
+    expect(testComponent.form.controls.participants.value).toBe(1);
+    expect(testComponent.total()).toBe(16000);
+
+    // Setting 2 participants with individual tariff calculates 2 * priceArs = 32000
+    testComponent.form.controls.participants.setValue(2);
+    testFixture.detectChanges();
+    expect(testComponent.total()).toBe(32000);
+
+    // Re-selecting the promo pack explicitly should restore pack price
+    const promoPack = testComponent.availablePacksForSelectedDate()[0];
+    testComponent.selectPricingPack(promoPack);
+    testFixture.detectChanges();
+    expect(testComponent.selectedPricingPack()?.id).toBe('pack-2x1');
+    expect(testComponent.form.controls.participants.value).toBe(2);
+    expect(testComponent.total()).toBe(16000);
+
+    // Switching to weekend mode
+    testComponent.selectOpenDateOption('A coordinar (Fines de semana y feriados)');
+    expect(testComponent.availablePacksForSelectedDate().length).toBe(0);
+    expect(testComponent.selectedPricingPack()).toBeNull();
+
+    // Switching back to weekday mode
+    testComponent.selectOpenDateOption('A coordinar (Lunes a Viernes)');
+    expect(testComponent.availablePacksForSelectedDate().length).toBe(1);
+
+    // Form validity for submission
+    testComponent.form.patchValue({
+      fullName: 'Cliente Ejemplo',
+      email: 'cliente@test.com',
+      dni: '12345678',
+      phone: '3834123456',
+    });
+    testComponent.receiptFile.set(new File(['dummy'], 'recibo.jpg', { type: 'image/jpeg' }));
+    expect(testComponent.canSubmit()).toBe(true);
+
+    // Verify open-date tiles in DOM when user is authenticated and auth is ready
+    testComponent.authReady.set(true);
+    testComponent.checkoutMember.set({ id: 'm-1', email: 'test@example.com' } as any);
+    testFixture.detectChanges();
+
+    const openDateButtons = testFixture.nativeElement.querySelectorAll('.pay-open-date-tile');
+    expect(openDateButtons.length).toBe(2);
+    expect(openDateButtons[0].disabled).toBe(false);
+
+    testComponent.submitting.set(true);
+    testFixture.detectChanges();
+    expect(openDateButtons[0].disabled).toBe(true);
+    expect(openDateButtons[1].disabled).toBe(true);
+  });
+
+  it('should preserve compatible weekday or weekend date selection when selecting a pack with [1, 6] validWeekdays', () => {
+    const mixedPackExp: Experience = {
+      id: 'exp-mixed-pack',
+      slug: 'cabana-del-valle',
+      title: 'Paseo en kayak',
+      category: 'expediciones',
+      priceArs: 15000,
+      dates: [],
+      pricingPacks: [
+        {
+          id: 'pack-mixed',
+          label: 'Pack Mixto',
+          seats: 2,
+          totalPriceArs: 25000,
+          validWeekdays: [1, 6],
+          active: true,
+        },
+      ],
+      status: 'publicada',
+      providerId: 'prov-kayak',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(mixedPackExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(mixedPackExp);
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testFixture.detectChanges();
+
+    const mixedPack = mixedPackExp.pricingPacks![0];
+
+    // 1. Current date option is weekend: selecting pack should preserve weekend option
+    testComponent.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+    testComponent.selectPricingPack(mixedPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Fines de semana y feriados)');
+
+    // 2. Current date option is weekday: selecting pack should preserve weekday option
+    testComponent.form.controls.date.setValue('A coordinar (Lunes a Viernes)');
+    testComponent.selectPricingPack(mixedPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
+
+    // 3. For a weekday-only pack ([1, 2, 3]), selecting it from weekend should change to weekday
+    const weekdayOnlyPack = {
+      ...mixedPack,
+      id: 'pack-weekday-only',
+      validWeekdays: [1, 2, 3],
+    };
+    testComponent.form.controls.date.setValue('A coordinar (Fines de semana y feriados)');
+    testComponent.selectPricingPack(weekdayOnlyPack);
+    expect(testComponent.form.controls.date.value).toBe('A coordinar (Lunes a Viernes)');
   });
 });

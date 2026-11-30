@@ -116,21 +116,24 @@ type StatusFilter = TransferStatus | 'todos';
           <table class="receipts-table">
             <thead>
               <tr>
-                <th>Referencia</th>
+                <th>Estado</th>
                 <th>Socio / Titular</th>
                 <th>Experiencia & Fecha</th>
                 <th>Cupos</th>
                 <th>Importe</th>
                 <th>Comprobante</th>
+                <th>Referencia</th>
                 <th class="col-actions">Acción</th>
               </tr>
             </thead>
             <tbody>
               @for (sub of filteredSubmissions(); track sub.id) {
                 <tr [class.row-rejected]="sub.status === 'rechazado'">
-                  <!-- Referencia -->
+                  <!-- Estado -->
                   <td>
-                    <span class="ref-badge font-mono">{{ sub.reference }}</span>
+                    <span class="status-pill" [attr.data-status]="sub.status">
+                      {{ sub.status | uppercase }}
+                    </span>
                   </td>
 
                   <!-- Socio -->
@@ -211,6 +214,11 @@ type StatusFilter = TransferStatus | 'todos';
                         </div>
                       }
                     </button>
+                  </td>
+
+                  <!-- Referencia (Penúltima columna) -->
+                  <td>
+                    <span class="ref-badge font-mono">{{ sub.reference }}</span>
                   </td>
 
                   <!-- Botón Acción -->
@@ -636,6 +644,35 @@ type StatusFilter = TransferStatus | 'todos';
 
       .font-mono {
         font-family: var(--font-mono, monospace);
+      }
+
+      .status-pill {
+        display: inline-block;
+        padding: 0.2rem 0.5rem;
+        border-radius: 3px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .status-pill[data-status='pendiente'] {
+        color: #fbbf24;
+        background: rgba(245, 158, 11, 0.15);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+      }
+
+      .status-pill[data-status='aprobado'] {
+        color: #34d399;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+      }
+
+      .status-pill[data-status='rechazado'] {
+        color: #fca5a5;
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.35);
       }
 
       .ref-badge {

@@ -81,6 +81,35 @@ VALUES
   ('admin@experiencias.club', 'Administrador Experiencias', 'superadmin', true)
 ON CONFLICT (email) DO NOTHING;
 
+-- Funciones auxiliares para verificar administradores activos sin recursión RLS
+CREATE OR REPLACE FUNCTION public.is_active_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.administradores
+    WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+      AND active = true
+  );
+$$;
+
+-- Alias retrocompatible
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT public.is_active_admin();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+
 -- 2.4 postulaciones_fundadores (Postulaciones para Socio Fundador)
 CREATE TABLE IF NOT EXISTS public.postulaciones_fundadores (
   id                   UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -718,7 +747,13 @@ BEGIN
 
   SELECT COALESCE(MAX(position), 99) + 1 INTO v_next_pos
   FROM public.socios
-  WHERE position IS NOT NULL AND position < 10000;
+  WHERE position IS NOT NULL AND position < 500;
+
+  -- Considerar posiciones ocupadas >= 500 y evitar reutilizar 500 o valores ocupados
+  LOOP
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.socios WHERE position = v_next_pos);
+    v_next_pos := v_next_pos + 1;
+  END LOOP;
 
   PERFORM setval('public.socios_position_seq', v_next_pos, true);
 
@@ -871,20 +906,79 @@ CREATE TRIGGER socios_before_insert_link_auth
   BEFORE INSERT ON public.socios
   FOR EACH ROW EXECUTE FUNCTION public.link_socio_to_existing_auth_user();
 
--- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist
+-- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist o que tengan Google vinculado
 CREATE OR REPLACE FUNCTION public.assign_socio_position()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_jwt_role TEXT;
+  v_is_admin BOOLEAN := false;
+  v_context TEXT := '';
 BEGIN
-  IF NEW.membership_tier <> 'waitlist' AND (NEW.position IS NULL OR NEW.position <= 0) THEN
-    NEW.position := public.get_next_socio_position();
+  -- En INSERT, siempre asignar posición si corresponde (no waitlist o con auth_user_id)
+  IF TG_OP = 'INSERT' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
   END IF;
+
+  -- En UPDATE:
+  -- Prevenir la auto-asignación durante actualizaciones de perfil de usuarios no-administradores.
+  -- Preservar la auto-asignación solo en vías autorizadas (sistema interno, service_role, RPCs de registro o administradores).
+  IF auth.jwt() IS NULL THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  v_jwt_role := COALESCE(auth.jwt() ->> 'role', '');
+  IF v_jwt_role = 'service_role' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  GET DIAGNOSTICS v_context = PG_CONTEXT;
+  IF v_context LIKE '%register_socio%' OR v_context LIKE '%activate_socio_pleno%' THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  SELECT public.is_active_admin() INTO v_is_admin;
+  IF v_is_admin THEN
+    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+      NEW.position := public.get_next_socio_position();
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- Usuario no-administrador en actualización de perfil:
+  -- No auto-asignar posición. Si no intentó modificar position (NEW.position es igual a OLD.position o ambos NULL),
+  -- se preserva OLD.position inalterado para permitir actualizaciones como el teléfono.
+  -- Si NEW.position vino alterado por el cliente, se deja para que trg_check_socio_update lo rechace.
+  IF NEW.position IS NULL AND OLD.position IS NULL THEN
+    NEW.position := NULL;
+  ELSIF NEW.position IS NOT DISTINCT FROM OLD.position THEN
+    NEW.position := OLD.position;
+  END IF;
+
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS socios_before_insert_assign_position ON public.socios;
 CREATE TRIGGER socios_before_insert_assign_position
   BEFORE INSERT ON public.socios
+  FOR EACH ROW
+  EXECUTE FUNCTION public.assign_socio_position();
+
+DROP TRIGGER IF EXISTS socios_before_update_assign_position ON public.socios;
+CREATE TRIGGER socios_before_update_assign_position
+  BEFORE UPDATE ON public.socios
   FOR EACH ROW
   EXECUTE FUNCTION public.assign_socio_position();
 
@@ -1176,28 +1270,42 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_exp_id TEXT;
+  v_exp_key TEXT;
+  v_resolved_exp_id TEXT;
+  v_resolved_exp_slug TEXT;
   v_count INTEGER;
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    v_exp_id := OLD.experience_id;
+    v_exp_key := OLD.experience_id;
   ELSE
-    v_exp_id := NEW.experience_id;
+    v_exp_key := NEW.experience_id;
   END IF;
 
-  IF v_exp_id IS NOT NULL THEN
-    PERFORM 1
+  IF v_exp_key IS NOT NULL AND TRIM(v_exp_key) <> '' THEN
+    -- Resolver ID canónico y slug de la experiencia en public.experiencias
+    SELECT id, slug INTO v_resolved_exp_id, v_resolved_exp_slug
     FROM public.experiencias
-    WHERE id = v_exp_id
-    FOR UPDATE;
+    WHERE id = v_exp_key
+       OR LOWER(slug) = LOWER(v_exp_key)
+       OR id = 'exp-' || v_exp_key
+       OR LOWER(slug) = LOWER(REPLACE(v_exp_key, 'exp-', ''))
+    LIMIT 1;
 
-    SELECT COUNT(*)::INTEGER INTO v_count
-    FROM public.experiencias_favoritas
-    WHERE experience_id = v_exp_id;
+    IF v_resolved_exp_id IS NOT NULL THEN
+      -- Contar socios únicos que guardaron la experiencia bajo cualquiera de sus identificadores/slugs
+      SELECT COUNT(DISTINCT LOWER(TRIM(COALESCE(socio_email, socio_id::text, id::text))))::INTEGER
+      INTO v_count
+      FROM public.experiencias_favoritas
+      WHERE experience_id = v_resolved_exp_id
+         OR experience_id = v_exp_key
+         OR (v_resolved_exp_slug IS NOT NULL AND LOWER(experience_id) = LOWER(v_resolved_exp_slug))
+         OR LOWER(experience_id) = LOWER(REPLACE(v_resolved_exp_id, 'exp-', ''))
+         OR LOWER(experience_id) = LOWER('exp-' || REPLACE(v_resolved_exp_id, 'exp-', ''));
 
-    UPDATE public.experiencias
-    SET favorites_count = v_count
-    WHERE id = v_exp_id;
+      UPDATE public.experiencias
+      SET favorites_count = v_count
+      WHERE id = v_resolved_exp_id;
+    END IF;
   END IF;
 
   RETURN NULL;
@@ -2013,10 +2121,10 @@ BEGIN
       v_check_date := p_date;
     END IF;
 
-    IF p_date = 'A coordinar' THEN
+    IF p_date ~* '^A coordinar' THEN
       IF NOT (
         (v_dates IS NULL OR jsonb_array_length(v_dates) = 0)
-        AND v_dates_on_request IS TRUE
+        OR v_dates_on_request IS TRUE
       ) THEN
         RETURN jsonb_build_object(
           'status', 'invalid_date',
@@ -2031,7 +2139,7 @@ BEGIN
     END IF;
 
     -- Validar si la fecha está bloqueada manualmente en alojamiento_disponibilidad
-    IF p_date <> 'A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
+    IF p_date !~* '^A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
       IF EXISTS (
         SELECT 1 FROM public.alojamiento_disponibilidad
         WHERE experience_id = p_experience_id
@@ -2046,7 +2154,7 @@ BEGIN
     END IF;
 
     -- Validar si el slot específico de fecha está cerrado o tiene cupo diferenciado
-    IF p_date <> 'A coordinar' AND v_date_slots IS NOT NULL AND jsonb_array_length(v_date_slots) > 0 THEN
+    IF p_date !~* '^A coordinar' AND v_date_slots IS NOT NULL AND jsonb_array_length(v_date_slots) > 0 THEN
       FOR v_slot IN SELECT * FROM jsonb_array_elements(v_date_slots)
       LOOP
         IF (v_slot ->> 'date') = v_check_date THEN
@@ -2088,6 +2196,28 @@ BEGIN
                 FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
                 WHERE wd::integer = EXTRACT(DOW FROM p_date::date)::integer
               ) INTO v_pack_date_valid;
+            END IF;
+          ELSIF p_date ~* '^A coordinar' THEN
+            IF v_pack_has_dates THEN
+              v_pack_date_valid := false;
+            ELSIF v_pack_has_weekdays THEN
+              IF p_date ~* 'lunes\s*a\s*viernes' OR p_date ~* 'd[ií]as?\s*h[aá]biles?' THEN
+                SELECT EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
+                  WHERE wd::integer IN (1, 2, 3, 4, 5)
+                ) INTO v_pack_date_valid;
+              ELSIF p_date ~* 'fin(es)?\s*de\s*semana' THEN
+                SELECT EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
+                  WHERE wd::integer IN (0, 6)
+                ) INTO v_pack_date_valid;
+              ELSE
+                v_pack_date_valid := true;
+              END IF;
+            ELSE
+              v_pack_date_valid := true;
             END IF;
           END IF;
 
@@ -2177,7 +2307,7 @@ BEGIN
     v_expected_discount := COALESCE(p_discount_ars, 0);
   END IF;
 
-  IF p_date <> 'A coordinar' AND NOT v_is_stay THEN
+  IF p_date !~* '^A coordinar' AND NOT v_is_stay THEN
     SELECT COALESCE(SUM(participants), 0) INTO v_reserved
     FROM public.pagos_transferencias
     WHERE experience_id = p_experience_id
@@ -2484,6 +2614,28 @@ BEGIN
     RAISE EXCEPTION 'Acceso denegado: solo administradores activos pueden acceder a la nómina';
   END IF;
 
+  -- Auto-asignación de posición (# socio) a socios que tengan cuenta Google vinculada o nivel de socio sin posición
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      membership_tier = CASE WHEN s.membership_tier = 'waitlist' THEN 'emergente' ELSE s.membership_tier END,
+      auth_user_id = COALESCE(s.auth_user_id, u.id),
+      updated_at = now()
+  FROM auth.users u
+  WHERE (s.auth_user_id = u.id OR LOWER(TRIM(s.email)) = LOWER(TRIM(u.email)))
+    AND s.position IS NULL;
+
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.membership_tier <> 'waitlist'
+    AND s.position IS NULL;
+
+  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.position >= 500;
+
   -- Socios oficiales:
   SELECT COALESCE(
     jsonb_agg(
@@ -2514,7 +2666,7 @@ BEGIN
         'experiencesOther', s.experiences_other,
         'createdAt', s.created_at
       )
-      ORDER BY s.position ASC NULLS LAST, s.created_at DESC
+      ORDER BY s.created_at DESC, s.position DESC NULLS LAST
     ),
     '[]'::jsonb
   ) INTO v_socios
@@ -2659,6 +2811,28 @@ BEGIN
     RAISE EXCEPTION 'Acceso denegado: solo administradores activos pueden acceder a la nómina';
   END IF;
 
+  -- Auto-asignación de posición (# socio) a socios que tengan cuenta Google vinculada o nivel de socio sin posición
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      membership_tier = CASE WHEN s.membership_tier = 'waitlist' THEN 'emergente' ELSE s.membership_tier END,
+      auth_user_id = COALESCE(s.auth_user_id, u.id),
+      updated_at = now()
+  FROM auth.users u
+  WHERE (s.auth_user_id = u.id OR LOWER(TRIM(s.email)) = LOWER(TRIM(u.email)))
+    AND s.position IS NULL;
+
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.membership_tier <> 'waitlist'
+    AND s.position IS NULL;
+
+  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
+  UPDATE public.socios s
+  SET position = public.get_next_socio_position(),
+      updated_at = now()
+  WHERE s.position >= 500;
+
   -- Socios oficiales:
   SELECT COALESCE(
     jsonb_agg(
@@ -2689,7 +2863,7 @@ BEGIN
         'experiencesOther', s.experiences_other,
         'createdAt', s.created_at
       )
-      ORDER BY s.position ASC NULLS LAST, s.created_at DESC
+      ORDER BY s.created_at DESC, s.position DESC NULLS LAST
     ),
     '[]'::jsonb
   ) INTO v_socios
@@ -3030,11 +3204,13 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT COUNT(*)::INTEGER INTO v_total_favs
+  SELECT COUNT(DISTINCT LOWER(TRIM(COALESCE(socio_email, socio_id::text, id::text))))::INTEGER INTO v_total_favs
   FROM public.experiencias_favoritas
   WHERE experience_id = v_resolved_exp_id
      OR experience_id = p_experience_id
-     OR (v_resolved_exp_slug IS NOT NULL AND experience_id = v_resolved_exp_slug);
+     OR (v_resolved_exp_slug IS NOT NULL AND LOWER(experience_id) = LOWER(v_resolved_exp_slug))
+     OR LOWER(experience_id) = LOWER(REPLACE(v_resolved_exp_id, 'exp-', ''))
+     OR LOWER(experience_id) = LOWER('exp-' || REPLACE(v_resolved_exp_id, 'exp-', ''));
 
   -- Actualizar el contador en la tabla de experiencias si existe
   UPDATE public.experiencias
@@ -3663,6 +3839,19 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION public.is_active_admin() TO anon, authenticated;
+
+-- Alias retrocompatible
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+  SELECT public.is_active_admin();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Admins can view admin_access" ON public.administradores;
 DROP POLICY IF EXISTS "Users can view own admin_access" ON public.administradores;

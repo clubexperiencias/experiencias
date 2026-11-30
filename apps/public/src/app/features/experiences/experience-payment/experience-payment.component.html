@@ -9,7 +9,7 @@
     </div>
   </aside>
   } @else {
-  <app-breadcrumb [items]="breadcrumbs()"></app-breadcrumb>
+  <app-breadcrumb [items]="breadcrumbs()" [backAction]="handleBack"></app-breadcrumb>
   }
 
   <div class="kayak-wallpaper-body app-wallpaper-body">
@@ -208,13 +208,47 @@
                       }
                     </button>
                     } @empty {
-                    <div class="pay-no-dates-card">
-                      <div class="pay-no-dates-info">
-                        <strong>Salidas con fecha a convenir</strong>
-                        <p>Podés abonar tu reserva ahora mismo y coordinar la fecha luego directamente con el prestador.
-                        </p>
+                    @if (hasNoFixedDates()) {
+                      @if (openDateOptions().length > 1) {
+                      <div class="pay-open-dates-wrapper">
+                        <div class="pay-open-dates-banner">
+                          <strong>Salidas con fecha a convenir</strong>
+                          <p>Elegí la opción de pase según los días en que realizarás la actividad. Luego coordinás el día
+                            exacto con el prestador.</p>
+                        </div>
+                        <div class="pay-open-options-grid">
+                          @for (opt of openDateOptions(); track opt.id) {
+                          <button type="button" class="pay-date-tile pay-open-date-tile"
+                            [class.is-selected]="form.controls.date.value === opt.value" [class.is-promo]="opt.isPromo"
+                            [disabled]="submitting()"
+                            [attr.aria-pressed]="form.controls.date.value === opt.value"
+                            (click)="selectOpenDateOption(opt.value)">
+                            <span class="pay-date-day">{{ opt.title }}</span>
+                            <span class="pay-date-seats">{{ opt.subtitle }}</span>
+                            @if (opt.promoTag) {
+                            <span class="pay-date-promo-tag">{{ opt.promoTag }}</span>
+                            }
+                          </button>
+                          }
+                        </div>
                       </div>
-                    </div>
+                      } @else {
+                      <div class="pay-no-dates-card">
+                        <div class="pay-no-dates-info">
+                          <strong>Salidas con fecha a convenir</strong>
+                          <p>Podés abonar tu reserva ahora mismo y coordinar la fecha luego directamente con el prestador.
+                          </p>
+                        </div>
+                      </div>
+                      }
+                    } @else {
+                      <div class="pay-no-dates-card">
+                        <div class="pay-no-dates-info">
+                          <strong>No hay fechas disponibles próximas</strong>
+                          <p>Esta experiencia no cuenta con salidas programadas en este momento.</p>
+                        </div>
+                      </div>
+                    }
                     }
                   </div>
                   @if (
@@ -275,12 +309,8 @@
                     <span>({{ activePack.label }} - total por la estadía)</span>
                   </div>
                   } @else {
-                  <select
-                    id="pay-participants"
-                    class="pay-input pay-select-plain"
-                    formControlName="participants"
-                    (change)="onParticipantsChange()"
-                  >
+                  <select id="pay-participants" class="pay-input pay-select-plain" formControlName="participants"
+                    (change)="onParticipantsChange()">
                     @for (n of participantOptions(); track n) {
                     <option [ngValue]="n">
                       {{ n }} {{ isLodging() ? (n === 1 ? 'huésped' : 'huéspedes') : (n === 1 ? 'persona' : 'personas')
@@ -664,25 +694,25 @@
       </div>
       }
       }
-
-      @if (previewModalOpen() && receiptPreview(); as preview) {
-      <div class="pay-preview-modal-backdrop" (click)="closePreviewModal()">
-        <div class="pay-preview-modal-content" (click)="$event.stopPropagation()">
-          <div class="pay-preview-modal-header">
-            <span class="pay-preview-title">Vista previa del comprobante</span>
-            <button type="button" class="pay-preview-close-btn" (click)="closePreviewModal()"
-              aria-label="Cerrar vista previa">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-          <div class="pay-preview-modal-body">
-            <img [src]="preview" alt="Comprobante ampliado" class="pay-preview-modal-img" />
-          </div>
-        </div>
-      </div>
-      }
     </main>
   </div>
 
   <app-footer />
+
+  @if (previewModalOpen() && receiptPreview(); as preview) {
+  <div class="pay-preview-modal-backdrop" (click)="closePreviewModal()">
+    <div class="pay-preview-modal-content" (click)="$event.stopPropagation()">
+      <div class="pay-preview-modal-header">
+        <span class="pay-preview-title">Vista previa del comprobante</span>
+        <button type="button" class="pay-preview-close-btn" (click)="closePreviewModal()"
+          aria-label="Cerrar vista previa">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="pay-preview-modal-body">
+        <img [src]="preview" alt="Comprobante ampliado" class="pay-preview-modal-img" />
+      </div>
+    </div>
+  </div>
+  }
 </div>

@@ -15,6 +15,7 @@ declare global {
             auto_select?: boolean;
             cancel_on_tap_outside?: boolean;
             itp_support?: boolean;
+            use_fedcm_for_prompt?: boolean;
             prompt_parent_id?: string;
           }) => void;
           prompt: (notification?: (notification: {
@@ -42,17 +43,56 @@ export class GoogleOneTapService {
   private readonly router = inject(Router);
 
   private isInitialized = false;
+  private initPromise: Promise<void> | null = null;
 
   /**
    * Inicializa Google One Tap en la web pública si el usuario no ha iniciado sesión.
-   * Lee el client_id de environment.googleClientId o de localStorage('experiencias_google_client_id').
+   * Lee el client_id de environment.googleClientId, localStorage('experiencias_google_client_id') o window.__SUPABASE_CONFIG__.
    */
   async initializeOneTap(): Promise<void> {
     if (typeof window === 'undefined') return;
 
-    // Si el usuario ya está autenticado en Supabase, no mostramos el One Tap
+    if (this.initPromise) {
+      return this.initPromise;
+    }
+
+    this.initPromise = this.doInitializeOneTap();
+    try {
+      await this.initPromise;
+    } finally {
+      this.initPromise = null;
+    }
+  }
+
+  private async doInitializeOneTap(): Promise<void> {
+    // 1. Si el usuario ya está autenticado en Supabase con sesión activa, no mostramos One Tap
+    if (typeof this.supabase?.auth?.getSession === 'function') {
+      try {
+        const { data } = await this.supabase.auth.getSession();
+        if (data?.session?.user) {
+          if (typeof console !== 'undefined') {
+            console.info(
+              '[GoogleOneTap] Usuario con sesión activa en Supabase. One Tap omitido.',
+            );
+          }
+          return;
+        }
+      } catch {
+        // Ignorar fallo de sesión y continuar
+      }
+    }
+
+    // 2. Si el servicio de socios ya cuenta con socio y cuenta Google vinculada
     const isAuth = await this.newsletter.isAuthenticated();
-    if (isAuth) {
+    const currentMem =
+      typeof this.newsletter.currentMember === 'function' ? this.newsletter.currentMember() : null;
+    const isLinked = !currentMem || Boolean(currentMem.authUserId || currentMem.googleLinked);
+    if (isAuth && isLinked) {
+      if (typeof console !== 'undefined') {
+        console.info(
+          '[GoogleOneTap] Usuario con sesión activa o cuenta vinculada. One Tap omitido.',
+        );
+      }
       return;
     }
 
@@ -61,16 +101,23 @@ export class GoogleOneTapService {
       (typeof localStorage !== 'undefined'
         ? localStorage.getItem('experiencias_google_client_id')
         : '') ||
+      (typeof window !== 'undefined'
+        ? (window as any).__SUPABASE_CONFIG__?.googleClientId
+        : '') ||
       '';
 
     if (!clientId || clientId.trim() === '') {
-      // Si aún no está configurado el Client ID de Google, dejamos constancia informativa para configuración
       if (typeof console !== 'undefined') {
-        console.info(
+        console.warn(
           '[GoogleOneTap] Para habilitar el popup flotante de Google, configurá "googleClientId" en environment.ts o ejecutá en consola: localStorage.setItem("experiencias_google_client_id", "TU_GOOGLE_CLIENT_ID.apps.googleusercontent.com")',
         );
       }
       return;
+    }
+
+    if (typeof window !== 'undefined') {
+      (window as any).resetGoogleOneTapCooldown = () => this.resetOneTapCooldown();
+      (window as any).showGoogleOneTap = () => this.promptOneTap();
     }
 
     if (this.isInitialized) {
@@ -79,44 +126,69 @@ export class GoogleOneTapService {
     }
 
     // Esperar a que la librería de Google Identity Services esté cargada en window
-    this.waitForGoogleScript()
-      .then(() => {
-        if (!window.google?.accounts?.id) return;
+    try {
+      await this.waitForGoogleScript();
+      if (!window.google?.accounts?.id) return;
 
-        window.google.accounts.id.initialize({
-          client_id: clientId.trim(),
-          callback: async (response: { credential: string }) => {
-            await this.handleCredentialResponse(response);
-          },
-          auto_select: false,
-          cancel_on_tap_outside: true,
-          itp_support: true,
-        });
-
-        this.isInitialized = true;
-        this.promptOneTap();
-      })
-      .catch((err) => {
-        console.warn('[GoogleOneTap] No se pudo cargar el SDK de Google Identity Services:', err);
+      window.google.accounts.id.initialize({
+        client_id: clientId.trim(),
+        callback: async (response: { credential: string }) => {
+          await this.handleCredentialResponse(response);
+        },
+        auto_select: false,
+        cancel_on_tap_outside: false,
+        itp_support: true,
+        use_fedcm_for_prompt: true,
       });
+
+      this.isInitialized = true;
+      this.promptOneTap();
+    } catch (err) {
+      console.warn('[GoogleOneTap] No se pudo inicializar Google Identity Services:', err);
+    }
+  }
+
+  resetOneTapCooldown(): void {
+    if (typeof document !== 'undefined') {
+      document.cookie = 'g_state=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;SameSite=Lax';
+      if (typeof console !== 'undefined') {
+        console.info('[GoogleOneTap] Cookie g_state restablecida.');
+      }
+    }
   }
 
   private promptOneTap(): void {
     if (typeof window === 'undefined' || !window.google?.accounts?.id) return;
 
+    if (typeof console !== 'undefined') {
+      console.info('[GoogleOneTap] Solicitando prompt de One Tap a Google...');
+    }
+
     window.google.accounts.id.prompt((notification) => {
       if (notification.isNotDisplayed()) {
-        console.debug(
-          '[GoogleOneTap] Prompt no mostrado:',
-          notification.getNotDisplayedReason(),
-        );
+        const reason = notification.getNotDisplayedReason();
+        console.warn('[GoogleOneTap] Prompt no mostrado por Google. Motivo:', reason);
+        if (reason === 'opt_out_or_no_session') {
+          console.warn(
+            '[GoogleOneTap] Explicación: El navegador no tiene sesión abierta de Google (o están bloqueadas las cookies de terceros).',
+          );
+        } else if (reason === 'suppressed_by_user') {
+          console.warn(
+            '[GoogleOneTap] Explicación: Google suprimió el popup temporalmente porque lo cerraste previamente en este navegador (cooldown exponencial). Restableciendo cookie g_state...',
+          );
+          this.resetOneTapCooldown();
+        } else if (reason === 'origin_mismatch') {
+          console.warn(
+            '[GoogleOneTap] Explicación: El origen actual (URL/puerto) no coincide con los "Orígenes de JavaScript autorizados" en Google Cloud Console.',
+          );
+        }
       } else if (notification.isSkippedMoment()) {
-        console.debug(
+        console.warn(
           '[GoogleOneTap] Prompt omitido por el usuario:',
           notification.getSkippedReason(),
         );
       } else if (notification.isDismissedMoment()) {
-        console.debug(
+        console.warn(
           '[GoogleOneTap] Prompt cerrado por el usuario:',
           notification.getDismissedReason(),
         );
@@ -141,9 +213,11 @@ export class GoogleOneTapService {
         return;
       }
 
-      // Si inició sesión con éxito y estaba en /login, redirigir a perfil o destino guardado
+      // Si inició sesión con éxito y estaba en /login o en la landing de waitlist, redirigir
       if (this.router.url === '/login') {
         this.newsletter.checkAndNavigateReturnUrl();
+      } else if (this.router.url === '/' || this.router.url === '') {
+        this.router.navigate(['/socios/emergentes']);
       }
     } catch (err: unknown) {
       console.error('[GoogleOneTap] Error inesperado en el flujo de One Tap:', err);

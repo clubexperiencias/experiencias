@@ -178,6 +178,84 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(store.submissions().length).toBe(0);
     });
 
+    it('should allow weekday-restricted pricing packs when dates are empty and date is generic A coordinar', async () => {
+      const exp: Partial<ProviderExperience> = {
+        id: 'exp-pack-test',
+        slug: 'exp-pack-test',
+        title: 'Exp Pack Test',
+        status: 'publicada',
+        priceArs: 20000,
+        dates: [],
+        datesOnRequest: true,
+        capacityPerDate: 10,
+        pricingPacks: [
+          {
+            id: 'pack-weekday',
+            label: 'Promo Días Hábiles',
+            seats: 2,
+            totalPriceArs: 30000,
+            active: true,
+            validWeekdays: [1, 2, 3, 4, 5],
+          },
+        ],
+      };
+      (store as any)._experiences.set([exp]);
+
+      const file = new File(['dummy'], 'rec.jpg', { type: 'image/jpeg' });
+      const sub = await store.submitTransfer({
+        experienceId: 'exp-pack-test',
+        date: 'A coordinar',
+        participants: 2,
+        pricingPackId: 'pack-weekday',
+        fullName: 'Juan Pérez',
+        email: 'juan@test.com',
+        dni: '38123456',
+        phone: '+5493834112233',
+        receiptFile: file,
+      });
+
+      expect(sub.status).toBe('pendiente');
+    });
+
+    it('should reject weekday-restricted pricing packs when coordination date specifies weekends', async () => {
+      const exp: Partial<ProviderExperience> = {
+        id: 'exp-pack-test-2',
+        slug: 'exp-pack-test-2',
+        title: 'Exp Pack Test 2',
+        status: 'publicada',
+        priceArs: 20000,
+        dates: [],
+        datesOnRequest: true,
+        capacityPerDate: 10,
+        pricingPacks: [
+          {
+            id: 'pack-weekday',
+            label: 'Promo Días Hábiles',
+            seats: 2,
+            totalPriceArs: 30000,
+            active: true,
+            validWeekdays: [1, 2, 3, 4, 5],
+          },
+        ],
+      };
+      (store as any)._experiences.set([exp]);
+
+      const file = new File(['dummy'], 'rec.jpg', { type: 'image/jpeg' });
+      await expect(
+        store.submitTransfer({
+          experienceId: 'exp-pack-test-2',
+          date: 'A coordinar (Fines de semana y feriados)',
+          participants: 2,
+          pricingPackId: 'pack-weekday',
+          fullName: 'Juan Pérez',
+          email: 'juan@test.com',
+          dni: '38123456',
+          phone: '+5493834112233',
+          receiptFile: file,
+        }),
+      ).rejects.toThrow('El pack promocional seleccionado no es válido para esta fecha o cantidad de cupos.');
+    });
+
     it('should preserve pendiente, aprobado, and rechazado statuses on loadStoredSubmissions without promoting unreviewed receipts', () => {
       const stored = [
         { id: 'sub-p1', amountArs: 10000, status: 'pendiente' },

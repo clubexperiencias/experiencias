@@ -497,9 +497,22 @@ export class ExperienceService {
   updateFavoritesCount(experienceIdOrSlug: string, count: number): void {
     const norm = (experienceIdOrSlug || '').trim().toLowerCase();
     if (!norm) return;
+    const cleanNorm = norm.replace(/^exp-/, '');
     this._experiences.update((list) =>
       list.map((exp) => {
-        if ((exp.id || '').toLowerCase() === norm || (exp.slug || '').toLowerCase() === norm) {
+        const expIdNorm = (exp.id || '').toLowerCase().replace(/^exp-/, '');
+        const expSlugNorm = (exp.slug || '').toLowerCase().replace(/^exp-/, '');
+        const initialNorm = (exp.initialSlug || '').toLowerCase().replace(/^exp-/, '');
+        const matchesAlias =
+          Array.isArray(exp.slugAliases) &&
+          exp.slugAliases.some((a) => (a || '').toLowerCase().replace(/^exp-/, '') === cleanNorm);
+
+        if (
+          expIdNorm === cleanNorm ||
+          expSlugNorm === cleanNorm ||
+          initialNorm === cleanNorm ||
+          matchesAlias
+        ) {
           return { ...exp, favoritesCount: count };
         }
         return exp;

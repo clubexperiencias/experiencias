@@ -118,16 +118,29 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                 <div class="form-grid">
                   <div class="form-group">
                     <label for="m-pos">Número de Socio en Padrón (#):</label>
-                    <input
-                      id="m-pos"
-                      type="text"
-                      class="form-input font-mono is-disabled"
-                      [value]="editPosition() ? '#' + editPosition() : 'Sin número asignado'"
-                      disabled
-                      readonly
-                      name="position"
-                    />
-                    <span class="field-hint">El número oficial en el padrón es inmutable y no puede modificarse.</span>
+                    <div class="pos-input-wrapper">
+                      <span class="pos-hash-prefix">#</span>
+                      <input
+                        id="m-pos"
+                        type="number"
+                        min="1"
+                        max="9999"
+                        class="form-input font-mono pos-input-field"
+                        [ngModel]="editPosition()"
+                        (ngModelChange)="editPosition.set($event ? +$event : null)"
+                        placeholder="Ej. 105"
+                        name="position"
+                      />
+                      <button
+                        type="button"
+                        class="btn-normalize-pos"
+                        (click)="normalizeSelectedMemberPosition()"
+                        title="Calcular y asignar el siguiente correlativo normalizado"
+                      >
+                        Normalizar
+                      </button>
+                    </div>
+                    <span class="field-hint">Permite corregir o normalizar números asignados erróneamente en el padrón.</span>
                   </div>
 
                   <div class="form-group">
@@ -630,7 +643,7 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                       @if (m.type === 'socio') {
                         <a [routerLink]="getDetailRoute(m)" class="socio-number-badge" title="Ver ficha del socio">
                           <span class="socio-hash">#</span>
-                          <strong>{{ m.position }}</strong>
+                          <strong>{{ m.position || '—' }}</strong>
                         </a>
                       } @else {
                         <span class="waitlist-pill">Waitlist</span>
@@ -2073,6 +2086,41 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
         font-family: inherit;
       }
 
+      .pos-input-wrapper {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .pos-hash-prefix {
+        font-family: monospace;
+        font-weight: 700;
+        color: #ff5f00;
+        font-size: 1.1rem;
+      }
+
+      .pos-input-field {
+        flex: 1;
+      }
+
+      .btn-normalize-pos {
+        padding: 0.55rem 0.85rem;
+        background: rgba(255, 95, 0, 0.15);
+        border: 1px solid rgba(255, 95, 0, 0.4);
+        color: #ffffff;
+        font-size: 0.8rem;
+        font-weight: 600;
+        border-radius: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+      }
+
+      .btn-normalize-pos:hover {
+        background: #ff5f00;
+        color: #ffffff;
+      }
+
       .form-input:disabled,
       .form-input[readonly] {
         opacity: 0.7;
@@ -2417,14 +2465,35 @@ export class AdminMembersComponent implements OnInit {
 
   /**
    * Determina la siguiente posición única disponible para un socio.
-   * Utiliza 100 como base inicial o el entero inmediatamente superior a la posición máxima registrada.
+   * Utiliza 100 como base inicial o el entero inmediatamente superior a la posición máxima registrada,
+   * omitiendo valores ocupados por otros socios para garantizar unicidad.
    */
-  allocateNextPosition(): number {
-    const existingPositions = this.store
+  allocateNextPosition(excludeId?: string): number {
+    const otherMembers = this.store
       .members()
+      .filter((m) => !excludeId || m.id !== excludeId);
+
+    const occupied = new Set(
+      otherMembers
+        .map((m) => m.position)
+        .filter((pos): pos is number => typeof pos === 'number' && pos > 0),
+    );
+
+    const basePositions = otherMembers
+      .filter((m) => (m.position ?? 0) < 500)
       .map((m) => m.position)
       .filter((pos): pos is number => typeof pos === 'number' && pos > 0);
-    return existingPositions.length > 0 ? Math.max(...existingPositions) + 1 : 100;
+
+    let candidate = Math.max(100, basePositions.length > 0 ? Math.max(...basePositions) + 1 : 100);
+    while (occupied.has(candidate)) {
+      candidate++;
+    }
+    return candidate;
+  }
+
+  normalizeSelectedMemberPosition(): void {
+    const next = this.allocateNextPosition(this.selectedMember()?.id);
+    this.editPosition.set(next);
   }
 
   /**
@@ -2439,9 +2508,13 @@ export class AdminMembersComponent implements OnInit {
       const tierVal = this.editMembershipTier();
       const trimmedNotes = this.editExperiencesOther().trim();
 
-      let targetPosition = current.position;
-      if ((tierVal === 'activo' || tierVal === 'fundador') && (!targetPosition || targetPosition <= 0)) {
-        targetPosition = this.allocateNextPosition();
+      const customPos = this.editPosition();
+      let targetPosition = typeof customPos === 'number' && customPos > 0 ? customPos : current.position;
+      if (
+        (tierVal === 'activo' || tierVal === 'fundador' || tierVal === 'emergente') &&
+        (!targetPosition || targetPosition <= 0)
+      ) {
+        targetPosition = this.allocateNextPosition(current.id);
       }
 
       const res = await this.store.updateMemberProfile(current.id, {
@@ -2493,7 +2566,7 @@ export class AdminMembersComponent implements OnInit {
       try {
         let targetPosition = m.position;
         if (!targetPosition || targetPosition <= 0) {
-          targetPosition = this.allocateNextPosition();
+          targetPosition = this.allocateNextPosition(m.id);
         }
 
         const res = await this.store.updateMemberProfile(m.id, {

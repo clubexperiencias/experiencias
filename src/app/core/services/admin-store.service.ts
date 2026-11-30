@@ -105,12 +105,14 @@ export class AdminStoreService {
   private readonly _isLoadingClubProfile = signal<boolean>(false);
   private readonly _clubProfileLoaded = signal<boolean>(false);
   private readonly _lastWelcomeEmailResult = signal<NotificationResult | null>(null);
+  private readonly _experienceFavorites = signal<Array<{ experience_id: string; socio_email?: string; socio_id?: string; created_at?: string }>>([]);
 
   readonly currentAdmin = this._currentAdmin.asReadonly();
   readonly isAuthenticated = computed(() => this._currentAdmin() !== null);
   readonly members = this._members.asReadonly();
   readonly submissions = this._submissions.asReadonly();
   readonly applications = this._applications.asReadonly();
+  readonly experienceFavorites = this._experienceFavorites.asReadonly();
   readonly isLoadingMembers = this._isLoadingMembers.asReadonly();
   readonly isLoadingSubmissions = this._isLoadingSubmissions.asReadonly();
   readonly isLoadingApplications = this._isLoadingApplications.asReadonly();
@@ -457,6 +459,7 @@ export class AdminStoreService {
       void this.loadAllMembers();
       void this.loadAllSubmissions();
       void this.loadAllApplications();
+      void this.loadAllExperienceFavorites();
       void this.experienceService.reloadFromSupabase();
     }
   }
@@ -992,6 +995,7 @@ export class AdminStoreService {
     void this.loadAllMembers();
     void this.loadAllSubmissions();
     void this.loadAllApplications();
+    void this.loadAllExperienceFavorites();
   }
 
   logout(): void {
@@ -1000,6 +1004,7 @@ export class AdminStoreService {
     this._members.set([]);
     this._submissions.set([]);
     this._applications.set([]);
+    this._experienceFavorites.set([]);
     try {
       localStorage.removeItem(STORAGE_KEYS.adminMembersCache);
       localStorage.removeItem(STORAGE_KEYS.adminApplicationsCache);
@@ -1142,7 +1147,8 @@ export class AdminStoreService {
             createdAt: w.createdAt || w.created_at || new Date().toISOString(),
           }));
 
-          const combined = [...socios, ...waitlistGooglePromoted, ...waitlist];
+          const rawCombined = [...socios, ...waitlistGooglePromoted, ...waitlist];
+          const combined = this.sortMembersDesc(this.ensureMemberPositions(rawCombined));
           this._members.set(combined);
           this.persistMembers(combined);
           this._lastRefreshedAt.set(new Date().toLocaleTimeString('es-AR'));
@@ -1153,7 +1159,7 @@ export class AdminStoreService {
 
         // 2. Fallback de consultas directas a la tabla public.socios (esquema canónico unificado)
         const [sociosRes, paidRows] = await Promise.all([
-          this.supabase.from('socios').select('*').order('position', { ascending: true }),
+          this.supabase.from('socios').select('*').order('created_at', { ascending: false }),
           this.supabase.from('pagos_transferencias' as any).select('email'),
         ]);
 
@@ -1229,7 +1235,8 @@ export class AdminStoreService {
           });
 
         if (!sociosRes.error) {
-          const combined = [...sociosList, ...waitlistOnly];
+          const rawCombined = [...sociosList, ...waitlistOnly];
+          const combined = this.sortMembersDesc(this.ensureMemberPositions(rawCombined));
           // Cuando Supabase está configurado, la fuente de la verdad es Supabase
           this._members.set(combined);
           this.persistMembers(combined);
@@ -1946,6 +1953,25 @@ export class AdminStoreService {
     this._isLoadingApplications.set(false);
   }
 
+  async loadAllExperienceFavorites(): Promise<void> {
+    try {
+      if (isSupabaseConfigured()) {
+        const { data, error } = await this.supabase
+          .from('experiencias_favoritas' as any)
+          .select('id, experience_id, socio_email, socio_id, created_at')
+          .order('created_at', { ascending: false });
+
+        if (!error && Array.isArray(data)) {
+          this._experienceFavorites.set(data as any);
+        } else if (error) {
+          console.warn('[AdminStore] Error al consultar experiencias_favoritas en Supabase:', error);
+        }
+      }
+    } catch (err) {
+      console.warn('[AdminStore] Error inesperado cargando experiencias_favoritas:', err);
+    }
+  }
+
   async updateApplicationStatus(
     id: string,
     type: ApplicationType,
@@ -2260,19 +2286,123 @@ export class AdminStoreService {
     }
   }
 
+  ensureMemberPositions(members: AdminMember[]): AdminMember[] {
+    const assignedPositions = new Set(
+      members
+        .filter((m) => {
+          const isSocio =
+            m.type === 'socio' ||
+            Boolean(m.googleLinked) ||
+            (m.membershipTier && m.membershipTier !== 'waitlist');
+          const isOutlier = typeof m.position === 'number' && m.position >= 500;
+          const needsPosition =
+            isSocio &&
+            (m.position === undefined || m.position === null || m.position <= 0 || isOutlier);
+          return !needsPosition && typeof m.position === 'number' && m.position > 0;
+        })
+        .map((m) => m.position as number),
+    );
+
+    const basePositions = members
+      .map((m) => m.position)
+      .filter((p): p is number => typeof p === 'number' && p > 0 && p < 500);
+    let nextPos = Math.max(100, basePositions.length > 0 ? Math.max(...basePositions) + 1 : 100);
+
+    return members.map((m) => {
+      const isSocio =
+        m.type === 'socio' ||
+        Boolean(m.googleLinked) ||
+        (m.membershipTier && m.membershipTier !== 'waitlist');
+      const isOutlier = typeof m.position === 'number' && m.position >= 500;
+      if (isSocio && (m.position === undefined || m.position === null || m.position <= 0 || isOutlier)) {
+        while (assignedPositions.has(nextPos)) {
+          nextPos++;
+        }
+        const assignedPos = nextPos++;
+        assignedPositions.add(assignedPos);
+        const resolvedTier = m.membershipTier === 'waitlist' ? 'emergente' : m.membershipTier;
+        if (isSupabaseConfigured() && this.supabase && m.id) {
+          const table = (this.supabase as any).from?.('socios');
+          if (table && typeof table.update === 'function') {
+            const updatePromise = table
+              .update({
+                position: assignedPos,
+                membership_tier: resolvedTier,
+              })
+              .eq('id', m.id);
+
+            if (updatePromise && typeof updatePromise.then === 'function') {
+              updatePromise
+                .then((res: any) => {
+                  if (res?.error) {
+                    console.warn(
+                      '[AdminStore] Error al persistir posición normalizada para socio',
+                      m.id,
+                      res.error,
+                    );
+                    this._members.update((current) =>
+                      current.map((curr) =>
+                        curr.id === m.id
+                          ? { ...curr, position: m.position, membershipTier: m.membershipTier }
+                          : curr,
+                      ),
+                    );
+                  }
+                })
+                .catch((err: unknown) => {
+                  console.warn(
+                    '[AdminStore] Excepción al persistir posición normalizada para socio',
+                    m.id,
+                    err,
+                  );
+                  this._members.update((current) =>
+                    current.map((curr) =>
+                      curr.id === m.id
+                        ? { ...curr, position: m.position, membershipTier: m.membershipTier }
+                        : curr,
+                    ),
+                  );
+                });
+            }
+          }
+        }
+        return {
+          ...m,
+          type: 'socio' as const,
+          position: assignedPos,
+          membershipTier: resolvedTier,
+        };
+      }
+      return m;
+    });
+  }
+
+  sortMembersDesc(members: AdminMember[]): AdminMember[] {
+    return [...members].sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return (b.position ?? 0) - (a.position ?? 0);
+    });
+  }
+
   private loadStoredMembers(): AdminMember[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.adminMembersCache);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
+      const filtered = parsed.filter(
         (m) =>
           m &&
           !['soc-100', 'soc-101', 'soc-102', 'soc-103', 'wl-201', 'wl-202', 'wl-203'].includes(
             m.id,
           ),
       );
+      const withPositions = this.ensureMemberPositions(filtered);
+      return this.sortMembersDesc(withPositions);
     } catch {
       return [];
     }

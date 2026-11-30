@@ -856,5 +856,38 @@ describe('NewsletterService - registerSocio promotion update flow', () => {
       expect(testService.consumeLoginSuccessFlag()).toBe(true);
     });
   });
+
+  describe('calculateNextSocioPosition', () => {
+    it('should start at 100 when entries list is empty', () => {
+      (service as any)._entries.set([]);
+      expect((service as any).calculateNextSocioPosition()).toBe(100);
+    });
+
+    it('should allocate next sequential position from valid positions < 500', () => {
+      (service as any)._entries.set([
+        { id: '1', position: 100 },
+        { id: '2', position: 105 },
+      ]);
+      expect((service as any).calculateNextSocioPosition()).toBe(106);
+    });
+
+    it('should consider occupied positions >= 500 and not reuse 500 when reached', () => {
+      (service as any)._entries.set([
+        { id: '1', position: 499 },
+        { id: '2', position: 500 },
+      ]);
+      // 499 + 1 = 500, but 500 is occupied, so it advances to 501
+      expect((service as any).calculateNextSocioPosition()).toBe(501);
+    });
+
+    it('should skip occupied values above 499 when sequential reaches them', () => {
+      (service as any)._entries.set([
+        { id: '1', position: 499 },
+        { id: '2', position: 500 },
+        { id: '3', position: 501 },
+      ]);
+      expect((service as any).calculateNextSocioPosition()).toBe(502);
+    });
+  });
 });
 

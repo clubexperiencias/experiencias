@@ -805,7 +805,7 @@
 .album-preview-actions {
   display: flex;
   justify-content: flex-start;
-  margin-top: 1.25rem;
+  margin-top: 1rem;
 }
 
 .album-preview-cta {
@@ -815,13 +815,11 @@
   padding: 0.8rem 1.4rem;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.08);
-  color: #ffffff !important;
+  color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   transition: all 0.2s ease;
   font-family: inherit;
   cursor: pointer;
@@ -831,8 +829,7 @@
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.45);
   transform: translateY(-2px);
-  color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  color: #ffffff;
 }
 
 @media (max-width: 600px) {

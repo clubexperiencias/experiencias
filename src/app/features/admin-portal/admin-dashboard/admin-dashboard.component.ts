@@ -28,7 +28,6 @@ import { ProviderRatingService } from '../../../core/services/provider-rating.se
 import { FavoritesService } from '../../../core/services/favorites.service';
 import { DiscountService } from '../../../core/services/discount.service';
 import { Discount } from '../../../core/models/discount.model';
-import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -165,7 +164,7 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
                   <tr>
                     <td>
                       @if (m.type === 'socio') {
-                        <span class="badge-socio-num">#{{ m.position }}</span>
+                        <span class="badge-socio-num">#{{ m.position || '—' }}</span>
                       } @else {
                         <span class="badge-waitlist">Waitlist</span>
                       }
@@ -231,7 +230,7 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
             <table class="dash-data-table">
               <thead>
                 <tr>
-                  <th>Referencia</th>
+                  <th>Estado</th>
                   <th>Socio</th>
                   <th>Experiencia</th>
                   <th>Fecha Salida</th>
@@ -244,7 +243,9 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
                 @for (sub of recentSubmissions(); track sub.id) {
                   <tr [class.row-pending]="sub.status === 'pendiente'">
                     <td>
-                      <span class="ref-tag">{{ sub.reference }}</span>
+                      <span class="status-pill" [attr.data-status]="sub.status">
+                        {{ sub.status | uppercase }}
+                      </span>
                     </td>
                     <td>
                       <div class="cell-stack">
@@ -3637,7 +3638,18 @@ export class AdminDashboardComponent {
   readonly providerCbuAlias = signal<string>('');
   readonly providerBankName = signal<string>('');
 
-  readonly recentMembers = computed(() => this.store.members().slice(0, 7));
+  readonly recentMembers = computed(() => {
+    return [...this.store.members()]
+      .sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        if (timeB !== timeA) {
+          return timeB - timeA;
+        }
+        return (b.position ?? 0) - (a.position ?? 0);
+      })
+      .slice(0, 7);
+  });
   readonly recentSubmissions = computed(() => this.store.submissions().slice(0, 7));
   readonly recentApplications = computed(() => this.store.applications().slice(0, 5));
   readonly pendingExperienceRequests = computed(() =>
@@ -3684,77 +3696,108 @@ export class AdminDashboardComponent {
       .slice(0, 5);
   });
 
+  // Top 5 de experiencias más guardadas en favoritos (alineado con la nómina de socios y lista de deseos de AdminExperiences)
   readonly topFavoritedExperiences = computed(() => {
     const exps = typeof this.webExperiences === 'function' ? this.webExperiences() : (this.experienceService.publishedExperiences?.() || this.experienceService.experiences?.() || []);
     const members = typeof this.store.members === 'function' ? this.store.members() : [];
-    const favCountMap = new Map<string, number>();
+    const localFavs = typeof this.favoritesService?.favoriteSlugs === 'function' ? this.favoritesService.favoriteSlugs() : [];
+    const expFavs = typeof this.store.experienceFavorites === 'function' ? this.store.experienceFavorites() : [];
 
     const publishedExperiences = exps.filter(
       (e) => (e.status === 'publicada' || (e.status !== 'oculta' && !e.status)) && !e.deletedAt && !(e as any).isSoftDeleted,
     );
-    const publishedSlugSet = new Set<string>();
-    for (const exp of publishedExperiences) {
-      if (exp.slug) publishedSlugSet.add(exp.slug.trim().toLowerCase());
-      if (exp.id) publishedSlugSet.add(exp.id.trim().toLowerCase());
-      if (exp.initialSlug) publishedSlugSet.add(exp.initialSlug.trim().toLowerCase());
-      if (Array.isArray(exp.slugAliases)) {
-        for (const a of exp.slugAliases) {
-          if (a) publishedSlugSet.add(a.trim().toLowerCase());
-        }
-      }
-    }
-    const isExcludedSurveyKey = (key: string) => SURVEY_INTEREST_KEYS.has(key);
 
-    for (const m of members) {
-      // Ignorar registros de lista de espera y dados de baja (sus respuestas son de la encuesta de registro)
-      if (
-        m.membershipTier === 'waitlist' ||
-        m.membershipTier === 'dado_de_baja' ||
-        (m as any).type === 'waitlist'
-      ) {
-        continue;
-      }
-      const list = (m as any).experiencesWishlist || (m as any).favoriteExperiences || [];
-      if (Array.isArray(list)) {
-        for (const slug of list) {
-          const norm = (slug || '').trim().toLowerCase();
-          if (norm && !isExcludedSurveyKey(norm)) {
-            favCountMap.set(norm, (favCountMap.get(norm) || 0) + 1);
+    return publishedExperiences
+      .map((e) => {
+        const candidateKeys = new Set<string>();
+        if (e.id) candidateKeys.add(e.id.trim().toLowerCase());
+        if (e.slug) candidateKeys.add(e.slug.trim().toLowerCase());
+        if (e.initialSlug) candidateKeys.add(e.initialSlug.trim().toLowerCase());
+        if (Array.isArray(e.slugAliases)) {
+          for (const a of e.slugAliases) {
+            if (a) candidateKeys.add(a.trim().toLowerCase());
           }
         }
-      }
-    }
+        if (e.id && e.slug) {
+          if (e.id.toLowerCase() === `exp-${e.slug.toLowerCase()}` || `exp-${e.id.toLowerCase()}` === e.slug.toLowerCase()) {
+            candidateKeys.add(e.id.trim().toLowerCase());
+            candidateKeys.add(e.slug.trim().toLowerCase());
+          }
+        }
+        if (e.id) {
+          const stripped = e.id.trim().toLowerCase().replace(/^exp-/, '');
+          candidateKeys.add(stripped);
+          candidateKeys.add(`exp-${stripped}`);
+        }
+        if (e.slug) {
+          const stripped = e.slug.trim().toLowerCase().replace(/^exp-/, '');
+          candidateKeys.add(stripped);
+          candidateKeys.add(`exp-${stripped}`);
+        }
 
-    const localFavs = typeof this.favoritesService?.favoriteSlugs === 'function' ? this.favoritesService.favoriteSlugs() : [];
-    for (const slug of localFavs) {
-      const norm = (slug || '').trim().toLowerCase();
-      if (norm && !isExcludedSurveyKey(norm)) {
-        favCountMap.set(norm, Math.max(favCountMap.get(norm) || 0, 1));
-      }
-    }
+        // Deduplicación e identificación de socios exactamente igual que en AdminExperiencesComponent
+        const seen = new Set<string>();
+        let registeredFavoritesCount = 0;
 
-    return exps
-      .filter((e) => e.status !== 'oculta')
-      .map((e) => {
-        const slugNorm = (e.slug || '').trim().toLowerCase();
-        const idNorm = (e.id || '').trim().toLowerCase();
-        const initialNorm = (e.initialSlug || '').trim().toLowerCase();
-        let maxAliasCount = 0;
-        if (Array.isArray(e.slugAliases)) {
-          for (const alias of e.slugAliases) {
-            const aKey = (alias || '').trim().toLowerCase();
-            if (aKey && favCountMap.has(aKey)) {
-              maxAliasCount = Math.max(maxAliasCount, favCountMap.get(aKey) || 0);
+        for (const row of expFavs) {
+          const rowExpId = String(row.experience_id || '').trim().toLowerCase();
+          if (candidateKeys.has(rowExpId)) {
+            const socioId = row.socio_id ? String(row.socio_id).trim() : '';
+            const socioEmail = String(row.socio_email || '').toLowerCase().trim();
+            const uniqueKey = socioEmail || socioId || (row as any).id;
+            if (uniqueKey && !seen.has(uniqueKey)) {
+              seen.add(uniqueKey);
+              if (socioEmail) seen.add(socioEmail);
+              if (socioId) seen.add(socioId);
+              registeredFavoritesCount++;
             }
           }
         }
+
+        // Contar socios registrados no dados de baja que guardaron la experiencia en su lista de deseos
+        let memberWishlistCount = 0;
+        for (const m of members) {
+          if (
+            m.membershipTier === 'dado_de_baja' ||
+            (m as any).status === 'dado_de_baja'
+          ) {
+            continue;
+          }
+          const list = (m as any).experiencesWishlist || (m as any).favoriteExperiences || [];
+          if (Array.isArray(list)) {
+            const hasMatch = list.some((item: any) => {
+              const norm = String(item || '').trim().toLowerCase();
+              return candidateKeys.has(norm);
+            });
+            if (hasMatch) {
+              memberWishlistCount++;
+              const mEmail = (m.email || '').toLowerCase().trim();
+              const mId = m.id ? String(m.id).trim() : '';
+              const mKey = mEmail || mId || m.fullName;
+              if (mKey && !seen.has(mKey)) {
+                if ((!mEmail || !seen.has(mEmail)) && (!mId || !seen.has(mId))) {
+                  seen.add(mKey);
+                  if (mEmail) seen.add(mEmail);
+                  if (mId) seen.add(mId);
+                  registeredFavoritesCount++;
+                }
+              }
+            }
+          }
+        }
+
+        const hasLocalFav = localFavs.some((slug: string) => {
+          const norm = String(slug || '').trim().toLowerCase();
+          return candidateKeys.has(norm);
+        });
+
         const count = Math.max(
           e.favoritesCount || 0,
-          slugNorm ? favCountMap.get(slugNorm) || 0 : 0,
-          idNorm ? favCountMap.get(idNorm) || 0 : 0,
-          initialNorm ? favCountMap.get(initialNorm) || 0 : 0,
-          maxAliasCount,
+          registeredFavoritesCount,
+          memberWishlistCount,
+          hasLocalFav ? 1 : 0,
         );
+
         return {
           experience: e,
           title: e.shortTitle || e.title,
@@ -3879,6 +3922,7 @@ export class AdminDashboardComponent {
     void this.store.loadAllMembers?.();
     void this.store.loadAllSubmissions?.();
     void this.store.loadAllApplications?.();
+    void this.store.loadAllExperienceFavorites?.();
     void this.experienceService.reloadFromSupabase?.();
   }
 

@@ -1132,4 +1132,85 @@ describe('AdminStoreService - Provider Status Update Flow', () => {
       });
     });
   });
+
+  describe('sortMembersDesc', () => {
+    it('should sort members with latest registrations and highest positions first', () => {
+      const input: any[] = [
+        { id: '1', position: 1, createdAt: '2024-01-01T00:00:00Z' },
+        { id: '3', position: 3, createdAt: '2026-11-20T00:00:00Z' },
+        { id: '2', position: 2, createdAt: '2025-06-01T00:00:00Z' },
+        { id: '4', position: 4, createdAt: '2026-11-20T00:00:00Z' },
+      ];
+
+      const sorted = adminStore.sortMembersDesc(input);
+      expect(sorted.map((m) => m.id)).toEqual(['4', '3', '2', '1']);
+    });
+  });
+
+  describe('ensureMemberPositions', () => {
+    it('should assign next sequential position to socios or Google-linked members without position', () => {
+      const input: any[] = [
+        { id: 'soc-1', type: 'socio', position: 101, googleLinked: true },
+        { id: 'soc-missing-pos', type: 'socio', position: null, googleLinked: true, membershipTier: 'emergente' },
+        { id: 'wl-unlinked', type: 'waitlist', position: null, googleLinked: false, membershipTier: 'waitlist' },
+      ];
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(101);
+      expect(result[1].position).toBe(102);
+      expect(result[1].type).toBe('socio');
+      expect(result[2].position).toBeFalsy();
+    });
+
+    it('should normalize outlier positions (>= 500) to the real correlative position sequence', () => {
+      const input: any[] = [
+        { id: 'soc-1', type: 'socio', position: 104, googleLinked: true },
+        { id: 'soc-outlier', type: 'socio', position: 660, googleLinked: true, membershipTier: 'emergente' },
+      ];
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(104);
+      expect(result[1].position).toBe(105);
+    });
+
+    it('should consider occupied positions >= 500 and not reuse 500 when reached during allocation', () => {
+      const input: any[] = [
+        { id: 'soc-1', type: 'socio', position: 499, googleLinked: true },
+        { id: 'non-socio-reserved', type: 'waitlist', position: 500, googleLinked: false, membershipTier: 'waitlist' },
+        { id: 'soc-new', type: 'socio', position: null, googleLinked: true, membershipTier: 'emergente' },
+      ];
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(499);
+      expect(result[1].position).toBe(500);
+      expect(result[2].position).toBe(501);
+    });
+
+    it('should consume and handle direct-table position update error and revert in-memory state', async () => {
+      const updateSpy = vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: { message: 'Database write error' } }),
+      });
+      (adminStore as any).supabase = {
+        from: (table: string) => {
+          if (table === 'socios') return { update: updateSpy };
+          return {};
+        },
+      };
+
+      const input: any[] = [
+        { id: 'soc-failed', type: 'socio', position: 660, googleLinked: true, membershipTier: 'emergente' },
+      ];
+
+      (adminStore as any)._members.set([{ ...input[0] }]);
+
+      const result = adminStore.ensureMemberPositions(input);
+      expect(result[0].position).toBe(100);
+
+      // Wait for promise microtasks to settle
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const memberInStore = adminStore.members().find((m) => m.id === 'soc-failed');
+      expect(memberInStore?.position).toBe(660);
+    });
+  });
 });

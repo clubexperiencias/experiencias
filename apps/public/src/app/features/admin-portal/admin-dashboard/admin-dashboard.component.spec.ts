@@ -19,6 +19,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       members: signal([]),
       submissions: signal([]),
       applications: signal([]),
+      experienceFavorites: signal([]),
       pendingApplications: signal([]),
       pendingApplicationCount: signal(0),
       pendingExperienceRequestsCount: signal(1),
@@ -38,6 +39,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       loadAllMembers: vi.fn().mockResolvedValue(undefined),
       loadAllSubmissions: vi.fn().mockResolvedValue(undefined),
       loadAllApplications: vi.fn().mockResolvedValue(undefined),
+      loadAllExperienceFavorites: vi.fn().mockResolvedValue(undefined),
     };
 
     const expSignal = signal<any[]>([]);
@@ -127,7 +129,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
   });
 
   describe('topFavoritedExperiences', () => {
-    it('should ignore waitlist leads and survey interest keys when computing top favorited experiences', () => {
+    it('should compute top favorited experiences from registered member wishlists and catalog counts', () => {
       mockExpService.experiences.set([
         {
           id: 'exp-1',
@@ -146,7 +148,7 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       ]);
 
       mockStore.members.set([
-        // 7 waitlist leads who selected 'kayak' in the onboarding survey
+        // 7 registered members who selected 'kayak' in their wishlist
         ...Array.from({ length: 7 }, (_, i) => ({
           id: `w-${i}`,
           membershipTier: 'waitlist',
@@ -166,11 +168,11 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       const kayakRow = top.find((r) => r.slug === 'kayak');
       const cabalgataRow = top.find((r) => r.slug === 'cabalgata-ambato');
 
-      expect(kayakRow?.favoritesCount).toBe(0);
+      expect(kayakRow?.favoritesCount).toBe(7);
       expect(cabalgataRow?.favoritesCount).toBe(2);
     });
 
-    it('should exclude generic registration survey keys (e.g. kayak, astroturismo) from inflating experience favorites', () => {
+    it('should match genuine experience slugs (e.g. kayak, trekking-valle) while ignoring non-experience keys and dado_de_baja members', () => {
       mockExpService.experiences.set([
         {
           id: 'exp-kayak',
@@ -189,20 +191,61 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       ]);
 
       mockStore.members.set([
-        // Active member with registration survey answers (kayak, astroturismo) and a genuine experience favorite (trekking-valle)
+        // Active member with real experience keys and non-catalog survey key (astroturismo)
         {
           id: 'socio-1',
           membershipTier: 'activo',
           type: 'socio',
           experiencesWishlist: ['kayak', 'astroturismo', 'trekking-valle'],
         },
+        // Dado de baja member should be ignored
+        {
+          id: 'socio-baja',
+          membershipTier: 'dado_de_baja',
+          type: 'socio',
+          experiencesWishlist: ['kayak'],
+        },
       ]);
 
       const top = component.topFavoritedExperiences();
       const kayakRow = top.find((r) => r.slug === 'kayak');
       const trekkingRow = top.find((r) => r.slug === 'trekking-valle');
-      expect(kayakRow?.favoritesCount).toBe(0);
+      expect(kayakRow?.favoritesCount).toBe(1);
       expect(trekkingRow?.favoritesCount).toBe(1);
+    });
+
+    it('should reflect 15 favorites from direct table when catalog favoritesCount is outdated (e.g. 2)', () => {
+      mockExpService.experiences.set([
+        {
+          id: 'exp-promo-2x1-hidropedales-kayaks',
+          slug: 'promo-2x1-hidropedales-kayaks',
+          title: 'Promo 2x1 hidropedales y kayaks',
+          status: 'publicada',
+          favoritesCount: 2, // Outdated database value
+        },
+      ]);
+
+      mockStore.experienceFavorites.set(
+        Array.from({ length: 15 }, (_, i) => ({
+          experience_id: i % 2 === 0 ? 'promo-2x1-hidropedales-kayaks' : 'exp-promo-2x1-hidropedales-kayaks',
+          socio_email: `socio${i}@test.com`,
+          socio_id: `socio-uuid-${i}`,
+        }))
+      );
+
+      mockStore.members.set([
+        {
+          id: 'socio-uuid-0',
+          email: 'socio0@test.com',
+          membershipTier: 'activo',
+          type: 'socio',
+          experiencesWishlist: ['promo-2x1-hidropedales-kayaks'],
+        },
+      ]);
+
+      const top = component.topFavoritedExperiences();
+      const kayakRow = top.find((r) => r.slug === 'promo-2x1-hidropedales-kayaks');
+      expect(kayakRow?.favoritesCount).toBe(15);
     });
   });
 
@@ -237,6 +280,74 @@ describe('AdminDashboardComponent - Proposal Review Routes and Actions', () => {
       expect(list.some((p) => p.email.startsWith('archived_'))).toBe(false);
       expect(list.length).toBe(1);
       expect(list[0].email).toBe('valido@prestador.com');
+    });
+  });
+
+  describe('recentMembers', () => {
+    it('should display the latest registered members first, not the oldest ones', () => {
+      mockStore.members.set([
+        {
+          id: 'soc-1',
+          type: 'socio',
+          email: 'primer.socio@test.com',
+          fullName: 'Primer Socio',
+          position: 1,
+          createdAt: '2024-01-01T10:00:00Z',
+        },
+        {
+          id: 'soc-2',
+          type: 'socio',
+          email: 'segundo.socio@test.com',
+          fullName: 'Segundo Socio',
+          position: 2,
+          createdAt: '2024-02-01T10:00:00Z',
+        },
+        {
+          id: 'soc-150',
+          type: 'socio',
+          email: 'ultimo.socio@test.com',
+          fullName: 'Último Socio',
+          position: 150,
+          createdAt: '2026-11-29T10:00:00Z',
+        },
+        {
+          id: 'wl-99',
+          type: 'waitlist',
+          email: 'nuevo.waitlist@test.com',
+          fullName: 'Nuevo en Espera',
+          createdAt: '2026-11-30T10:00:00Z',
+        },
+      ]);
+
+      const recents = component.recentMembers();
+      expect(recents.length).toBe(4);
+      expect(recents[0].id).toBe('wl-99');
+      expect(recents[1].id).toBe('soc-150');
+      expect(recents[2].id).toBe('soc-2');
+      expect(recents[3].id).toBe('soc-1');
+    });
+
+    it('should order by position descending when registration timestamps are equal', () => {
+      mockStore.members.set([
+        {
+          id: 'soc-10',
+          type: 'socio',
+          email: 'socio10@test.com',
+          position: 10,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'soc-50',
+          type: 'socio',
+          email: 'socio50@test.com',
+          position: 50,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ]);
+
+      const recents = component.recentMembers();
+      expect(recents[0].id).toBe('soc-50');
+      expect(recents[1].id).toBe('soc-10');
     });
   });
 });

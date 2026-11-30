@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { BreadcrumbComponent } from './breadcrumb.component';
 
 describe('BreadcrumbComponent', () => {
@@ -81,16 +81,38 @@ describe('BreadcrumbComponent', () => {
     expect(wrappers[0].querySelector('.natgeo-mega-menu')).toBeTruthy();
   });
 
-  it('should use sumate.png for secondaryCard founder card in mega-menu', () => {
+  it('should use recommendedCard in mega-menu', () => {
     fixture.componentRef.setInput('items', [
       { label: 'Inicio', url: '/' },
       { label: 'Experiencias' },
     ]);
     fixture.detectChanges();
 
-    const founderImg = fixture.nativeElement.querySelector('.natgeo-founder-col .featured-img');
-    expect(founderImg).toBeTruthy();
-    expect(founderImg.getAttribute('src')).toContain('sumate.png');
+    const img = fixture.nativeElement.querySelector('app-menu-card .menu-card-img');
+    expect(img).toBeTruthy();
+    expect(img.getAttribute('src')).toContain('kayak-club-de-experiencias.jpg');
+  });
+
+  it('should invoke backAction when back button is clicked and stop default navigation if true', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/experiencias/pago');
+    const routerSpy = vi.spyOn(router, 'navigateByUrl');
+
+    fixture.componentRef.setInput('items', [
+      { label: 'Inicio', url: '/' },
+      { label: 'Experiencias', url: '/experiencias' },
+      { label: 'Pago' },
+    ]);
+    const mockBackAction = vi.fn().mockReturnValue(true);
+    fixture.componentRef.setInput('backAction', mockBackAction);
+    fixture.detectChanges();
+
+    const backBtn = fixture.nativeElement.querySelector('.desktop-floating-back-btn');
+    expect(backBtn).toBeTruthy();
+
+    backBtn.click();
+    expect(mockBackAction).toHaveBeenCalledTimes(1);
+    expect(routerSpy).not.toHaveBeenCalled();
   });
 
   it('should use general exploration menu for provider NIVEL 2: PLENOS instead of member tier links', () => {

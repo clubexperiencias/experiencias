@@ -26,6 +26,7 @@
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -340,7 +341,7 @@
   padding: 1.1rem 1.2rem;
 }
 
-.pay-transfer-row + .pay-transfer-row {
+.pay-transfer-row+.pay-transfer-row {
   border-top: 1px solid var(--glass-border);
 }
 
@@ -463,7 +464,7 @@
   padding: 0.15rem 0.55rem;
   border-radius: 9999px;
   line-height: 1.3;
-  transform: translateY(2px);
+  transform: translateY(-1px);
 }
 
 .pay-usd-ref {
@@ -621,7 +622,7 @@
   gap: 0.75rem;
 }
 
-.pay-summary-list > div {
+.pay-summary-list>div {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -676,7 +677,7 @@
   color: #ffffff !important;
 }
 
-.pay-submit + .pay-hint {
+.pay-submit+.pay-hint {
   margin-top: 0.65rem;
 }
 
@@ -712,6 +713,7 @@
   font-size: 0.88rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  text-transform: uppercase;
   text-transform: none;
   text-decoration: none;
   border-radius: 4px;
@@ -937,9 +939,11 @@
 .pay-discount-line dd {
   color: #80b3ff;
 }
+
 .pay-discount-hint {
   margin: -0.25rem 0 0.6rem;
 }
+
 .pay-subtle-link {
   color: inherit;
   text-decoration: underline;
@@ -949,15 +953,18 @@
     color 0.2s,
     text-decoration-color 0.2s;
 }
+
 .pay-subtle-link:hover,
 .pay-subtle-link:focus-visible {
   color: #ffcc00;
   text-decoration-color: #ffcc00;
 }
+
 .pay-required {
   color: #ffcc00;
   letter-spacing: 0;
 }
+
 .pay-input:disabled,
 .pay-input[readonly],
 .pay-input.is-locked {
@@ -975,6 +982,7 @@
   color: rgba(71, 85, 105, 0.65) !important;
   opacity: 1;
 }
+
 .pay-locked-hint {
   display: flex;
   align-items: center;
@@ -982,11 +990,13 @@
   margin: 0;
   font-size: 0.75rem;
 }
+
 .pay-locked-hint mat-icon {
   font-size: 14px;
   width: 14px;
   height: 14px;
 }
+
 .pay-discount-input,
 .pay-fields-grid .pay-input {
   background: #ffffff;
@@ -995,6 +1005,50 @@
 }
 
 /* ═══════════════ FECHAS VACÍAS (ESTADO AMIGABLE) ═══════════════ */
+.pay-open-dates-wrapper {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.pay-open-dates-banner {
+  padding: 0.95rem 1.15rem;
+  background: rgba(10, 17, 29, 0.35);
+  border: 1px dashed rgba(128, 179, 255, 0.35);
+  border-radius: 8px;
+}
+
+.pay-open-dates-banner strong {
+  display: block;
+  font-size: 0.95rem;
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+}
+
+.pay-open-dates-banner p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.pay-open-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.pay-open-date-tile {
+  width: 100%;
+  cursor: pointer;
+  border-radius: 6px;
+  position: relative;
+}
+
+.pay-open-date-tile.is-promo {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
 .pay-no-dates-card {
   grid-column: 1 / -1;
   display: flex;
@@ -1121,9 +1175,9 @@
 .pay-preview-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9999;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(4px);
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
