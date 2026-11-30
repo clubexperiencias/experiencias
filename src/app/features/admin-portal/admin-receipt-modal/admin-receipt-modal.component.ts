@@ -260,7 +260,7 @@ import { getPublicExperienceUrl, getPublicProviderUrl } from '../../../shared/ut
                   (input)="rejectionReason.set($any($event.target).value)"
                 ></textarea>
                 <div class="reject-actions">
-                  <button type="button" class="cancel-btn" (click)="rejecting.set(false)">
+                  <button type="button" class="cancel-btn" (click)="rejecting.set(false); rejectError.set(null)">
                     Cancelar
                   </button>
                   <button
@@ -272,6 +272,9 @@ import { getPublicExperienceUrl, getPublicProviderUrl } from '../../../shared/ut
                     {{ processing() ? 'Dando de baja...' : 'Confirmar Baja' }}
                   </button>
                 </div>
+                @if (rejectError(); as err) {
+                  <p class="reject-error-msg" role="alert">{{ err }}</p>
+                }
               </div>
             }
           </div>
@@ -733,6 +736,16 @@ import { getPublicExperienceUrl, getPublicProviderUrl } from '../../../shared/ut
         cursor: not-allowed;
       }
 
+      .reject-error-msg {
+        margin: 0;
+        font-size: 0.78rem;
+        color: #fca5a5;
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        padding: 0.4rem 0.6rem;
+        border-radius: 2px;
+      }
+
       @media (max-width: 768px) {
         .modal-backdrop {
           padding: 0.5rem !important;
@@ -784,6 +797,7 @@ export class AdminReceiptModalComponent {
   readonly rejectionReason = signal<string>('');
   readonly processing = signal<boolean>(false);
   readonly previewError = signal<boolean>(false);
+  readonly rejectError = signal<string | null>(null);
 
   constructor() {
     try {
@@ -793,6 +807,7 @@ export class AdminReceiptModalComponent {
         this.rejecting.set(false);
         this.rejectionReason.set('');
         this.previewError.set(false);
+        this.rejectError.set(null);
         if (sub) {
           void this.resolveSignedUrl(sub);
         }
@@ -808,6 +823,7 @@ export class AdminReceiptModalComponent {
   }
 
   close(): void {
+    this.rejectError.set(null);
     this.closed.emit();
   }
 
@@ -883,12 +899,17 @@ export class AdminReceiptModalComponent {
     if (reason.length < 4 || this.processing()) return;
 
     this.processing.set(true);
+    this.rejectError.set(null);
     try {
       const ok = await this.adminStore.reviewSubmission(id, 'rechazado', reason);
       if (ok) {
         this.statusChanged.emit({ id, status: 'rechazado', reason });
         this.close();
+      } else {
+        this.rejectError.set('No se pudo registrar la baja del comprobante. Por favor, reintentá.');
       }
+    } catch {
+      this.rejectError.set('No se pudo registrar la baja del comprobante. Por favor, reintentá.');
     } finally {
       this.processing.set(false);
     }
@@ -983,10 +1004,11 @@ export class AdminReceiptModalComponent {
       !key.startsWith('data:') &&
       !key.startsWith('blob:')
     ) {
+      const targetId = sub.id;
       const signed = await this.adminStore.getSignedReceiptUrl(key);
       if (signed && signed !== key) {
         this.currentSub.update((s) =>
-          s ? { ...s, receipt: { ...s.receipt, url: signed } } : null,
+          s && s.id === targetId ? { ...s, receipt: { ...s.receipt, url: signed } } : s,
         );
       }
     }

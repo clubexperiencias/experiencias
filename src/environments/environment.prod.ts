@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  googleClientId: '253328961128-3tag480mbfeadd8n0d5ct7c8llema36e.apps.googleusercontent.com',
 
   supabase: {
     url: 'https://pgdtjfcngadesifsqwms.supabase.co',

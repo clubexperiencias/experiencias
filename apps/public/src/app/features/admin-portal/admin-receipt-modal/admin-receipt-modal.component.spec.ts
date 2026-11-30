@@ -16,10 +16,10 @@ describe('AdminReceiptModalComponent Logic', () => {
     reference: 'KAY-7DTG',
     experienceId: 'exp-1',
     experienceTitle: 'Promo 2x1 hidropedales y kayaks',
-    fullName: 'Gonzalo Gramaglia',
-    dni: '40662411',
-    email: 'gonzagramaglia@gmail.com',
-    phone: '3515490431',
+    fullName: 'Usuario Prueba',
+    dni: '12345678',
+    email: 'usuario.prueba@example.com',
+    phone: '1123456789',
     date: '2026-11-25',
     participants: 1,
     amountArs: 16000,
@@ -74,8 +74,8 @@ describe('AdminReceiptModalComponent Logic', () => {
 
   it('should format whatsapp link with custom message and argentinian phone without arrow icon text', () => {
     const link = component.getReservationWhatsappLink(mockSubmission);
-    expect(link).toContain('https://wa.me/5493515490431?text=');
-    expect(link).toContain('Gonzalo%20Gramaglia');
+    expect(link).toContain('https://wa.me/5491123456789?text=');
+    expect(link).toContain('Usuario%20Prueba');
     expect(link).toContain('KAY-7DTG');
   });
 
@@ -97,6 +97,44 @@ describe('AdminReceiptModalComponent Logic', () => {
       reason: 'Comprobante ilegible o borroso.',
     });
     expect(closedSpy).toHaveBeenCalled();
+  });
+
+  it('should not overwrite currentSub if submission changed before signed url resolved', async () => {
+    let resolvePromise: (url: string) => void = () => {};
+    mockAdminStore.getSignedReceiptUrl.mockImplementation(
+      () => new Promise((resolve) => { resolvePromise = resolve; })
+    );
+
+    component.currentSub.set(mockSubmission);
+    const resolvePromiseOp = (component as any).resolveSignedUrl(mockSubmission);
+
+    const otherSubmission: TransferSubmission = {
+      ...mockSubmission,
+      id: 'sub-456',
+      receipt: { ...mockSubmission.receipt, url: 'other.png', storageKey: 'other.png' },
+    };
+    component.currentSub.set(otherSubmission);
+
+    resolvePromise('https://signed.url/sub-123.png');
+    await resolvePromiseOp;
+
+    expect(component.currentSub()?.id).toBe('sub-456');
+    expect(component.currentSub()?.receipt.url).toBe('other.png');
+  });
+
+  it('should keep rejection reason, reset processing, show error, and not emit statusChanged or closed when reviewSubmission fails', async () => {
+    const statusChangedSpy = vi.spyOn(component.statusChanged, 'emit');
+    const closedSpy = vi.spyOn(component.closed, 'emit');
+    mockAdminStore.reviewSubmission.mockResolvedValueOnce(false);
+
+    component.rejectionReason.set('Comprobante ilegible o borroso.');
+    await component.confirmBaja('sub-123');
+
+    expect(component.processing()).toBe(false);
+    expect(component.rejectionReason()).toBe('Comprobante ilegible o borroso.');
+    expect(component.rejectError()).toContain('No se pudo registrar la baja del comprobante');
+    expect(statusChangedSpy).not.toHaveBeenCalled();
+    expect(closedSpy).not.toHaveBeenCalled();
   });
 
   it('should generate public experience URL and provider info with external links', () => {

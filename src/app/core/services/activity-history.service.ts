@@ -9,6 +9,11 @@ import { getStoredUsdExchangeRate } from '../models/club-profile.model';
 
 const STORAGE_KEY = 'catamarca_club_activity_history';
 
+interface CachedActivityHistory {
+  account: string;
+  activities: ActivityRecord[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -22,13 +27,10 @@ export class ActivityHistoryService {
   readonly isLoading = this._isLoading.asReadonly();
 
   readonly selectedReceipt = signal<PaymentReceipt | null>(null);
+  private currentAccount: string | null = null;
+  private refreshGeneration = 0;
 
   constructor() {
-    const cached = this.loadCachedActivities();
-    if (cached.length > 0) {
-      this._activities.set(cached);
-    }
-
     if (isSupabaseConfigured()) {
       void this.refreshFromSupabase();
       this.supabase.auth.onAuthStateChange(() => {
@@ -39,34 +41,66 @@ export class ActivityHistoryService {
     }
   }
 
-  private loadCachedActivities(): ActivityRecord[] {
-    if (typeof window === 'undefined') return [];
+  private loadCachedActivities(expectedAccount: string): ActivityRecord[] {
+    if (typeof window === 'undefined' || !expectedAccount) return [];
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          'account' in parsed &&
+          typeof parsed.account === 'string' &&
+          parsed.account.trim().toLowerCase() === expectedAccount.trim().toLowerCase() &&
+          Array.isArray(parsed.activities)
+        ) {
+          return parsed.activities;
+        }
       }
     } catch {}
     return [];
   }
 
-  private cacheActivities(list: ActivityRecord[]): void {
+  private cacheActivities(account: string, list: ActivityRecord[]): void {
+    if (typeof window === 'undefined' || !account) return;
+    try {
+      const payload: CachedActivityHistory = {
+        account: account.trim().toLowerCase(),
+        activities: list,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {}
+  }
+
+  private clearCachedActivities(): void {
     if (typeof window === 'undefined') return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      localStorage.removeItem(STORAGE_KEY);
     } catch {}
   }
 
   private async refreshFromSupabase(): Promise<void> {
+    const generation = ++this.refreshGeneration;
     this._isLoading.set(true);
     try {
-      const { data: sessionData } = await this.supabase.auth.getSession();
-      const email = sessionData.session?.user.email?.trim().toLowerCase();
-      if (!email) {
+      const { data: sessionData, error: sessionError } = await this.supabase.auth.getSession();
+      if (this.refreshGeneration !== generation) return;
+
+      const email = sessionData?.session?.user?.email?.trim().toLowerCase();
+      if (sessionError || !email) {
+        this.currentAccount = null;
         this._activities.set([]);
-        this.cacheActivities([]);
+        this.clearCachedActivities();
         return;
+      }
+
+      this.currentAccount = email;
+
+      const cached = this.loadCachedActivities(email);
+      if (this.refreshGeneration !== generation) return;
+      if (cached.length > 0 && this._activities().length === 0) {
+        this._activities.set(cached);
       }
 
     const [
@@ -218,10 +252,14 @@ export class ActivityHistoryService {
       } satisfies ActivityRecord;
     });
 
+    if (this.refreshGeneration !== generation) return;
+
     this._activities.set(mapped);
-    this.cacheActivities(mapped);
+    this.cacheActivities(email, mapped);
   } finally {
-    this._isLoading.set(false);
+    if (this.refreshGeneration === generation) {
+      this._isLoading.set(false);
+    }
   }
   }
 
@@ -320,6 +358,12 @@ export class ActivityHistoryService {
     };
     const updated = [completeRecord, ...this._activities()];
     this.saveActivities(updated);
-    this.cacheActivities(updated);
+    const account =
+      this.currentAccount ||
+      record.userId?.trim().toLowerCase() ||
+      record.receipt?.payerEmail?.trim().toLowerCase();
+    if (account) {
+      this.cacheActivities(account, updated);
+    }
   }
 }

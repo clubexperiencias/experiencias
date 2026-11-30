@@ -1700,14 +1700,14 @@ export class AdminStoreService {
   ): Promise<boolean> {
     try {
       if (isSupabaseConfigured()) {
-        const { error } = await this.supabase.rpc('review_transfer_submission' as any, {
+        const { error: rpcError } = await this.supabase.rpc('review_transfer_submission' as any, {
           p_submission_id: submissionId,
           p_status: status,
           p_rejection_reason: status === 'rechazado' ? rejectionReason : null,
         });
 
-        if (error) {
-          await this.supabase
+        if (rpcError) {
+          const { error: updateError } = await this.supabase
             .from('pagos_transferencias' as any)
             .update({
               status,
@@ -1715,10 +1715,16 @@ export class AdminStoreService {
               reviewed_at: new Date().toISOString(),
             })
             .eq('id', submissionId);
+
+          if (updateError) {
+            console.warn('[AdminStore] Error al actualizar comprobante en Supabase fallback:', updateError);
+            return false;
+          }
         }
       }
     } catch (err) {
       console.warn('[AdminStore] Error al revisar comprobante en Supabase:', err);
+      return false;
     }
 
     // Actualizar signal localmente

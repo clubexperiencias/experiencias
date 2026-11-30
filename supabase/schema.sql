@@ -707,6 +707,27 @@ CREATE TRIGGER pagos_normalize_before_write
   BEFORE INSERT OR UPDATE ON public.pagos_transferencias
   FOR EACH ROW EXECUTE FUNCTION public.normalize_pago_transferencia_row();
 
+-- 4.4b Asignación atómica y serializada de posición de socios
+CREATE OR REPLACE FUNCTION public.get_next_socio_position()
+RETURNS INTEGER AS $$
+DECLARE
+  v_next_pos INTEGER;
+BEGIN
+  -- Serializar la asignación de posiciones entre transacciones concurrentes
+  PERFORM pg_advisory_xact_lock(hashtext('socios_position_allocation'));
+
+  SELECT COALESCE(MAX(position), 99) + 1 INTO v_next_pos
+  FROM public.socios
+  WHERE position IS NOT NULL AND position < 10000;
+
+  PERFORM setval('public.socios_position_seq', v_next_pos, true);
+
+  RETURN v_next_pos;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+GRANT EXECUTE ON FUNCTION public.get_next_socio_position() TO anon, authenticated, service_role;
+
 -- 4.5 Vinculación de auth.users con socios
 CREATE OR REPLACE FUNCTION public.handle_user_auth_link()
 RETURNS TRIGGER AS $$
@@ -745,7 +766,7 @@ BEGIN
       END,
       position = CASE
         WHEN public.socios.position IS NULL
-        THEN (SELECT COALESCE(MAX(position), 99) + 1 FROM public.socios WHERE position IS NOT NULL AND position < 10000)
+        THEN public.get_next_socio_position()
         ELSE public.socios.position
       END,
       full_name = CASE 
@@ -853,16 +874,9 @@ CREATE TRIGGER socios_before_insert_link_auth
 -- 4.5 Asignación automática de posición para nuevos socios que no sean waitlist
 CREATE OR REPLACE FUNCTION public.assign_socio_position()
 RETURNS TRIGGER AS $$
-DECLARE
-  v_next_pos INTEGER;
 BEGIN
   IF NEW.membership_tier <> 'waitlist' AND (NEW.position IS NULL OR NEW.position <= 0) THEN
-    SELECT COALESCE(MAX(position), 99) + 1 INTO v_next_pos
-    FROM public.socios
-    WHERE position IS NOT NULL AND position < 10000;
-
-    NEW.position := v_next_pos;
-    PERFORM setval('public.socios_position_seq', v_next_pos, true);
+    NEW.position := public.get_next_socio_position();
   END IF;
   RETURN NEW;
 END;
@@ -900,10 +914,7 @@ BEGIN
   IF auth.jwt() IS NULL THEN
     IF OLD.membership_tier = 'waitlist' AND NEW.membership_tier = 'emergente' THEN
       IF NEW.position IS NULL AND OLD.position IS NULL THEN
-        SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-        FROM public.socios
-        WHERE position IS NOT NULL AND position < 10000;
-        PERFORM setval('public.socios_position_seq', NEW.position, true);
+        NEW.position := public.get_next_socio_position();
       END IF;
     END IF;
     RETURN NEW;
@@ -915,10 +926,7 @@ BEGIN
   IF v_jwt_role = 'service_role' THEN
     IF OLD.membership_tier = 'waitlist' AND NEW.membership_tier = 'emergente' THEN
       IF NEW.position IS NULL AND OLD.position IS NULL THEN
-        SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-        FROM public.socios
-        WHERE position IS NOT NULL AND position < 10000;
-        PERFORM setval('public.socios_position_seq', NEW.position, true);
+        NEW.position := public.get_next_socio_position();
       END IF;
     END IF;
     RETURN NEW;
@@ -934,10 +942,7 @@ BEGIN
   IF v_is_admin THEN
     IF OLD.membership_tier = 'waitlist' AND NEW.membership_tier = 'emergente' THEN
       IF NEW.position IS NULL AND OLD.position IS NULL THEN
-        SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-        FROM public.socios
-        WHERE position IS NOT NULL AND position < 10000;
-        PERFORM setval('public.socios_position_seq', NEW.position, true);
+        NEW.position := public.get_next_socio_position();
       END IF;
     END IF;
     RETURN NEW;
@@ -951,25 +956,16 @@ BEGIN
     IF v_is_registration_rpc THEN
       -- Preservar la asignación por secuencia ya efectuada en register_socio / register_socio_atomic
       IF NEW.position IS NULL THEN
-        SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-        FROM public.socios
-        WHERE position IS NOT NULL AND position < 10000;
-        PERFORM setval('public.socios_position_seq', NEW.position, true);
+        NEW.position := public.get_next_socio_position();
       END IF;
     ELSE
       -- Actualización directa: no permitir elegir posición, asignar la siguiente de la secuencia
-      SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-      FROM public.socios
-      WHERE position IS NOT NULL AND position < 10000;
-      PERFORM setval('public.socios_position_seq', NEW.position, true);
+      NEW.position := public.get_next_socio_position();
     END IF;
   ELSIF v_is_registration_rpc AND NEW.membership_tier = 'activo' THEN
     -- Permitir elevación de nivel a Socio Pleno ('activo') desde la RPC autorizada
     IF NEW.position IS NULL AND OLD.position IS NULL THEN
-      SELECT COALESCE(MAX(position), 99) + 1 INTO NEW.position
-      FROM public.socios
-      WHERE position IS NOT NULL AND position < 10000;
-      PERFORM setval('public.socios_position_seq', NEW.position, true);
+      NEW.position := public.get_next_socio_position();
     END IF;
   ELSIF v_is_expiry_rpc AND OLD.membership_tier IN ('activo', 'pleno') AND NEW.membership_tier = 'emergente' THEN
     -- Permitir baja automática por vencimiento desde expire_overdue_pleno_memberships
@@ -1283,7 +1279,7 @@ BEGIN
       END,
       position = CASE
         WHEN v_is_authorized AND public.socios.position IS NULL
-        THEN (SELECT COALESCE(MAX(position), 99) + 1 FROM public.socios WHERE position IS NOT NULL AND position < 10000)
+        THEN public.get_next_socio_position()
         ELSE public.socios.position
       END;
 
@@ -1535,7 +1531,7 @@ BEGIN
           END,
           position = CASE
             WHEN v_socio.position IS NULL
-            THEN nextval('public.socios_position_seq')
+            THEN public.get_next_socio_position()
             ELSE v_socio.position
           END,
           updated_at = now()
@@ -1659,7 +1655,7 @@ BEGIN
           experiences_wishlist = CASE WHEN p_experiences_wishlist IS NOT NULL THEN p_experiences_wishlist ELSE experiences_wishlist END,
           experiences_other = CASE WHEN p_experiences_other IS NOT NULL AND TRIM(p_experiences_other) <> '' THEN TRIM(p_experiences_other) ELSE experiences_other END,
           membership_tier = CASE WHEN membership_tier = 'waitlist' THEN 'emergente' ELSE membership_tier END,
-          position = CASE WHEN membership_tier = 'waitlist' AND position IS NULL THEN nextval('public.socios_position_seq') ELSE position END,
+          position = CASE WHEN membership_tier = 'waitlist' AND position IS NULL THEN public.get_next_socio_position() ELSE position END,
           auth_user_id = v_auth_uid,
           updated_at = now()
       WHERE email = v_email
@@ -1747,7 +1743,7 @@ BEGIN
           experiences_other = CASE WHEN p_experiences_other IS NOT NULL AND TRIM(p_experiences_other) <> '' THEN TRIM(p_experiences_other) ELSE experiences_other END,
           membership_tier = CASE WHEN membership_tier = 'waitlist' THEN 'emergente' ELSE membership_tier END,
           position = CASE WHEN (membership_tier = 'waitlist' OR position IS NULL)
-            THEN (SELECT COALESCE(MAX(position), 99) + 1 FROM public.socios WHERE position IS NOT NULL AND position < 10000)
+            THEN public.get_next_socio_position()
             ELSE position
           END,
           auth_user_id = v_auth_uid,
@@ -1866,6 +1862,8 @@ DECLARE
   v_night_capacity INTEGER := 12;
   v_night_slot JSONB := NULL;
   v_inserted public.pagos_transferencias%ROWTYPE;
+  v_notes TEXT := '';
+  v_dates_on_request BOOLEAN := false;
 BEGIN
   IF v_email = '' OR TRIM(COALESCE(p_full_name, '')) = '' OR (TRIM(COALESCE(p_receipt_url, '')) = '' AND TRIM(COALESCE(p_receipt_storage_key, '')) = '') THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'message', 'Completá todos los campos obligatorios del pago.');
@@ -1876,12 +1874,24 @@ BEGIN
     RETURN jsonb_build_object('status', 'unauthorized');
   END IF;
 
-  SELECT capacity_per_date, price_ars, dates, COALESCE(date_slots, '[]'::jsonb), COALESCE(pricing_packs, '[]'::jsonb), COALESCE(provider_email, ''), category
-  INTO v_capacity, v_unit_price, v_dates, v_date_slots, v_pricing_packs, v_provider_email, v_category
+  SELECT capacity_per_date, price_ars, dates, COALESCE(date_slots, '[]'::jsonb), COALESCE(pricing_packs, '[]'::jsonb), COALESCE(provider_email, ''), category, COALESCE(notes, '')
+  INTO v_capacity, v_unit_price, v_dates, v_date_slots, v_pricing_packs, v_provider_email, v_category, v_notes
   FROM public.experiencias
   WHERE id = p_experience_id
   LIMIT 1
   FOR UPDATE;
+
+  IF v_notes LIKE '{%' THEN
+    BEGIN
+      v_dates_on_request := COALESCE(
+        (v_notes::jsonb ->> 'dates_on_request')::boolean,
+        (v_notes::jsonb ->> 'datesOnRequest')::boolean,
+        false
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_dates_on_request := false;
+    END;
+  END IF;
 
   SELECT
     id,
@@ -1901,14 +1911,46 @@ BEGIN
     v_capacity := 12;
   END IF;
 
+  -- Liberar automáticamente reservas pendientes de Mercado Pago expiradas (> 30 minutos)
+  UPDATE public.pagos_transferencias
+  SET status = 'rechazado',
+      rejection_reason = 'expirado_checkout_abandonado',
+      reviewed_by = 'mercadopago_auto_expiry',
+      reviewed_at = now(),
+      updated_at = now()
+  WHERE experience_id = p_experience_id
+    AND status = 'pendiente'
+    AND receipt_storage_provider = 'mercadopago'
+    AND created_at < (now() - interval '30 minutes');
+
   IF v_is_stay THEN
     v_stay_in := (regexp_match(p_date, '^(\d{4}-\d{2}-\d{2})'))[1]::date;
     v_stay_out := (regexp_match(p_date, 'al\s+(\d{4}-\d{2}-\d{2})'))[1]::date;
+
+    IF v_stay_in IS NULL OR v_stay_out IS NULL OR v_stay_out <= v_stay_in THEN
+      RETURN jsonb_build_object(
+        'status', 'invalid_date',
+        'message', 'La fecha seleccionada no está disponible.'
+      );
+    END IF;
+
     v_curr_night := v_stay_in;
 
     WHILE v_curr_night < v_stay_out LOOP
       v_night_str := to_char(v_curr_night, 'YYYY-MM-DD');
       v_night_capacity := v_capacity;
+
+      IF EXISTS (
+        SELECT 1 FROM public.alojamiento_disponibilidad
+        WHERE experience_id = p_experience_id
+          AND fecha = v_curr_night
+          AND bloqueado_manual IS TRUE
+      ) THEN
+        RETURN jsonb_build_object(
+          'status', 'date_closed',
+          'message', 'La noche del ' || v_night_str || ' se encuentra cerrada para reservas.'
+        );
+      END IF;
 
       IF v_dates IS NOT NULL AND jsonb_array_length(v_dates) > 0 AND NOT (v_dates ? v_night_str) THEN
         RETURN jsonb_build_object(
@@ -1940,6 +1982,11 @@ BEGIN
       FROM public.pagos_transferencias
       WHERE experience_id = p_experience_id
         AND status <> 'rechazado'
+        AND NOT (
+          status = 'pendiente'
+          AND receipt_storage_provider = 'mercadopago'
+          AND created_at < (now() - interval '30 minutes')
+        )
         AND (
           selected_date = v_night_str
           OR (
@@ -1966,11 +2013,36 @@ BEGIN
       v_check_date := p_date;
     END IF;
 
-    IF p_date <> 'A coordinar' AND v_dates IS NOT NULL AND jsonb_array_length(v_dates) > 0 AND NOT (v_dates ? v_check_date) THEN
+    IF p_date = 'A coordinar' THEN
+      IF NOT (
+        (v_dates IS NULL OR jsonb_array_length(v_dates) = 0)
+        AND v_dates_on_request IS TRUE
+      ) THEN
+        RETURN jsonb_build_object(
+          'status', 'invalid_date',
+          'message', 'La modalidad de fecha a coordinar no está habilitada para esta experiencia.'
+        );
+      END IF;
+    ELSIF v_dates IS NOT NULL AND jsonb_array_length(v_dates) > 0 AND NOT (v_dates ? v_check_date) THEN
       RETURN jsonb_build_object(
         'status', 'invalid_date',
         'message', 'La fecha seleccionada no está disponible.'
       );
+    END IF;
+
+    -- Validar si la fecha está bloqueada manualmente en alojamiento_disponibilidad
+    IF p_date <> 'A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
+      IF EXISTS (
+        SELECT 1 FROM public.alojamiento_disponibilidad
+        WHERE experience_id = p_experience_id
+          AND fecha = v_check_date::date
+          AND bloqueado_manual IS TRUE
+      ) THEN
+        RETURN jsonb_build_object(
+          'status', 'date_closed',
+          'message', 'Esta fecha se encuentra cerrada para nuevas reservas.'
+        );
+      END IF;
     END IF;
 
     -- Validar si el slot específico de fecha está cerrado o tiene cupo diferenciado
@@ -2110,6 +2182,11 @@ BEGIN
     FROM public.pagos_transferencias
     WHERE experience_id = p_experience_id
       AND status <> 'rechazado'
+      AND NOT (
+        status = 'pendiente'
+        AND receipt_storage_provider = 'mercadopago'
+        AND created_at < (now() - interval '30 minutes')
+      )
       AND (
         selected_date = p_date
         OR (
@@ -3360,7 +3437,7 @@ BEGIN
       pleno_activated_at = v_now,
       pleno_expires_at = v_pleno_expires_at,
       pleno_discount_code = NULLIF(v_code, ''),
-      position = CASE WHEN position IS NULL THEN (SELECT COALESCE(MAX(position), 99) + 1 FROM public.socios WHERE position IS NOT NULL AND position < 10000) ELSE position END,
+      position = CASE WHEN position IS NULL THEN public.get_next_socio_position() ELSE position END,
       experiences_wishlist = CASE WHEN p_experiences_wishlist IS NOT NULL THEN p_experiences_wishlist ELSE experiences_wishlist END,
       experiences_other = CASE WHEN p_experiences_other IS NOT NULL AND TRIM(p_experiences_other) <> '' THEN TRIM(p_experiences_other) ELSE experiences_other END,
       auth_user_id = v_auth_uid,

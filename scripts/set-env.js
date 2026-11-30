@@ -40,6 +40,7 @@ let supabaseDevUrl = '';
 let supabaseDevAnonKey = '';
 let supabaseProdUrl = '';
 let supabaseProdAnonKey = '';
+let googleClientId = '';
 
 for (const [key, value] of Object.entries(process.env)) {
   const upper = key.toUpperCase();
@@ -51,6 +52,19 @@ for (const [key, value] of Object.entries(process.env)) {
   // Prod explicit overrides
   if (upper === 'SUPABASE_PROD_URL') supabaseProdUrl = value.trim();
   if (upper === 'SUPABASE_PROD_ANON_KEY') supabaseProdAnonKey = value.trim();
+
+  // Google Client ID
+  if (
+    upper === 'GOOGLE_CLIENT_ID' ||
+    upper === 'NEXT_PUBLIC_GOOGLE_CLIENT_ID' ||
+    upper === 'PUBLIC_GOOGLE_CLIENT_ID' ||
+    upper === 'VITE_GOOGLE_CLIENT_ID' ||
+    upper === 'NG_APP_GOOGLE_CLIENT_ID'
+  ) {
+    if (value && value.trim()) {
+      googleClientId = value.trim();
+    }
+  }
 
   // General fallbacks
   if (
@@ -95,6 +109,7 @@ if (activeProdUrl && activeProdAnonKey) {
 
   const prodContent = `export const environment = {
   production: true,
+  googleClientId: '${googleClientId}',
 
   supabase: {
     url: '${activeProdUrl}',
@@ -105,6 +120,7 @@ if (activeProdUrl && activeProdAnonKey) {
 
   const devContent = `export const environment = {
   production: false,
+  googleClientId: '${googleClientId}',
 
   supabase: {
     url: '${activeDevUrl}',
@@ -147,7 +163,8 @@ if (activeProdUrl && activeProdAnonKey) {
 
   const runtimeScript = `window.__SUPABASE_CONFIG__ = {
   url: '${safeRuntimeUrl}',
-  anonKey: '${safeRuntimeKey}'
+  anonKey: '${safeRuntimeKey}',
+  googleClientId: '${googleClientId}'
 };
 `;
   const publicDirs = [path.join(rootDir, 'apps', 'public', 'public'), path.join(rootDir, 'public')];

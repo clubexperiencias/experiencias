@@ -275,7 +275,12 @@
                     <span>({{ activePack.label }} - total por la estadía)</span>
                   </div>
                   } @else {
-                  <select id="pay-participants" class="pay-input pay-select-plain" formControlName="participants">
+                  <select
+                    id="pay-participants"
+                    class="pay-input pay-select-plain"
+                    formControlName="participants"
+                    (change)="onParticipantsChange()"
+                  >
                     @for (n of participantOptions(); track n) {
                     <option [ngValue]="n">
                       {{ n }} {{ isLodging() ? (n === 1 ? 'huésped' : 'huéspedes') : (n === 1 ? 'persona' : 'personas')
@@ -644,10 +649,12 @@
                 <p id="pay-submit-hint" class="pay-hint">
                   {{
                   paymentMethod() === 'mercadopago'
-                  ? (form.valid ? 'Hacé clic para abonar de forma protegida.' : (hasNoFixedDates() ? 'Completá tus datos para habilitar el pago.' : 'Completá la fecha y tus datos para habilitar el pago.'))
+                  ? (form.valid ? 'Hacé clic para abonar de forma protegida.' : (hasNoFixedDates() ? 'Completá tus datos
+                  para habilitar el pago.' : 'Completá la fecha y tus datos para habilitar el pago.'))
                   : (canSubmit()
                   ? 'Podés consultar el estado de tu reserva en cualquier momento desde tu perfil.'
-                  : (hasNoFixedDates() ? 'Completá tus datos y cargá el comprobante para habilitar el envío.' : 'Completá la fecha, tus datos y cargá el comprobante para habilitar el envío.'))
+                  : (hasNoFixedDates() ? 'Completá tus datos y cargá el comprobante para habilitar el envío.' :
+                  'Completá la fecha, tus datos y cargá el comprobante para habilitar el envío.'))
                   }}
                 </p>
               </div>

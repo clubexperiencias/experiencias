@@ -1318,8 +1318,6 @@ export class AdminReceiptsComponent {
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<StatusFilter>('todos');
   readonly selected = signal<TransferSubmission | null>(null);
-  readonly rejecting = signal<boolean>(false);
-  readonly rejectionReason = signal<string>('');
   readonly targetRefQuery = signal<string | null>(null);
   private hasOpenedTargetModal = false;
 
@@ -1429,43 +1427,15 @@ export class AdminReceiptsComponent {
     URL.revokeObjectURL(url);
   }
 
-  async openReceipt(sub: TransferSubmission): Promise<void> {
+  openReceipt(sub: TransferSubmission): void {
     this.selected.set(sub);
-    this.rejecting.set(false);
-    this.rejectionReason.set('');
-    const key = sub.receipt.storageKey || sub.receipt.url;
-    if (
-      key &&
-      !key.startsWith('http://') &&
-      !key.startsWith('https://') &&
-      !key.startsWith('data:') &&
-      !key.startsWith('blob:')
-    ) {
-      const signed = await this.store.getSignedReceiptUrl(key);
-      if (signed && signed !== key) {
-        this.selected.update((s) => (s ? { ...s, receipt: { ...s.receipt, url: signed } } : null));
-      }
-    }
   }
 
   closeReceipt(): void {
     this.selected.set(null);
-    this.rejecting.set(false);
   }
 
   onSubmissionStatusChanged(_event: { id: string; status: 'rechazado'; reason: string }): void {
-    this.closeReceipt();
-  }
-
-  async confirmApprove(id: string): Promise<void> {
-    await this.store.reviewSubmission(id, 'aprobado');
-    this.closeReceipt();
-  }
-
-  async confirmReject(id: string): Promise<void> {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 4) return;
-    await this.store.reviewSubmission(id, 'rechazado', reason);
     this.closeReceipt();
   }
 

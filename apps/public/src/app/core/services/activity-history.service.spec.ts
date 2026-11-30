@@ -97,5 +97,132 @@ describe('ActivityHistoryService', () => {
     const cached = localStorage.getItem('catamarca_club_activity_history');
     expect(cached).toBeTruthy();
     expect(cached).toContain('Promo 2x1 hidropedales y kayaks');
+    const parsed = JSON.parse(cached!);
+    expect(parsed.account).toBe('gonzagramaglia@gmail.com');
+  });
+
+  it('should not expose cached activities from a different account', async () => {
+    // Pre-seed cache belonging to user-a
+    localStorage.setItem(
+      'catamarca_club_activity_history',
+      JSON.stringify({
+        account: 'usera@example.com',
+        activities: [
+          {
+            id: 'act-secret',
+            slug: 'secret-activity',
+            title: 'Secret Activity',
+            receipt: { receiptNumber: 'SEC-1' },
+          },
+        ],
+      }),
+    );
+
+    mockSupabase.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { email: 'userb@example.com' } } },
+    });
+    mockSupabase.from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockResolvedValue({ data: [], error: null }),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    });
+
+    const injector = createEnvironmentInjector(
+      [
+        { provide: SUPABASE_CLIENT, useValue: mockSupabase },
+        { provide: StorageService, useValue: mockStorageService },
+      ],
+      { get: () => null } as any,
+    );
+
+    let newService!: ActivityHistoryService;
+    runInInjectionContext(injector, () => {
+      newService = new ActivityHistoryService();
+    });
+
+    // Before or while verification is in progress, activities should be empty
+    expect(newService.activities()).toEqual([]);
+
+    // Wait for resolution
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // User B should NOT see User A's cached activity
+    expect(newService.activities()).toEqual([]);
+  });
+
+  it('should discard stale refresh results if a newer refresh has occurred', async () => {
+    let authCallback: (() => void) | undefined;
+    mockSupabase.auth.onAuthStateChange.mockImplementation((cb: () => void) => {
+      authCallback = cb;
+    });
+
+    let resolveFirstPayments!: (val: any) => void;
+    const firstPaymentsPromise = new Promise((resolve) => {
+      resolveFirstPayments = resolve;
+    });
+
+    mockSupabase.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { email: 'usera@example.com' } } },
+    });
+
+    mockSupabase.from.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockImplementation(() => firstPaymentsPromise),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    });
+
+    const injector = createEnvironmentInjector(
+      [
+        { provide: SUPABASE_CLIENT, useValue: mockSupabase },
+        { provide: StorageService, useValue: mockStorageService },
+      ],
+      { get: () => null } as any,
+    );
+
+    let newService!: ActivityHistoryService;
+    runInInjectionContext(injector, () => {
+      newService = new ActivityHistoryService();
+    });
+
+    // Let the first getSession resolve and start waiting for firstPaymentsPromise
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Now user logs out (newer refresh)
+    mockSupabase.auth.getSession.mockResolvedValueOnce({
+      data: { session: null },
+    });
+
+    authCallback?.();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(newService.activities()).toEqual([]);
+
+    // Now first (stale) payments resolve with User A's data
+    resolveFirstPayments({
+      data: [
+        {
+          id: 'pay-stale',
+          reference: 'STALE-1',
+          experience_id: 'exp-1',
+          selected_date: '2026-11-25',
+          amount_ars: 10000,
+          status: 'aprobado',
+        },
+      ],
+      error: null,
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // The stale refresh should have been discarded and not written into activities
+    expect(newService.activities()).toEqual([]);
+    const cached = localStorage.getItem('catamarca_club_activity_history');
+    expect(cached).toBeNull();
   });
 });

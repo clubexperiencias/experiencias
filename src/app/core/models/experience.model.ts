@@ -152,6 +152,7 @@ export interface Experience {
   included: string[];
   notIncluded?: string[];
   dates?: string[];
+  datesOnRequest?: boolean;
   dateSlots?: {
     date: string;
     capacity?: number;

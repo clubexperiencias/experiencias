@@ -1476,7 +1476,7 @@ export class ProviderExperienceDetailComponent implements OnInit {
     this.showToast(closed ? `Fecha/noche ${cell.dateIso} bloqueada.` : `Fecha/noche ${cell.dateIso} desbloqueada y disponible.`);
   }
 
-  addAllMonthAsAvailable(expId: string): void {
+  async addAllMonthAsAvailable(expId: string): Promise<void> {
     const exp = this.store.getExperienceById(expId);
     if (!exp) return;
 
@@ -1504,14 +1504,22 @@ export class ProviderExperienceDetailComponent implements OnInit {
     }
 
     if (newDatesToAdd.length > 0) {
-      this.store.addDatesBatchToExperience(expId, newDatesToAdd);
+      const addRes = await this.store.addDatesBatchToExperience(expId, newDatesToAdd);
+      if (!addRes.success) {
+        this.showToast('No se pudieron agregar las fechas del mes. Intentalo de nuevo.');
+        return;
+      }
     }
     // Desbloquear todas las fechas del mes
-    this.store.setDatesStatusBatch(expId, monthDates, false);
+    const statusRes = await this.store.setDatesStatusBatch(expId, monthDates, false);
+    if (!statusRes) {
+      this.showToast('No se pudo actualizar la disponibilidad del mes. Intentalo de nuevo.');
+      return;
+    }
     this.showToast(`Mes de ${this.monthLabel()} habilitado y disponible (${monthDates.length} fechas).`);
   }
 
-  blockCurrentMonthDates(expId: string): void {
+  async blockCurrentMonthDates(expId: string): Promise<void> {
     const exp = this.store.getExperienceById(expId);
     if (!exp) return;
 
@@ -1525,11 +1533,15 @@ export class ProviderExperienceDetailComponent implements OnInit {
       return;
     }
 
-    this.store.setDatesStatusBatch(expId, targetDates, true);
+    const success = await this.store.setDatesStatusBatch(expId, targetDates, true);
+    if (!success) {
+      this.showToast('No se pudieron bloquear las fechas. Intentalo de nuevo.');
+      return;
+    }
     this.showToast(`Se bloquearon ${targetDates.length} fechas para ${this.monthLabel()}.`);
   }
 
-  enableCurrentMonthDates(expId: string): void {
+  async enableCurrentMonthDates(expId: string): Promise<void> {
     const exp = this.store.getExperienceById(expId);
     if (!exp) return;
 
@@ -1543,7 +1555,11 @@ export class ProviderExperienceDetailComponent implements OnInit {
       return;
     }
 
-    this.store.setDatesStatusBatch(expId, targetDates, false);
+    const success = await this.store.setDatesStatusBatch(expId, targetDates, false);
+    if (!success) {
+      this.showToast('No se pudieron desbloquear las fechas. Intentalo de nuevo.');
+      return;
+    }
     this.showToast(`Se desbloquearon ${targetDates.length} fechas para ${this.monthLabel()}.`);
   }
 

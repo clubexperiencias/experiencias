@@ -2710,6 +2710,21 @@ export class ExperienceService {
                 ? exp.not_included
                 : (Array.isArray(exp.highlights) && exp.highlights.length > 0 ? exp.highlights : []),
             dates: Array.isArray(exp.dates) && exp.dates.length > 0 ? exp.dates : [],
+            datesOnRequest: (() => {
+              if (typeof (exp as any).dates_on_request === 'boolean') return (exp as any).dates_on_request;
+              if (typeof (exp as any).datesOnRequest === 'boolean') return (exp as any).datesOnRequest;
+              try {
+                if (exp.notes && typeof exp.notes === 'object' && !Array.isArray(exp.notes)) {
+                  const val = (exp.notes as any).dates_on_request ?? (exp.notes as any).datesOnRequest;
+                  if (typeof val === 'boolean') return val;
+                } else if (typeof exp.notes === 'string' && exp.notes.trim().startsWith('{')) {
+                  const p = JSON.parse(exp.notes.trim());
+                  const val = p?.dates_on_request ?? p?.datesOnRequest;
+                  if (typeof val === 'boolean') return val;
+                }
+              } catch {}
+              return false;
+            })(),
             dateSlots: Array.isArray(exp.date_slots) ? exp.date_slots : undefined,
             providerId: isClub ? undefined : (exp.provider_id || undefined),
             providerEmail: resolvedProviderEmail,

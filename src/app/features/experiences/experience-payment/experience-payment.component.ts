@@ -6,7 +6,7 @@ import {
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
 import { buildGoogleCalendarUrl } from '../../../shared/utils/google-calendar.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -303,7 +303,7 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly hasNoFixedDates = computed(() => {
     if (this.isLodging()) return false;
     const exp = this.experience();
-    return Boolean(exp && (!exp.dates || exp.dates.length === 0 || this.dateOptions().length === 0));
+    return Boolean(exp && exp.datesOnRequest && (!exp.dates || exp.dates.length === 0));
   });
 
   readonly seatsForSelectedDate = computed(() => {
@@ -420,7 +420,11 @@ export class ExperiencePaymentComponent implements OnInit {
     this.syncLodgingDateForm();
   }
 
-  private syncLodgingDateForm(): void {
+  onParticipantsChange(): void {
+    this.syncLodgingDateForm();
+  }
+
+  syncLodgingDateForm(): void {
     if (!this.isLodging()) return;
     const inD = this.checkInDate();
     const outD = this.checkOutDate();
@@ -828,35 +832,38 @@ export class ExperiencePaymentComponent implements OnInit {
         }
       }
     } else {
-      if (
-        exp.dates &&
-        exp.dates.length > 0 &&
-        !exp.dates.includes(value.date) &&
-        value.date !== 'A coordinar'
-      ) {
-        this.submitError.set('La fecha elegida no está disponible.');
-        this.submitting.set(false);
-        return;
-      }
+      if (value.date === 'A coordinar') {
+        if (!this.hasNoFixedDates()) {
+          this.submitError.set('La modalidad a coordinar no está habilitada para esta experiencia.');
+          this.submitting.set(false);
+          return;
+        }
+      } else {
+        if (
+          exp.dates &&
+          exp.dates.length > 0 &&
+          !exp.dates.includes(value.date)
+        ) {
+          this.submitError.set('La fecha elegida no está disponible.');
+          this.submitting.set(false);
+          return;
+        }
 
-      if (
-        value.date !== 'A coordinar' &&
-        this.store.isDateClosed(exp, value.date)
-      ) {
-        this.submitError.set('La fecha elegida se encuentra cerrada para nuevas reservas.');
-        this.submitting.set(false);
-        return;
-      }
+        if (this.store.isDateClosed(exp, value.date)) {
+          this.submitError.set('La fecha elegida se encuentra cerrada para nuevas reservas.');
+          this.submitting.set(false);
+          return;
+        }
 
-      if (
-        exp.dates &&
-        exp.dates.length > 0 &&
-        value.date !== 'A coordinar' &&
-        participants > this.seatsForSelectedDate()
-      ) {
-        this.submitError.set('No quedan cupos suficientes para esa fecha.');
-        this.submitting.set(false);
-        return;
+        if (
+          exp.dates &&
+          exp.dates.length > 0 &&
+          participants > this.seatsForSelectedDate()
+        ) {
+          this.submitError.set('No quedan cupos suficientes para esa fecha.');
+          this.submitting.set(false);
+          return;
+        }
       }
     }
 
@@ -1104,6 +1111,14 @@ export class ExperiencePaymentComponent implements OnInit {
         }
       }
     });
+
+    this.form.controls.participants.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (this.isLodging()) {
+          this.syncLodgingDateForm();
+        }
+      });
   }
 
   ngOnInit(): void {
@@ -1533,6 +1548,10 @@ export class ExperiencePaymentComponent implements OnInit {
           return;
         }
       }
+    }
+    if (!this.isLodging() && this.form.controls.date.value === 'A coordinar' && !this.hasNoFixedDates()) {
+      this.submitError.set('La modalidad a coordinar no está habilitada para esta experiencia.');
+      return;
     }
     if (!exp || this.form.invalid || !file) return;
 

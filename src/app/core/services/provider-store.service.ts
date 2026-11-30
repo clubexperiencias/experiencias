@@ -177,6 +177,7 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     priceUsd: live.priceUsd,
     capacityPerDate: live.maxSpotsPerGroup,
     dates: live.dates || [],
+    datesOnRequest: live.datesOnRequest,
     dateSlots: live.dateSlots || [],
     status: live.status,
     coverImage: live.coverImage,
@@ -2717,10 +2718,10 @@ export class ProviderStoreService {
     return true;
   }
 
-  addDatesBatchToExperience(
+  async addDatesBatchToExperience(
     experienceId: string,
     newDatesToAdd: string[],
-  ): { success: boolean; addedCount: number } {
+  ): Promise<{ success: boolean; addedCount: number }> {
     const exp = this.getExperienceById(experienceId);
     if (!exp || !newDatesToAdd || newDatesToAdd.length === 0) {
       return { success: false, addedCount: 0 };
@@ -2734,18 +2735,29 @@ export class ProviderStoreService {
       this.expService.getExperienceById(experienceId) ||
       this.expService.getExperienceBySlug(exp.slug);
 
+    const prevExperiences = this._experiences();
     this.updateExperience(experienceId, { dates: merged });
     if (expMatch) {
-      void this.expService.updateExperience({ id: expMatch.id, dates: merged });
+      try {
+        await this.expService.updateExperience({ id: expMatch.id, dates: merged });
+      } catch (err) {
+        console.warn(
+          '[ProviderStoreService] Error persistiendo lote de fechas en ExperienceService:',
+          err,
+        );
+        this._experiences.set(prevExperiences);
+        this.saveExperiences();
+        return { success: false, addedCount: 0 };
+      }
     }
     return { success: true, addedCount };
   }
 
-  setDatesStatusBatch(
+  async setDatesStatusBatch(
     experienceId: string,
     targetDates: string[],
     closed: boolean,
-  ): boolean {
+  ): Promise<boolean> {
     const exp = this.getExperienceById(experienceId);
     if (!exp || !targetDates || targetDates.length === 0) return false;
 
@@ -2764,9 +2776,20 @@ export class ProviderStoreService {
       }
     }
 
+    const prevExperiences = this._experiences();
     this.updateExperience(experienceId, { dateSlots: currentSlots });
     if (expMatch) {
-      void this.expService.updateExperience({ id: expMatch.id, dateSlots: currentSlots });
+      try {
+        await this.expService.updateExperience({ id: expMatch.id, dateSlots: currentSlots });
+      } catch (err) {
+        console.warn(
+          '[ProviderStoreService] Error persistiendo estado de fechas en ExperienceService:',
+          err,
+        );
+        this._experiences.set(prevExperiences);
+        this.saveExperiences();
+        return false;
+      }
     }
     return true;
   }
@@ -3072,17 +3095,17 @@ export class ProviderStoreService {
     const isLodgingExp =
       experience.category === 'hospedajes' ||
       (typeof input.date === 'string' && input.date.includes('noche'));
-    const checkDate =
-      isLodgingExp && typeof input.date === 'string' && input.date.includes(' al ')
-        ? input.date.split(' al ')[0].trim()
-        : input.date;
-
-    if (
+    const isStay =
       isLodgingExp &&
       typeof input.date === 'string' &&
       input.date.includes(' al ') &&
-      input.date !== 'A coordinar'
-    ) {
+      input.date !== 'A coordinar';
+    const checkDate =
+      isStay
+        ? input.date.split(' al ')[0].trim()
+        : input.date;
+
+    if (isStay) {
       const parts = input.date.split(' al ');
       const inD = parts[0]?.trim();
       const outD = parts[1]?.split(' ')[0]?.trim();
@@ -3095,15 +3118,24 @@ export class ProviderStoreService {
         }
       }
     } else {
-      if (
-        experience.dates.length > 0 &&
-        !experience.dates.includes(checkDate) &&
-        input.date !== 'A coordinar'
-      ) {
-        throw new Error('La fecha elegida no está disponible.');
-      }
-      if (input.date !== 'A coordinar' && this.isDateClosed(experience, checkDate)) {
-        throw new Error('La fecha elegida se encuentra cerrada para nuevas reservas.');
+      if (input.date === 'A coordinar') {
+        const allowsOnRequest = Boolean(
+          experience.datesOnRequest &&
+          (!experience.dates || experience.dates.length === 0)
+        );
+        if (!allowsOnRequest) {
+          throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');
+        }
+      } else {
+        if (
+          experience.dates.length > 0 &&
+          !experience.dates.includes(checkDate)
+        ) {
+          throw new Error('La fecha elegida no está disponible.');
+        }
+        if (this.isDateClosed(experience, checkDate)) {
+          throw new Error('La fecha elegida se encuentra cerrada para nuevas reservas.');
+        }
       }
     }
     const selectedPack = input.pricingPackId
@@ -3138,6 +3170,7 @@ export class ProviderStoreService {
     await this.releaseExpiredMercadoPagoPending(experience.id, input.date);
 
     if (
+      !isStay &&
       experience.dates.length > 0 &&
       input.date !== 'A coordinar' &&
       input.participants > this.availableSeats(experience, input.date)
@@ -3555,17 +3588,17 @@ export class ProviderStoreService {
     const isLodgingExp =
       experience.category === 'hospedajes' ||
       (typeof input.date === 'string' && input.date.includes('noche'));
-    const checkDate =
-      isLodgingExp && typeof input.date === 'string' && input.date.includes(' al ')
-        ? input.date.split(' al ')[0].trim()
-        : input.date;
-
-    if (
+    const isStay =
       isLodgingExp &&
       typeof input.date === 'string' &&
       input.date.includes(' al ') &&
-      input.date !== 'A coordinar'
-    ) {
+      input.date !== 'A coordinar';
+    const checkDate =
+      isStay
+        ? input.date.split(' al ')[0].trim()
+        : input.date;
+
+    if (isStay) {
       const parts = input.date.split(' al ');
       const inD = parts[0]?.trim();
       const outD = parts[1]?.split(' ')[0]?.trim();
@@ -3578,15 +3611,24 @@ export class ProviderStoreService {
         }
       }
     } else {
-      if (
-        experience.dates.length > 0 &&
-        !experience.dates.includes(checkDate) &&
-        input.date !== 'A coordinar'
-      ) {
-        throw new Error('La fecha elegida no está disponible.');
-      }
-      if (input.date !== 'A coordinar' && this.isDateClosed(experience, checkDate)) {
-        throw new Error('La fecha elegida se encuentra cerrada para nuevas reservas.');
+      if (input.date === 'A coordinar') {
+        const allowsOnRequest = Boolean(
+          experience.datesOnRequest &&
+          (!experience.dates || experience.dates.length === 0)
+        );
+        if (!allowsOnRequest) {
+          throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');
+        }
+      } else {
+        if (
+          experience.dates.length > 0 &&
+          !experience.dates.includes(checkDate)
+        ) {
+          throw new Error('La fecha elegida no está disponible.');
+        }
+        if (this.isDateClosed(experience, checkDate)) {
+          throw new Error('La fecha elegida se encuentra cerrada para nuevas reservas.');
+        }
       }
     }
     if (
@@ -3600,6 +3642,7 @@ export class ProviderStoreService {
     await this.releaseExpiredMercadoPagoPending(experience.id, input.date);
 
     if (
+      !isStay &&
       experience.dates.length > 0 &&
       input.date !== 'A coordinar' &&
       input.participants > this.availableSeats(experience, input.date)

@@ -3882,25 +3882,10 @@ export class AdminDashboardComponent {
     void this.experienceService.reloadFromSupabase?.();
   }
 
-  async openReceipt(sub: TransferSubmission): Promise<void> {
+  openReceipt(sub: TransferSubmission): void {
     this.selectedSubmission.set(sub);
     this.rejecting.set(false);
     this.rejectionReason.set('');
-    const key = sub.receipt.storageKey || sub.receipt.url;
-    if (
-      key &&
-      !key.startsWith('http://') &&
-      !key.startsWith('https://') &&
-      !key.startsWith('data:') &&
-      !key.startsWith('blob:')
-    ) {
-      const signed = await this.store.getSignedReceiptUrl(key);
-      if (signed && signed !== key) {
-        this.selectedSubmission.update((s) =>
-          s ? { ...s, receipt: { ...s.receipt, url: signed } } : null,
-        );
-      }
-    }
   }
 
   closeReceipt(): void {
@@ -4447,20 +4432,6 @@ export class AdminDashboardComponent {
         this.processingExperienceRequestId.set(null);
       }
     }
-  }
-
-  async quickApprove(id: string): Promise<void> {
-    await this.store.reviewSubmission(id, 'aprobado');
-    this.closeReceipt();
-  }
-
-  async quickReject(id: string): Promise<void> {
-    await this.store.reviewSubmission(
-      id,
-      'rechazado',
-      'Comprobante observado por el administrador.',
-    );
-    this.closeReceipt();
   }
 
   readonly isRefreshingExperiences = signal(false);
