@@ -50,7 +50,7 @@ import { ClubProfile } from '../../../core/models/club-profile.model';
                     type="number"
                     class="form-input font-bold"
                     [(ngModel)]="usdRate"
-                    placeholder="1400"
+                    placeholder="1000"
                     min="100"
                     max="100000"
                     required
@@ -717,7 +717,7 @@ export class AdminSettingsComponent implements OnInit {
   protected readonly adminStore = inject(AdminStoreService);
   private readonly router = inject(Router);
 
-  readonly usdRate = signal<number>(1400);
+  readonly usdRate = signal<number>(1000);
   readonly clubName = signal('');
   readonly clubAgency = signal('');
   readonly clubEmail = signal('');
@@ -738,7 +738,7 @@ export class AdminSettingsComponent implements OnInit {
   readonly feedbackToast = signal<string | null>(null);
 
   sampleUsd(): number {
-    const rate = this.usdRate() || 1400;
+    const rate = this.usdRate() || 1000;
     return Math.round(100000 / rate);
   }
 
@@ -759,7 +759,7 @@ export class AdminSettingsComponent implements OnInit {
 
   private loadFromStore(): void {
     const profile = this.adminStore.clubProfile();
-    this.usdRate.set(this.adminStore.usdExchangeRate() || 1400);
+    this.usdRate.set(this.adminStore.usdExchangeRate() || 1000);
 
     this.clubName.set(profile.name || 'Club de Experiencias');
     this.clubAgency.set(profile.agency || 'Club de Experiencias Catamarca');

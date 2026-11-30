@@ -498,7 +498,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
 
     // Total is calculated from stay dates or base price (e.g., 45000 * 2 nights = 90000)
     expect(component.total()).toBeGreaterThan(0);
-    const expectedUsd = Math.round(component.total() / (component.usdExchangeRate() || 1400));
+    const expectedUsd = Math.round(component.total() / (component.usdExchangeRate() || 1000));
     expect(component.totalUsd()).toBe(expectedUsd);
 
     const compiled = fixture.nativeElement as HTMLElement;

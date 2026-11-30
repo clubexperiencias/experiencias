@@ -53,7 +53,9 @@
   <form [formGroup]="form" class="panel-form" [class.is-form-saving]="saving" (ngSubmit)="onSubmit()">
     <!-- SECCIÓN 1: Identificación y Rutas -->
     <fieldset class="form-fieldset" [disabled]="saving">
-      <legend class="fieldset-legend">1. Información General & Ruta</legend>
+      <legend class="fieldset-legend">
+        {{ mode === 'admin' ? '1. Información General & Ruta Web' : '1. Información General' }}
+      </legend>
 
       <div class="form-row" [class.form-row-2]="mode === 'admin'">
         <div class="form-group" [class.has-error]="fieldInvalid('title')">
@@ -281,7 +283,168 @@
               (change)="onDatePicked($any($event.target).value)" />
           </div>
           <button type="button" class="add-date-btn" (click)="onAddDateClick(datePickerInput)" [disabled]="saving">Agregar fecha</button>
+
+          <button
+            type="button"
+            class="recurring-dates-toggle-btn"
+            [class.is-open]="showRecurringGenerator()"
+            [disabled]="saving"
+            (click)="toggleRecurringGenerator()"
+          >
+            <mat-icon class="recurring-btn-icon">event_repeat</mat-icon>
+            <span>{{ showRecurringGenerator() ? 'Cerrar generador' : (isLodging() ? 'Habilitar salidas / noches periódicas' : 'Generar fechas semanales') }}</span>
+          </button>
+
+          @if (dates().length > 0) {
+            <button
+              type="button"
+              class="clear-dates-btn"
+              [disabled]="saving"
+              (click)="clearAllDates()"
+              title="Quitar todas las fechas programadas"
+            >
+              Limpiar todas ({{ dates().length }})
+            </button>
+          }
         </div>
+
+        @if (showRecurringGenerator()) {
+        <div class="recurring-generator-card">
+          <div class="recurring-card-header">
+            <div class="recurring-header-text">
+              <strong class="recurring-title">
+                <mat-icon class="recurring-title-icon">auto_awesome</mat-icon>
+                {{ isLodging() ? 'Programador de Disponibilidad & Noches Periódicas' : 'Generador Automático de Salidas Semanales' }}
+              </strong>
+              <p class="recurring-subtitle">
+                {{ isLodging()
+                  ? 'Elegí los días de check-in habituales (por ej. fines de semana o quincenas) y el período para habilitar disponibilidad en un solo clic.'
+                  : 'Elegí qué días de la semana sale tu actividad y el rango de semanas. Las fechas se programan con el cupo fijo configurado.'
+                }}
+              </p>
+            </div>
+            <div class="recurring-cupo-badge">
+              <mat-icon class="cupo-badge-icon">group</mat-icon>
+              <span>Cupo fijo: <strong>{{ form.controls.capacityPerDate.value || 12 }} {{ isLodging() ? 'huéspedes' : 'personas' }}</strong></span>
+            </div>
+          </div>
+
+          <!-- Paso 1: Días de la semana -->
+          <div class="recurring-step-box">
+            <div class="recurring-step-head">
+              <span class="step-badge">Paso 1</span>
+              <span class="step-title">Días de la semana con disponibilidad:</span>
+              <div class="step-presets">
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('weekend')">Fines de semana (Sáb + Dom)</button>
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('fri-sun')">Vie a Dom</button>
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('weekdays')">Días hábiles (Lun a Vie)</button>
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('all')">Todos los días</button>
+              </div>
+            </div>
+            <div class="recurring-days-grid">
+              @for (day of weekDays; track day.value) {
+                <button
+                  type="button"
+                  class="day-toggle-card"
+                  [class.is-active]="isDaySelected(day.value)"
+                  (click)="toggleDay(day.value)"
+                >
+                  <span class="day-abbr">{{ day.abbr }}</span>
+                  <span class="day-full">{{ day.name }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Paso 2: Período y rango de tiempo -->
+          <div class="recurring-step-box">
+            <div class="recurring-step-head">
+              <span class="step-badge">Paso 2</span>
+              <span class="step-title">Período de fechas a generar:</span>
+              <div class="step-presets">
+                <button
+                  type="button"
+                  class="preset-pill-btn"
+                  [class.is-active]="recurringWeeks() === 4"
+                  (click)="setRecurringWeeks(4)"
+                >
+                  4 semanas (1 mes)
+                </button>
+                <button
+                  type="button"
+                  class="preset-pill-btn"
+                  [class.is-active]="recurringWeeks() === 8"
+                  (click)="setRecurringWeeks(8)"
+                >
+                  8 semanas (2 meses)
+                </button>
+                <button
+                  type="button"
+                  class="preset-pill-btn"
+                  [class.is-active]="recurringWeeks() === 12"
+                  (click)="setRecurringWeeks(12)"
+                >
+                  12 semanas (3 meses)
+                </button>
+              </div>
+            </div>
+            <div class="recurring-dates-range-grid">
+              <div class="range-date-item">
+                <label for="recStartDate" class="range-field-lbl">Fecha de inicio (Desde):</label>
+                <input
+                  id="recStartDate"
+                  type="date"
+                  class="form-input datepicker-input range-date-native"
+                  [value]="recurringStartDate()"
+                  [min]="todayIso"
+                  (input)="onRecurringStartDateChange($any($event.target).value)"
+                />
+              </div>
+              <div class="range-date-item">
+                <label for="recEndDate" class="range-field-lbl">Fecha de fin (Hasta):</label>
+                <input
+                  id="recEndDate"
+                  type="date"
+                  class="form-input datepicker-input range-date-native"
+                  [value]="recurringEndDate()"
+                  [min]="recurringStartDate() || todayIso"
+                  (input)="onRecurringEndDateChange($any($event.target).value)"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Resumen y botón de aplicación -->
+          <div class="recurring-card-footer">
+            <div class="recurring-preview-info">
+              @if (previewGeneratedDates().length > 0) {
+                <mat-icon class="preview-status-icon success">verified</mat-icon>
+                <div class="preview-text-block">
+                  <strong>Se agregarán {{ previewGeneratedDates().length }} {{ isLodging() ? 'noches / fechas de check-in' : 'salidas' }}</strong>
+                  <span>Desde el {{ previewGeneratedDates()[0] | fecha }} hasta el {{ previewGeneratedDates()[previewGeneratedDates().length - 1] | fecha }}</span>
+                </div>
+              } @else {
+                <mat-icon class="preview-status-icon warning">info</mat-icon>
+                <div class="preview-text-block">
+                  <strong>Sin fechas en el rango</strong>
+                  <span>Elegí al menos un día de la semana y un rango de fechas válido.</span>
+                </div>
+              }
+            </div>
+            <div class="recurring-footer-actions">
+              <button
+                type="button"
+                class="recurring-apply-btn"
+                [disabled]="previewGeneratedDates().length === 0 || saving"
+                (click)="applyRecurringDates()"
+              >
+                <mat-icon>add_circle</mat-icon>
+                <span>Generar y agregar {{ previewGeneratedDates().length }} fechas</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        }
 
         @if (datesError()) {
         <span class="dates-error">{{ datesError() }}</span>
@@ -322,172 +485,27 @@
         <app-experience-pricing-packs-editor [packs]="pricingPacks()" [unitPriceArs]="form.controls.priceArs.value || 0"
           [availableDates]="dates()" [disabled]="saving" (packsChange)="pricingPacks.set($event); draftChange.emit()" />
       </div>
-    </fieldset>
 
-    <!-- SECCIÓN ADMIN: Prestador Asignado & Datos de Cobro (CBU / Liquidación) -->
-    @if (mode === 'admin') {
-    <fieldset class="form-fieldset" [class.is-club-section]="isClubExperience" [disabled]="saving">
-      <legend class="fieldset-legend">
-        Prestador Asignado & Datos de Cobro (CBU / Liquidación)
-        @if (isClubExperience) {
-        <span class="club-locked-chip">Club de Experiencias</span>
-        }
-      </legend>
-
-      <!-- Selector rápido de Asignación / Transferencia de Prestador -->
-      <div class="form-group provider-transfer-box">
-        <label for="providerSelector" class="form-label provider-transfer-label">
-          Asignar o Transferir a Prestador / Cuenta Oficial
-        </label>
-        <select
-          id="providerSelector"
-          class="form-input form-select"
-          [ngModel]="selectedProviderId()"
-          (ngModelChange)="onSelectProvider($event)"
-          [ngModelOptions]="{ standalone: true }"
-        >
-          <option value="club">Cuenta Oficial del Club de Experiencias</option>
-          @if (registeredProviders && registeredProviders.length > 0) {
-            <optgroup label="Prestadores Registrados">
-              @for (p of registeredProviders; track p.id) {
-                <option [value]="p.id">
-                  {{ p.name || p.agency }} {{ p.agency && p.name && p.agency !== p.name ? '(' + p.agency + ')' : '' }} &mdash; {{ p.email }}
-                </option>
-              }
-            </optgroup>
-          }
-          <option value="custom">Prestador manual / Personalizado</option>
-        </select>
-        <span class="field-hint">
-          Seleccioná un prestador para autocompletar automáticamente su nombre, teléfono y datos de cobro, o elegí la Cuenta Oficial del Club.
-        </span>
-      </div>
-
-      @if (isClubExperience) {
-      <div class="club-locked-notice">
-        <mat-icon class="locked-info-icon">info</mat-icon>
-        <div class="notice-text">
-          <span>
-            Experiencia de la <strong>Cuenta Oficial del Club de Experiencias</strong>. Los datos de contacto y cobro institucionales se gestionan desde la configuración del Club.
-          </span>
-          <a [routerLink]="clubConfigRoute" class="btn-text-edit-club">
-            Ir a Configuración del Club
-          </a>
+      <!-- Recordatorio de Liquidación y Cobros en Portal de Prestadores -->
+      @if (mode === 'provider') {
+      <div class="provider-payout-info-card">
+        <div class="payout-card-icon">
+          <mat-icon>account_balance</mat-icon>
         </div>
-      </div>
-      } @else if (isProviderFieldsLocked()) {
-      <div class="provider-locked-notice">
-        <mat-icon class="locked-info-icon">lock</mat-icon>
-        <div class="notice-text">
-          <span>
-            Los datos de contacto y cobro están vinculados al perfil del prestador seleccionado y están bloqueados. Para editarlos manualmente, seleccioná <strong>Prestador manual / Personalizado</strong> en el selector de arriba.
-          </span>
+        <div class="payout-card-text">
+          <strong class="payout-card-title">Liquidación de Cobros & Transferencias Bancarias</strong>
+          <p class="payout-card-desc">
+            Las transferencias y señas de las reservas confirmadas se liquidarán directamente al CBU / CVU o Alias
+            configurado en tu perfil de prestador.
+          </p>
         </div>
+        <a [routerLink]="providerProfileLink()" class="btn-check-payout" title="Ver o actualizar datos bancarios">
+          <mat-icon class="icon-sm">open_in_new</mat-icon>
+          <span>Ver mis datos bancarios</span>
+        </a>
       </div>
       }
-
-      <div class="form-row form-row-2">
-        <div class="form-group">
-          <label for="providerName" class="form-label">Nombre / Prestador Asignado *</label>
-          <input id="providerName" type="text" formControlName="providerName" class="form-input"
-            [readonly]="isProviderFieldsLocked()"
-            [class.is-locked]="isProviderFieldsLocked()"
-            placeholder="Ej: Catamarca Kayak o Club de Experiencias" maxlength="70" />
-        </div>
-
-        <div class="form-group">
-          <label for="providerPhone" class="form-label">Teléfono / WhatsApp de Contacto</label>
-          <input id="providerPhone" type="tel" formControlName="providerPhone" class="form-input"
-            [readonly]="isProviderFieldsLocked()"
-            [class.is-locked]="isProviderFieldsLocked()"
-            placeholder="Ej: +54 9 383 4567890" maxlength="30" />
-        </div>
-      </div>
-
-      <div class="form-row form-row-3">
-        <div class="form-group">
-          <label for="providerCbuAlias" class="form-label">CBU / CVU o Alias</label>
-          <input id="providerCbuAlias" type="text" formControlName="providerCbuAlias" class="form-input text-blue-input"
-            [readonly]="isProviderFieldsLocked()"
-            [class.is-locked]="isProviderFieldsLocked()"
-            placeholder="Ej: ALIAS.PROVEEDOR.MP" maxlength="22" />
-        </div>
-
-        <div class="form-group">
-          <label for="providerCuitDni" class="form-label">CUIT / CUIL</label>
-          <input id="providerCuitDni" type="text" formControlName="providerCuitDni" class="form-input"
-            [readonly]="isProviderFieldsLocked()"
-            [class.is-locked]="isProviderFieldsLocked()"
-            placeholder="Ej: 20-33445566-7" maxlength="13" />
-        </div>
-
-        <div class="form-group">
-          <label for="providerBankName" class="form-label">Banco / Entidad</label>
-          <input id="providerBankName" type="text" formControlName="providerBankName" class="form-input"
-            [readonly]="isProviderFieldsLocked()"
-            [class.is-locked]="isProviderFieldsLocked()"
-            placeholder="Ej: Banco Nación / Mercado Pago" maxlength="60" />
-        </div>
-      </div>
     </fieldset>
-
-    <!-- SECCIÓN ADMIN: Integración con Mercado Pago (Informativa, sincronizada con la cuenta del prestador) -->
-    <fieldset class="form-fieldset" [class.is-club-section]="isClubExperience" [disabled]="saving">
-      <legend class="fieldset-legend">
-        Cobros con Mercado Pago (Acreditación Instantánea)
-        @if (activeMpInfo().connected) {
-        <span class="mp-status-pill connected">Cuenta Vinculada</span>
-        } @else {
-        <span class="mp-status-pill disconnected">No Vinculada</span>
-        }
-      </legend>
-
-      <div class="provider-info-grid">
-        <div class="info-item">
-          <span class="info-label">ESTADO DE INTEGRACIÓN</span>
-          <strong class="info-value" [class.text-green]="activeMpInfo().connected">
-            {{ activeMpInfo().connected ? 'Habilitada y activa en checkout' : 'Deshabilitada (Solo transferencias CBU)'
-            }}
-          </strong>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">ID DE COBRADOR (COLLECTOR ID)</span>
-          <span class="info-value">
-            @if (activeMpInfo().collectorId) {
-            <code class="mp-code-badge">{{ activeMpInfo().collectorId }}</code>
-            } @else {
-            <span class="text-muted">No asignado</span>
-            }
-          </span>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">TITULAR REGISTRADO</span>
-          <span class="info-value">{{ activeMpInfo().nickname || '—' }}</span>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">DESTINO DE FONDOS</span>
-          <span class="info-value">
-            {{ activeMpInfo().connected ? (isClubExperience ? 'Acreditación instantánea a la cuenta oficial del Club' :
-            'Acreditación instantánea a la cuenta del prestador') : 'Transferencia bancaria directa por CBU' }}
-          </span>
-        </div>
-      </div>
-
-      <p class="fieldset-hint" style="margin-top: 0.75rem; font-size: 0.8rem; color: rgba(255, 255, 255, 0.55);">
-        @if (activeMpInfo().connected) {
-        Esta información se sincroniza automáticamente desde la cuenta de Mercado Pago vinculada por el prestador a
-        través de OAuth en su panel.
-        } @else {
-        El prestador aún no vinculó su cuenta de Mercado Pago. Las reservas de esta experiencia se cobrarán vía
-        transferencia bancaria (CBU / CVU / Alias). Cuando el prestador conecte su cuenta desde su panel, la
-        acreditación instantánea se activará automáticamente.
-        }
-      </p>
-    </fieldset>
-    }
 
     <!-- SECCIÓN 5: Multimedia, Video & Portada -->
     <fieldset class="form-fieldset" [disabled]="saving">
@@ -659,10 +677,174 @@
       </div>
     </fieldset>
 
-    <!-- SECCIÓN ADMIN: Estado de Publicación -->
+    <!-- SECCIÓN ADMIN: Prestador Asignado, Cobros & Estado -->
     @if (mode === 'admin') {
+    <!-- 7. Prestador Asignado & Datos de Cobro -->
+    <fieldset class="form-fieldset" [class.is-club-section]="isClubExperience" [disabled]="saving">
+      <legend class="fieldset-legend">
+        7. Prestador Asignado & Datos de Cobro (CBU / Liquidación)
+        @if (isClubExperience) {
+        <span class="club-locked-chip">Club de Experiencias</span>
+        }
+      </legend>
+
+      <!-- Selector rápido de Asignación / Transferencia de Prestador -->
+      <div class="form-group provider-transfer-box">
+        <label for="providerSelector" class="form-label provider-transfer-label">
+          Asignar o Transferir a Prestador / Cuenta Oficial
+        </label>
+        <select
+          id="providerSelector"
+          class="form-input form-select"
+          [ngModel]="selectedProviderId()"
+          (ngModelChange)="onSelectProvider($event)"
+          [ngModelOptions]="{ standalone: true }"
+        >
+          <option value="club">Cuenta Oficial del Club de Experiencias</option>
+          @if (registeredProviders && registeredProviders.length > 0) {
+            <optgroup label="Prestadores Registrados">
+              @for (p of registeredProviders; track p.id) {
+                <option [value]="p.id">
+                  {{ p.name || p.agency }} {{ p.agency && p.name && p.agency !== p.name ? '(' + p.agency + ')' : '' }} &mdash; {{ p.email }}
+                </option>
+              }
+            </optgroup>
+          }
+          <option value="custom">Prestador manual / Personalizado</option>
+        </select>
+        <span class="field-hint">
+          Seleccioná un prestador para autocompletar automáticamente su nombre, teléfono y datos de cobro, o elegí la Cuenta Oficial del Club.
+        </span>
+      </div>
+
+      @if (isClubExperience) {
+      <div class="club-locked-notice">
+        <mat-icon class="locked-info-icon">info</mat-icon>
+        <div class="notice-text">
+          <span>
+            Experiencia de la <strong>Cuenta Oficial del Club de Experiencias</strong>. Los datos de contacto y cobro institucionales se gestionan desde la configuración del Club.
+          </span>
+          <a [routerLink]="clubConfigRoute" class="btn-text-edit-club">
+            Ir a Configuración del Club
+          </a>
+        </div>
+      </div>
+      } @else if (isProviderFieldsLocked()) {
+      <div class="provider-locked-notice">
+        <mat-icon class="locked-info-icon">lock</mat-icon>
+        <div class="notice-text">
+          <span>
+            Los datos de contacto y cobro están vinculados al perfil del prestador seleccionado y están bloqueados. Para editarlos manualmente, seleccioná <strong>Prestador manual / Personalizado</strong> en el selector de arriba.
+          </span>
+        </div>
+      </div>
+      }
+
+      <div class="form-row form-row-2">
+        <div class="form-group">
+          <label for="providerName" class="form-label">Nombre / Prestador Asignado *</label>
+          <input id="providerName" type="text" formControlName="providerName" class="form-input"
+            [readonly]="isProviderFieldsLocked()"
+            [class.is-locked]="isProviderFieldsLocked()"
+            placeholder="Ej: Catamarca Kayak o Club de Experiencias" maxlength="70" />
+        </div>
+
+        <div class="form-group">
+          <label for="providerPhone" class="form-label">Teléfono / WhatsApp de Contacto</label>
+          <input id="providerPhone" type="tel" formControlName="providerPhone" class="form-input"
+            [readonly]="isProviderFieldsLocked()"
+            [class.is-locked]="isProviderFieldsLocked()"
+            placeholder="Ej: +54 9 383 4567890" maxlength="30" />
+        </div>
+      </div>
+
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label for="providerCbuAlias" class="form-label">CBU / CVU o Alias</label>
+          <input id="providerCbuAlias" type="text" formControlName="providerCbuAlias" class="form-input text-blue-input"
+            [readonly]="isProviderFieldsLocked()"
+            [class.is-locked]="isProviderFieldsLocked()"
+            placeholder="Ej: ALIAS.PROVEEDOR.MP" maxlength="22" />
+        </div>
+
+        <div class="form-group">
+          <label for="providerCuitDni" class="form-label">CUIT / CUIL</label>
+          <input id="providerCuitDni" type="text" formControlName="providerCuitDni" class="form-input"
+            [readonly]="isProviderFieldsLocked()"
+            [class.is-locked]="isProviderFieldsLocked()"
+            placeholder="Ej: 20-33445566-7" maxlength="13" />
+        </div>
+
+        <div class="form-group">
+          <label for="providerBankName" class="form-label">Banco / Entidad</label>
+          <input id="providerBankName" type="text" formControlName="providerBankName" class="form-input"
+            [readonly]="isProviderFieldsLocked()"
+            [class.is-locked]="isProviderFieldsLocked()"
+            placeholder="Ej: Banco Nación / Mercado Pago" maxlength="60" />
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Cobros con Mercado Pago -->
+    <fieldset class="form-fieldset" [class.is-club-section]="isClubExperience" [disabled]="saving">
+      <legend class="fieldset-legend">
+        Cobros con Mercado Pago (Acreditación Instantánea)
+        @if (activeMpInfo().connected) {
+        <span class="mp-status-pill connected">Cuenta Vinculada</span>
+        } @else {
+        <span class="mp-status-pill disconnected">No Vinculada</span>
+        }
+      </legend>
+
+      <div class="provider-info-grid">
+        <div class="info-item">
+          <span class="info-label">ESTADO DE INTEGRACIÓN</span>
+          <strong class="info-value" [class.text-green]="activeMpInfo().connected">
+            {{ activeMpInfo().connected ? 'Habilitada y activa en checkout' : 'Deshabilitada (Solo transferencias CBU)'
+            }}
+          </strong>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">ID DE COBRADOR (COLLECTOR ID)</span>
+          <span class="info-value">
+            @if (activeMpInfo().collectorId) {
+            <code class="mp-code-badge">{{ activeMpInfo().collectorId }}</code>
+            } @else {
+            <span class="text-muted">No asignado</span>
+            }
+          </span>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">TITULAR REGISTRADO</span>
+          <span class="info-value">{{ activeMpInfo().nickname || '—' }}</span>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">DESTINO DE FONDOS</span>
+          <span class="info-value">
+            {{ activeMpInfo().connected ? (isClubExperience ? 'Acreditación instantánea a la cuenta oficial del Club' :
+            'Acreditación instantánea a la cuenta del prestador') : 'Transferencia bancaria directa por CBU' }}
+          </span>
+        </div>
+      </div>
+
+      <p class="fieldset-hint" style="margin-top: 0.75rem; font-size: 0.8rem; color: rgba(255, 255, 255, 0.55);">
+        @if (activeMpInfo().connected) {
+        Esta información se sincroniza automáticamente desde la cuenta de Mercado Pago vinculada por el prestador a
+        través de OAuth en su panel.
+        } @else {
+        El prestador aún no vinculó su cuenta de Mercado Pago. Las reservas de esta experiencia se cobrarán vía
+        transferencia bancaria (CBU / CVU / Alias). Cuando el prestador conecte su cuenta desde su panel, la
+        acreditación instantánea se activará automáticamente.
+        }
+      </p>
+    </fieldset>
+
+    <!-- 8. Estado de Publicación -->
     <fieldset class="form-fieldset" [disabled]="saving">
-      <legend class="fieldset-legend">7. Estado de Publicación en Catálogo</legend>
+      <legend class="fieldset-legend">8. Estado de Publicación & Ubicación en Catálogo</legend>
       <div class="form-row" [class.form-row-2]="form.controls.status.value === 'publicada'">
         <div class="form-group">
           <label for="status" class="form-label">Estado en experiencias.club *</label>
@@ -704,7 +886,8 @@
           <span class="btn-spinner"></span>
           <span>{{ isCreateMode ? 'Publicando experiencia...' : 'Guardando cambios...' }}</span>
           } @else {
-          <span>{{ isCreateMode ? 'Publicar experiencia' : 'Guardar experiencia' }}</span>
+          <mat-icon class="btn-action-icon">save</mat-icon>
+          <span>{{ adminSaveButtonLabel() }}</span>
           }
         </button>
       </div>
@@ -716,6 +899,7 @@
           <span class="btn-spinner"></span>
           <span>Guardando borrador...</span>
           } @else {
+          <mat-icon class="btn-action-icon">save</mat-icon>
           <span>{{ isCreateMode ? 'Guardar como Borrador' : 'Guardar Cambios' }}</span>
           }
         </button>
@@ -726,6 +910,7 @@
           <span class="btn-spinner"></span>
           <span>Enviando propuesta...</span>
           } @else {
+          <mat-icon class="btn-action-icon">send</mat-icon>
           <span>Guardar y Solicitar Publicación al Admin</span>
           }
         </button>

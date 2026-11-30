@@ -185,11 +185,96 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly toastMessage = signal<string | null>(null);
   readonly savingAction = signal<'save' | 'publish' | null>(null);
 
+  readonly providerProfileLink = computed(() =>
+    typeof window !== 'undefined' && window.location.pathname.includes('/prestadores/panel')
+      ? '/prestadores/panel/perfil'
+      : '/perfil',
+  );
+
+  readonly adminSaveButtonLabel = computed(() => {
+    const status = this.form?.controls?.status?.value;
+    if (this.isCreateMode) {
+      switch (status) {
+        case 'publicada':
+          return 'Publicar Experiencia en la Web';
+        case 'oculta':
+          return 'Guardar como Oculta / Pausada';
+        case 'borrador':
+          return 'Guardar como Borrador';
+        case 'pendiente':
+          return 'Guardar como Pendiente';
+        case 'rechazada':
+          return 'Guardar como Rechazada';
+        default:
+          return 'Publicar Experiencia';
+      }
+    }
+    switch (status) {
+      case 'publicada':
+        return 'Guardar y Publicar en la Web';
+      case 'oculta':
+        return 'Guardar Cambios (Pausada)';
+      case 'borrador':
+        return 'Guardar Borrador';
+      case 'pendiente':
+        return 'Guardar como Pendiente';
+      case 'rechazada':
+        return 'Guardar como Rechazada';
+      default:
+        return 'Guardar Cambios';
+    }
+  });
+
   readonly dates = signal<string[]>([]);
   readonly datesOnRequest = signal<boolean>(false);
   readonly pricingPacks = signal<ExperiencePricingPack[]>([]);
   readonly newDate = signal('');
   readonly datesError = signal<string | null>(null);
+  readonly todayIso = new Date().toISOString().slice(0, 10);
+
+  // Generador de fechas recurrentes / salidas periódicas
+  readonly showRecurringGenerator = signal(false);
+  readonly weekDays = [
+    { value: 1, abbr: 'Lun', name: 'Lunes' },
+    { value: 2, abbr: 'Mar', name: 'Martes' },
+    { value: 3, abbr: 'Mié', name: 'Miércoles' },
+    { value: 4, abbr: 'Jue', name: 'Jueves' },
+    { value: 5, abbr: 'Vie', name: 'Viernes' },
+    { value: 6, abbr: 'Sáb', name: 'Sábado' },
+    { value: 0, abbr: 'Dom', name: 'Domingo' },
+  ];
+  readonly recurringSelectedDays = signal<number[]>([6, 0]);
+  readonly recurringStartDate = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly recurringWeeks = signal<number>(4);
+  readonly recurringEndDate = signal<string>(this.computeEndDate(new Date().toISOString().slice(0, 10), 4));
+
+  private computeEndDate(startDateStr: string, weeks: number): string {
+    const base = startDateStr ? new Date(startDateStr + 'T12:00:00') : new Date();
+    base.setDate(base.getDate() + weeks * 7);
+    return base.toISOString().slice(0, 10);
+  }
+
+  readonly previewGeneratedDates = computed<string[]>(() => {
+    const startStr = this.recurringStartDate();
+    const endStr = this.recurringEndDate();
+    const days = new Set(this.recurringSelectedDays());
+    if (!startStr || !endStr || days.size === 0 || endStr < startStr) return [];
+
+    const result: string[] = [];
+    const current = new Date(startStr + 'T12:00:00');
+    const end = new Date(endStr + 'T12:00:00');
+
+    while (current <= end) {
+      if (days.has(current.getDay())) {
+        const y = current.getFullYear();
+        const m = String(current.getMonth() + 1).padStart(2, '0');
+        const d = String(current.getDate()).padStart(2, '0');
+        result.push(`${y}-${m}-${d}`);
+      }
+      current.setDate(current.getDate() + 1);
+    }
+    return result;
+  });
 
   readonly coverImageUrl = signal<string>('');
   readonly coverUrlInput = signal<string>('');
@@ -261,7 +346,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     if (isValid(profileRate)) {
       return profileRate;
     }
-    return 1400;
+    return 1000;
   });
 
   private readonly priceArsValue = toSignal(
@@ -812,6 +897,84 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       this.datesError.set(null);
     }
     this.draftChange.emit();
+  }
+
+  toggleRecurringGenerator(): void {
+    this.showRecurringGenerator.update((v) => !v);
+  }
+
+  isDaySelected(dayValue: number): boolean {
+    return this.recurringSelectedDays().includes(dayValue);
+  }
+
+  toggleDay(dayValue: number): void {
+    const current = this.recurringSelectedDays();
+    if (current.includes(dayValue)) {
+      this.recurringSelectedDays.set(current.filter((d) => d !== dayValue));
+    } else {
+      this.recurringSelectedDays.set([...current, dayValue]);
+    }
+  }
+
+  selectDayPreset(preset: 'weekend' | 'fri-sun' | 'weekdays' | 'all'): void {
+    switch (preset) {
+      case 'weekend':
+        this.recurringSelectedDays.set([6, 0]);
+        break;
+      case 'fri-sun':
+        this.recurringSelectedDays.set([5, 6, 0]);
+        break;
+      case 'weekdays':
+        this.recurringSelectedDays.set([1, 2, 3, 4, 5]);
+        break;
+      case 'all':
+        this.recurringSelectedDays.set([1, 2, 3, 4, 5, 6, 0]);
+        break;
+    }
+  }
+
+  setRecurringWeeks(weeks: number): void {
+    this.recurringWeeks.set(weeks);
+    this.recurringEndDate.set(this.computeEndDate(this.recurringStartDate(), weeks));
+  }
+
+  onRecurringStartDateChange(val: string): void {
+    this.recurringStartDate.set(val);
+    const weeks = this.recurringWeeks();
+    if (weeks > 0 && val) {
+      this.recurringEndDate.set(this.computeEndDate(val, weeks));
+    }
+  }
+
+  onRecurringEndDateChange(val: string): void {
+    this.recurringEndDate.set(val);
+    this.recurringWeeks.set(0);
+  }
+
+  applyRecurringDates(): void {
+    const generated = this.previewGeneratedDates();
+    if (generated.length === 0) return;
+    const existing = this.dates();
+    const combined = Array.from(new Set([...existing, ...generated])).sort();
+    const addedCount = combined.length - existing.length;
+    this.dates.set(combined);
+    this.datesError.set(null);
+    this.showRecurringGenerator.set(false);
+    this.draftChange.emit();
+    this.showToast(
+      addedCount > 0
+        ? `¡Se agregaron ${addedCount} fecha(s) al calendario!`
+        : 'Las fechas seleccionadas ya estaban en el calendario.',
+    );
+  }
+
+  clearAllDates(): void {
+    if (this.dates().length === 0) return;
+    if (confirm(`¿Quitar las ${this.dates().length} fechas programadas del calendario?`)) {
+      this.dates.set([]);
+      this.draftChange.emit();
+      this.showToast('Se limpiaron todas las fechas del calendario.');
+    }
   }
 
   // Cover image

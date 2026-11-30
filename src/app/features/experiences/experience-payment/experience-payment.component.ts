@@ -303,7 +303,7 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly hasNoFixedDates = computed(() => {
     if (this.isLodging()) return false;
     const exp = this.experience();
-    return Boolean(exp && (!exp.dates || exp.dates.length === 0));
+    return Boolean(exp && (!exp.dates || exp.dates.length === 0 || this.dateOptions().length === 0));
   });
 
   readonly seatsForSelectedDate = computed(() => {
@@ -441,6 +441,23 @@ export class ExperiencePaymentComponent implements OnInit {
     const nights = this.selectedNights();
     const nightsLabel = nights === 1 ? '1 noche' : `${nights} noches`;
     this.form.controls.date.setValue(`${inD} al ${outD} (${nightsLabel})`);
+
+    const exp = this.experience();
+    const participants = Number(this.form.controls.participants.value) || 1;
+    if (exp) {
+      const stayCheck = this.store.isStayAvailable(exp, inD, outD, participants);
+      if (!stayCheck.available) {
+        this.form.controls.date.setErrors({ unavailableNights: stayCheck.unavailableNights });
+        this.submitError.set(
+          `Las siguientes noches no tienen disponibilidad: ${stayCheck.unavailableNights.join(', ')}. Por favor seleccioná otras fechas.`,
+        );
+        this.form.controls.date.markAsDirty();
+        this.form.controls.date.markAsTouched();
+        return;
+      }
+    }
+
+    this.submitError.set(null);
     this.form.controls.date.setErrors(null);
     this.form.controls.date.markAsDirty();
     this.form.controls.date.markAsTouched();
@@ -530,7 +547,7 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly total = computed(() => this.baseTotal() + this.mercadoPagoSurchargeArs());
 
   readonly usdExchangeRate = computed(
-    () => this.adminStore.usdExchangeRate() || getStoredUsdExchangeRate() || 1400,
+    () => this.adminStore.usdExchangeRate() || getStoredUsdExchangeRate() || 1000,
   );
 
   readonly totalUsd = computed(() => {
@@ -693,19 +710,51 @@ export class ExperiencePaymentComponent implements OnInit {
     initialValue: this.form.status,
   });
 
+  private isFormValidForSubmission(): boolean {
+    if (this.formStatus() === 'VALID') return true;
+    if (this.hasNoFixedDates()) {
+      const c = this.form.controls;
+      return (
+        c.fullName.valid &&
+        c.email.valid &&
+        c.dni.valid &&
+        c.phone.valid &&
+        c.participants.valid
+      );
+    }
+    return false;
+  }
+
   readonly canSubmit = computed(() => {
+    if (this.submitting()) return false;
     if (this.isLodging()) {
       if (!this.isCheckOutValid() || !this.form.controls.date.value) {
         return false;
       }
+      const exp = this.experience();
+      const inD = this.checkInDate();
+      const outD = this.checkOutDate();
+      const participants = Number(this.formValue().participants) || 1;
+      if (exp && inD && outD) {
+        const stayCheck = this.store.isStayAvailable(exp, inD, outD, participants);
+        if (!stayCheck.available) return false;
+      }
     }
+    const valid = this.isFormValidForSubmission();
     if (this.paymentMethod() === 'mercadopago') {
-      return this.formStatus() === 'VALID';
+      return valid;
     }
-    return this.formStatus() === 'VALID' && this.receiptFile() !== null;
+    return valid && this.receiptFile() !== null;
   });
 
   async submitMercadoPago(): Promise<void> {
+    if (this.hasNoFixedDates()) {
+      if (this.form.controls.date.value !== 'A coordinar') {
+        this.form.controls.date.setValue('A coordinar');
+      }
+      this.form.controls.date.clearValidators();
+      this.form.controls.date.updateValueAndValidity();
+    }
     this.form.markAllAsTouched();
     if (this.isLodging()) {
       const inD = this.checkInDate();
@@ -767,20 +816,16 @@ export class ExperiencePaymentComponent implements OnInit {
 
     if (this.isLodging()) {
       const inD = this.checkInDate();
-      if (
-        exp.dates &&
-        exp.dates.length > 0 &&
-        !exp.dates.includes(inD)
-      ) {
-        this.submitError.set('La fecha elegida no está disponible.');
-        this.submitting.set(false);
-        return;
-      }
-
-      if (this.store.isDateClosed(exp, inD)) {
-        this.submitError.set('La fecha elegida se encuentra cerrada para nuevas reservas.');
-        this.submitting.set(false);
-        return;
+      const outD = this.checkOutDate();
+      if (inD && outD) {
+        const stayCheck = this.store.isStayAvailable(exp, inD, outD, participants);
+        if (!stayCheck.available) {
+          this.submitError.set(
+            `Las siguientes noches no tienen disponibilidad: ${stayCheck.unavailableNights.join(', ')}. Por favor seleccioná otras fechas.`,
+          );
+          this.submitting.set(false);
+          return;
+        }
       }
     } else {
       if (
@@ -1027,11 +1072,17 @@ export class ExperiencePaymentComponent implements OnInit {
       const noFixed = this.hasNoFixedDates();
       const currentVal = this.form.controls.date.value;
       if (noFixed) {
-        if (!currentVal) {
+        if (currentVal !== 'A coordinar') {
           this.form.controls.date.setValue('A coordinar');
         }
-      } else if (currentVal === 'A coordinar') {
-        this.form.controls.date.setValue('');
+        this.form.controls.date.clearValidators();
+        this.form.controls.date.updateValueAndValidity();
+      } else {
+        this.form.controls.date.setValidators([Validators.required]);
+        if (currentVal === 'A coordinar') {
+          this.form.controls.date.setValue('');
+        }
+        this.form.controls.date.updateValueAndValidity();
       }
     });
 
@@ -1060,7 +1111,11 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   private async initializeCheckout(): Promise<void> {
-    void this.adminStore.loadClubProfile();
+    try {
+      await this.adminStore.loadClubProfile();
+    } catch {
+      // Ignorar fallback
+    }
     if (!isSupabaseConfigured()) {
       this.authReady.set(true);
     }
@@ -1434,6 +1489,13 @@ export class ExperiencePaymentComponent implements OnInit {
 
   async submit(): Promise<void> {
     this.submitError.set(null);
+    if (this.hasNoFixedDates()) {
+      if (this.form.controls.date.value !== 'A coordinar') {
+        this.form.controls.date.setValue('A coordinar');
+      }
+      this.form.controls.date.clearValidators();
+      this.form.controls.date.updateValueAndValidity();
+    }
     this.form.markAllAsTouched();
     const exp = this.experience();
     const file = this.receiptFile();
@@ -1457,17 +1519,19 @@ export class ExperiencePaymentComponent implements OnInit {
         this.submitError.set('La fecha de check-out debe ser posterior a la fecha de check-in.');
         return;
       }
-      if (
-        exp?.dates &&
-        exp.dates.length > 0 &&
-        !exp.dates.includes(inD)
-      ) {
-        this.submitError.set('La fecha elegida no está disponible.');
-        return;
-      }
-      if (exp && this.store.isDateClosed(exp, inD)) {
-        this.submitError.set('La fecha elegida se encuentra cerrada para nuevas reservas.');
-        return;
+      if (exp && inD && outD) {
+        const stayCheck = this.store.isStayAvailable(
+          exp,
+          inD,
+          outD,
+          Number(this.form.controls.participants.value) || 1,
+        );
+        if (!stayCheck.available) {
+          this.submitError.set(
+            `Las siguientes noches no tienen disponibilidad: ${stayCheck.unavailableNights.join(', ')}. Por favor seleccioná otras fechas.`,
+          );
+          return;
+        }
       }
     }
     if (!exp || this.form.invalid || !file) return;

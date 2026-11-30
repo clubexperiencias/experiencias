@@ -178,74 +178,195 @@ import { ProviderExperienceAlbumModalComponent } from '../provider-experience-al
           </div>
         </section>
 
-        <!-- 3. Fechas Programadas y Cupos -->
+        <!-- 3. Fechas Programadas & Calendario PMS -->
         <section class="fiche-card">
           <div class="section-head-row">
             <div>
-              <h2 class="section-heading">{{ exp.category === 'hospedajes' ? 'Disponibilidad & Noches Habilitadas' : 'Fechas de Salida Programadas' }}</h2>
+              <h2 class="section-heading">
+                {{ exp.category === 'hospedajes' ? 'Calendario de Ocupación & Disponibilidad (PMS)' : 'Fechas de Salida Programadas & Cupos' }}
+              </h2>
               <p class="section-sub">
                 {{ exp.category === 'hospedajes'
-                  ? 'Elegí una fecha en el calendario para sumarla a la disponibilidad o pausá noches puntuales.'
-                  : 'Elegí una fecha en el calendario para sumarla automáticamente o pausá salidas puntuales.' }}
+                  ? 'Gestioná noche a noche la disponibilidad de tu alojamiento. Hacé clic en cualquier día para bloquear/liberar o programar en lote.'
+                  : 'Hacé clic en cualquier fecha para pausar o habilitar salidas puntuales, o agregá salidas masivas.' }}
               </p>
             </div>
-            <div class="quick-date-picker">
-              <input
-                type="date"
-                class="date-input"
-                [min]="todayIso"
-                [(ngModel)]="newDateValue"
-                (change)="onQuickDatePicked($any($event.target).value, exp.id)"
-                aria-label="Agregar nueva fecha de salida"
-              />
+            <div class="calendar-head-actions">
+              <div class="view-mode-toggle">
+                <button
+                  type="button"
+                  class="view-toggle-btn"
+                  [class.is-active]="calendarViewMode() === 'calendar'"
+                  (click)="calendarViewMode.set('calendar')"
+                >
+                  <mat-icon class="view-btn-icon">calendar_month</mat-icon>
+                  <span>Calendario</span>
+                </button>
+                <button
+                  type="button"
+                  class="view-toggle-btn"
+                  [class.is-active]="calendarViewMode() === 'list'"
+                  (click)="calendarViewMode.set('list')"
+                >
+                  <mat-icon class="view-btn-icon">view_list</mat-icon>
+                  <span>Lista ({{ exp.dates?.length || 0 }})</span>
+                </button>
+              </div>
+
+              <div class="quick-date-picker">
+                <input
+                  type="date"
+                  class="date-input"
+                  [min]="todayIso"
+                  [(ngModel)]="newDateValue"
+                  (change)="onQuickDatePicked($any($event.target).value, exp.id)"
+                  aria-label="Agregar nueva fecha de salida"
+                />
+              </div>
             </div>
           </div>
 
-          @if (dateRows().length > 0) {
-            <div class="dates-list">
-              @for (d of dateRows(); track d.date) {
-                <div class="date-row" [class.is-closed]="d.isClosed" [class.is-past]="d.isPast">
-                  <div class="date-main">
-                    <strong class="date-label">{{ d.date | fecha }}</strong>
-                    @if (d.isPast) {
-                      <span class="mini-badge badge-past">Vencida</span>
-                    } @else if (d.isClosed) {
-                      <span class="mini-badge badge-paused">Pausada</span>
-                    } @else {
-                      <span class="mini-badge badge-active">Activa</span>
-                    }
-                  </div>
-                  <div class="date-capacity">
-                    @if (d.isUnlimited) {
-                      <span>Cupo ilimitado ({{ d.reserved }} inscriptos)</span>
-                    } @else {
-                      <span>{{ d.reserved }} / {{ d.capacity }} cupos ocupados</span>
-                    }
-                  </div>
-                  <div class="date-actions">
-                    <button
-                      type="button"
-                      class="btn-mini"
-                      (click)="toggleDatePause(exp.id, d.date)"
-                    >
-                      {{ d.isClosed ? 'Reanudar' : 'Pausar' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-mini btn-mini-danger"
-                      (click)="removeDate(exp.id, d.date)"
-                      title="Eliminar fecha"
-                    >
-                      ✕
-                    </button>
-                  </div>
+          <!-- MODO CALENDARIO VISUAL PMS -->
+          @if (calendarViewMode() === 'calendar') {
+            <div class="pms-calendar-box">
+              <!-- Barra de Navegación del Mes -->
+              <div class="pms-month-nav">
+                <div class="nav-month-controls">
+                  <button type="button" class="btn-pms-nav" (click)="prevMonth()" title="Mes anterior">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <strong class="pms-current-month-label">{{ monthLabel() | titlecase }}</strong>
+                  <button type="button" class="btn-pms-nav" (click)="nextMonth()" title="Mes siguiente">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                  <button type="button" class="btn-pms-today" (click)="todayMonth()">Hoy</button>
                 </div>
-              }
+
+                <!-- Leyenda de Estados -->
+                <div class="pms-legend">
+                  <span class="legend-item"><span class="legend-dot dot-free"></span> Disponible</span>
+                  <span class="legend-item"><span class="legend-dot dot-reserved"></span> Reservada</span>
+                  <span class="legend-item"><span class="legend-dot dot-closed"></span> Bloqueada</span>
+                  <span class="legend-item"><span class="legend-dot dot-unscheduled"></span> Sin habilitar</span>
+                </div>
+              </div>
+
+              <!-- Grilla de Días de la Semana -->
+              <div class="pms-weekdays-header">
+                <span>Lun</span>
+                <span>Mar</span>
+                <span>Mié</span>
+                <span>Jue</span>
+                <span>Vie</span>
+                <span>Sáb</span>
+                <span>Dom</span>
+              </div>
+
+              <!-- Celdas del Calendario -->
+              <div class="pms-days-grid">
+                @for (cell of calendarDays(); track $index) {
+                  @if (!cell.isCurrentMonth) {
+                    <div class="pms-day-cell is-empty"></div>
+                  } @else {
+                    <div
+                      class="pms-day-cell status-{{ cell.status }}"
+                      [class.is-today]="cell.isToday"
+                      [class.is-past]="cell.isPast"
+                      (click)="onCalendarDayClick(cell, exp.id)"
+                      [title]="cell.isPast ? 'Fecha pasada' : (cell.isScheduled ? (cell.isClosed ? 'Bloqueada - Clic para desbloquear' : 'Disponible - Clic para bloquear') : 'Clic para habilitar esta fecha')"
+                    >
+                      <div class="pms-cell-top">
+                        <span class="pms-day-num">{{ cell.dayNum }}</span>
+                        @if (cell.isToday) {
+                          <span class="pms-today-badge">Hoy</span>
+                        }
+                      </div>
+
+                      <div class="pms-cell-body">
+                        @if (cell.isPast) {
+                          <span class="pms-cell-tag tag-past">Vencida</span>
+                        } @else if (!cell.isScheduled) {
+                          <span class="pms-cell-tag tag-unscheduled">+ Habilitar</span>
+                        } @else if (cell.isClosed) {
+                          <span class="pms-cell-tag tag-closed">Bloqueada</span>
+                        } @else if (cell.reserved > 0) {
+                          <span class="pms-cell-tag tag-reserved">{{ cell.reserved }}/{{ cell.capacity }} {{ exp.category === 'hospedajes' ? 'huésp.' : 'cupos' }}</span>
+                        } @else {
+                          <span class="pms-cell-tag tag-free">Libre ({{ cell.capacity }})</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+
+              <!-- Barra de Acciones Masivas del Mes -->
+              <div class="pms-bulk-bar">
+                <span class="bulk-bar-title">Acciones para {{ monthLabel() }}:</span>
+                <div class="bulk-buttons">
+                  <button type="button" class="btn-bulk" (click)="addAllMonthAsAvailable(exp.id)">
+                    <mat-icon>calendar_add_on</mat-icon>
+                    <span>Habilitar todo el mes</span>
+                  </button>
+                  <button type="button" class="btn-bulk btn-bulk-block" (click)="blockCurrentMonthDates(exp.id)">
+                    <mat-icon>block</mat-icon>
+                    <span>Bloquear mes</span>
+                  </button>
+                  <button type="button" class="btn-bulk btn-bulk-enable" (click)="enableCurrentMonthDates(exp.id)">
+                    <mat-icon>check_circle</mat-icon>
+                    <span>Desbloquear mes</span>
+                  </button>
+                </div>
+              </div>
             </div>
           } @else {
-            <p class="empty-hint">
-              No hay fechas fijas cargadas todavía. Seleccioná una fecha en el calendario para agregarla.
-            </p>
+            <!-- MODO LISTA TRADICIONAL -->
+            @if (dateRows().length > 0) {
+              <div class="dates-list">
+                @for (d of dateRows(); track d.date) {
+                  <div class="date-row" [class.is-closed]="d.isClosed" [class.is-past]="d.isPast">
+                    <div class="date-main">
+                      <strong class="date-label">{{ d.date | fecha }}</strong>
+                      @if (d.isPast) {
+                        <span class="mini-badge badge-past">Vencida</span>
+                      } @else if (d.isClosed) {
+                        <span class="mini-badge badge-paused">Pausada</span>
+                      } @else {
+                        <span class="mini-badge badge-active">Activa</span>
+                      }
+                    </div>
+                    <div class="date-capacity">
+                      @if (d.isUnlimited) {
+                        <span>Cupo ilimitado ({{ d.reserved }} inscriptos)</span>
+                      } @else {
+                        <span>{{ d.reserved }} / {{ d.capacity }} cupos ocupados</span>
+                      }
+                    </div>
+                    <div class="date-actions">
+                      <button
+                        type="button"
+                        class="btn-mini"
+                        (click)="toggleDatePause(exp.id, d.date)"
+                      >
+                        {{ d.isClosed ? 'Reanudar' : 'Pausar' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-mini btn-mini-danger"
+                        (click)="removeDate(exp.id, d.date)"
+                        title="Eliminar fecha"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-hint">
+                No hay fechas fijas cargadas todavía. Cambiá a la vista Calendario o seleccioná una fecha para agregarla.
+              </p>
+            }
           }
         </section>
 
@@ -637,6 +758,270 @@ import { ProviderExperienceAlbumModalComponent } from '../provider-experience-al
         font-size: 0.84rem;
       }
 
+      /* PMS Calendar */
+      .calendar-head-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .view-mode-toggle {
+        display: inline-flex;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .view-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 4px;
+        background: transparent;
+        border: none;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .view-toggle-btn.is-active {
+        background: #0284c7;
+        color: #ffffff;
+      }
+      .view-btn-icon {
+        font-size: 1rem;
+        width: 1rem;
+        height: 1rem;
+      }
+      .pms-calendar-box {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        margin-top: 1rem;
+        background: rgba(5, 11, 24, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        padding: 1rem;
+      }
+      .pms-month-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      .nav-month-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .btn-pms-nav {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 4px;
+        color: #ffffff;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        transition: all 0.2s ease;
+      }
+      .btn-pms-nav:hover {
+        background: rgba(56, 189, 248, 0.25);
+        border-color: #38bdf8;
+      }
+      .btn-pms-today {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 4px;
+        color: #bae6fd;
+        cursor: pointer;
+        padding: 0.25rem 0.65rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        height: 32px;
+      }
+      .pms-current-month-label {
+        font-size: 1.05rem;
+        color: #ffffff;
+        min-width: 160px;
+        text-align: center;
+      }
+      .pms-legend {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        flex-wrap: wrap;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.75);
+      }
+      .legend-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+      .dot-free { background: #34d399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.5); }
+      .dot-reserved { background: #f97316; box-shadow: 0 0 6px rgba(249, 115, 22, 0.5); }
+      .dot-closed { background: #ef4444; }
+      .dot-unscheduled { background: rgba(255, 255, 255, 0.25); }
+
+      .pms-weekdays-header {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        text-align: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.6);
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding-bottom: 0.5rem;
+      }
+      .pms-days-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.35rem;
+      }
+      .pms-day-cell {
+        min-height: 64px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 6px;
+        padding: 0.35rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .pms-day-cell.is-empty {
+        background: transparent;
+        border: none;
+        cursor: default;
+      }
+      .pms-day-cell:hover:not(.is-past):not(.is-empty) {
+        border-color: #38bdf8;
+        transform: translateY(-1px);
+      }
+      .pms-day-cell.is-past {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .pms-day-cell.is-today {
+        border-color: #ff7a1a;
+      }
+      .pms-day-cell.status-free {
+        background: rgba(16, 185, 129, 0.08);
+        border-color: rgba(16, 185, 129, 0.25);
+      }
+      .pms-day-cell.status-reserved {
+        background: rgba(249, 115, 22, 0.12);
+        border-color: rgba(249, 115, 22, 0.4);
+      }
+      .pms-day-cell.status-closed {
+        background: rgba(239, 68, 68, 0.08);
+        border-color: rgba(239, 68, 68, 0.3);
+      }
+      .pms-cell-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .pms-day-num {
+        font-size: 0.825rem;
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .pms-today-badge {
+        font-size: 0.6rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        background: #ff7a1a;
+        color: #000;
+        padding: 0.1rem 0.35rem;
+        border-radius: 3px;
+      }
+      .pms-cell-body {
+        margin-top: 0.25rem;
+      }
+      .pms-cell-tag {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.15rem 0.35rem;
+        border-radius: 3px;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tag-free { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+      .tag-reserved { background: rgba(249, 115, 22, 0.22); color: #fdba74; }
+      .tag-closed { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+      .tag-unscheduled { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.5); }
+      .tag-past { background: transparent; color: rgba(255, 255, 255, 0.35); }
+
+      .pms-bulk-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .bulk-bar-title {
+        font-size: 0.8rem;
+        color: rgba(255, 255, 255, 0.7);
+      }
+      .bulk-buttons {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .btn-bulk {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.35rem 0.75rem;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        color: rgba(255, 255, 255, 0.85);
+        border-radius: 4px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .btn-bulk:hover {
+        background: rgba(56, 189, 248, 0.2);
+        border-color: #38bdf8;
+        color: #ffffff;
+      }
+      .btn-bulk-block:hover {
+        background: rgba(239, 68, 68, 0.2);
+        border-color: #ef4444;
+        color: #ffffff;
+      }
+      .btn-bulk-enable:hover {
+        background: rgba(16, 185, 129, 0.2);
+        border-color: #10b981;
+        color: #ffffff;
+      }
+      .btn-bulk mat-icon {
+        font-size: 0.95rem;
+        width: 0.95rem;
+        height: 0.95rem;
+      }
+
       .dates-list {
         display: flex;
         flex-direction: column;
@@ -809,8 +1194,118 @@ export class ProviderExperienceDetailComponent implements OnInit {
   readonly feedbackToast = signal<string | null>(null);
   readonly albumModalExp = signal<ProviderExperience | null>(null);
 
+  readonly calendarCurrentMonth = signal<Date>(new Date());
+  readonly calendarViewMode = signal<'calendar' | 'list'>('calendar');
+
   newDateValue = '';
   readonly todayIso = new Date().toISOString().slice(0, 10);
+
+  readonly monthLabel = computed(() => {
+    const d = this.calendarCurrentMonth();
+    return new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(d);
+  });
+
+  readonly calendarDays = computed(() => {
+    const exp = this.experience();
+    const curr = this.calendarCurrentMonth();
+    const year = curr.getFullYear();
+    const month = curr.getMonth();
+    const today = this.todayIso;
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const daysInMonth = lastDay.getDate();
+
+    // Monday as start of week: 0 for Mon, 6 for Sun
+    const startWeekday = (firstDay.getDay() + 6) % 7;
+
+    const cells: Array<{
+      dateIso: string;
+      dayNum: number;
+      isCurrentMonth: boolean;
+      isToday: boolean;
+      isPast: boolean;
+      isScheduled: boolean;
+      isClosed: boolean;
+      reserved: number;
+      capacity: number;
+      status: 'past' | 'unscheduled' | 'closed' | 'reserved' | 'free';
+    }> = [];
+
+    // Prepend empty cells for alignment
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push({
+        dateIso: '',
+        dayNum: 0,
+        isCurrentMonth: false,
+        isToday: false,
+        isPast: false,
+        isScheduled: false,
+        isClosed: false,
+        reserved: 0,
+        capacity: 0,
+        status: 'unscheduled',
+      });
+    }
+
+    // Days in current month
+    for (let day = 1; day <= daysInMonth; day++) {
+      const monthStr = String(month + 1).padStart(2, '0');
+      const dayStr = String(day).padStart(2, '0');
+      const dateIso = `${year}-${monthStr}-${dayStr}`;
+
+      const isPast = dateIso < today;
+      const isToday = dateIso === today;
+      const isScheduled = !!exp && (exp.dates || []).includes(dateIso);
+      const isClosed = isScheduled && !!exp && this.store.isDateClosed(exp, dateIso);
+      const reserved = (isScheduled && exp) ? this.store.reservedSeats(exp.id, dateIso) : 0;
+      const capacity = (isScheduled && exp) ? this.store.capacityForDate(exp, dateIso) : 0;
+
+      let status: 'past' | 'unscheduled' | 'closed' | 'reserved' | 'free' = 'free';
+      if (isPast) {
+        status = 'past';
+      } else if (!isScheduled) {
+        status = 'unscheduled';
+      } else if (isClosed) {
+        status = 'closed';
+      } else if (reserved > 0) {
+        status = 'reserved';
+      } else {
+        status = 'free';
+      }
+
+      cells.push({
+        dateIso,
+        dayNum: day,
+        isCurrentMonth: true,
+        isToday,
+        isPast,
+        isScheduled,
+        isClosed,
+        reserved,
+        capacity,
+        status,
+      });
+    }
+
+    // Pad end of grid to multiple of 7
+    while (cells.length % 7 !== 0) {
+      cells.push({
+        dateIso: '',
+        dayNum: 0,
+        isCurrentMonth: false,
+        isToday: false,
+        isPast: false,
+        isScheduled: false,
+        isClosed: false,
+        reserved: 0,
+        capacity: 0,
+        status: 'unscheduled',
+      });
+    }
+
+    return cells;
+  });
 
   private isPanelPrefix(): boolean {
     return typeof window !== 'undefined' && window.location.pathname.includes('/prestadores/panel');
@@ -944,6 +1439,112 @@ export class ProviderExperienceDetailComponent implements OnInit {
   onAlbumSaved(): void {
     this.albumModalExp.set(null);
     this.showToast('Álbum de fotos actualizado con éxito.');
+  }
+
+  prevMonth(): void {
+    const d = new Date(this.calendarCurrentMonth());
+    d.setMonth(d.getMonth() - 1);
+    this.calendarCurrentMonth.set(d);
+  }
+
+  nextMonth(): void {
+    const d = new Date(this.calendarCurrentMonth());
+    d.setMonth(d.getMonth() + 1);
+    this.calendarCurrentMonth.set(d);
+  }
+
+  todayMonth(): void {
+    this.calendarCurrentMonth.set(new Date());
+  }
+
+  onCalendarDayClick(cell: { dateIso: string; isPast: boolean; isScheduled: boolean; isClosed: boolean }, expId: string): void {
+    if (cell.isPast) {
+      this.showToast('No se pueden modificar fechas vencidas.');
+      return;
+    }
+
+    if (!cell.isScheduled) {
+      const ok = this.store.addDateToExperience(expId, cell.dateIso);
+      this.showToast(ok ? `Fecha ${cell.dateIso} habilitada como disponible.` : 'Esa fecha ya estaba cargada.');
+      return;
+    }
+
+    // Si ya está programada, toggle entre bloqueada y abierta
+    this.store.toggleDateStatus(expId, cell.dateIso);
+    const exp = this.store.getExperienceById(expId);
+    const closed = exp ? this.store.isDateClosed(exp, cell.dateIso) : false;
+    this.showToast(closed ? `Fecha/noche ${cell.dateIso} bloqueada.` : `Fecha/noche ${cell.dateIso} desbloqueada y disponible.`);
+  }
+
+  addAllMonthAsAvailable(expId: string): void {
+    const exp = this.store.getExperienceById(expId);
+    if (!exp) return;
+
+    const curr = this.calendarCurrentMonth();
+    const year = curr.getFullYear();
+    const month = curr.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const today = this.todayIso;
+
+    const monthDates: string[] = [];
+    const newDatesToAdd: string[] = [];
+    const existingDates = new Set(exp.dates || []);
+
+    for (let day = 1; day <= lastDay; day++) {
+      const monthStr = String(month + 1).padStart(2, '0');
+      const dayStr = String(day).padStart(2, '0');
+      const dateIso = `${year}-${monthStr}-${dayStr}`;
+
+      if (dateIso >= today) {
+        monthDates.push(dateIso);
+        if (!existingDates.has(dateIso)) {
+          newDatesToAdd.push(dateIso);
+        }
+      }
+    }
+
+    if (newDatesToAdd.length > 0) {
+      this.store.addDatesBatchToExperience(expId, newDatesToAdd);
+    }
+    // Desbloquear todas las fechas del mes
+    this.store.setDatesStatusBatch(expId, monthDates, false);
+    this.showToast(`Mes de ${this.monthLabel()} habilitado y disponible (${monthDates.length} fechas).`);
+  }
+
+  blockCurrentMonthDates(expId: string): void {
+    const exp = this.store.getExperienceById(expId);
+    if (!exp) return;
+
+    const curr = this.calendarCurrentMonth();
+    const prefix = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}`;
+    const today = this.todayIso;
+
+    const targetDates = (exp.dates || []).filter((d) => d.startsWith(prefix) && d >= today);
+    if (targetDates.length === 0) {
+      this.showToast('No hay fechas cargadas en este mes para bloquear. Habilitalas primero.');
+      return;
+    }
+
+    this.store.setDatesStatusBatch(expId, targetDates, true);
+    this.showToast(`Se bloquearon ${targetDates.length} fechas para ${this.monthLabel()}.`);
+  }
+
+  enableCurrentMonthDates(expId: string): void {
+    const exp = this.store.getExperienceById(expId);
+    if (!exp) return;
+
+    const curr = this.calendarCurrentMonth();
+    const prefix = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}`;
+    const today = this.todayIso;
+
+    const targetDates = (exp.dates || []).filter((d) => d.startsWith(prefix) && d >= today);
+    if (targetDates.length === 0) {
+      this.showToast('No hay fechas cargadas en este mes para desbloquear.');
+      return;
+    }
+
+    this.store.setDatesStatusBatch(expId, targetDates, false);
+    this.showToast(`Se desbloquearon ${targetDates.length} fechas para ${this.monthLabel()}.`);
   }
 
   private showToast(msg: string): void {

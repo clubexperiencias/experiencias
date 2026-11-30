@@ -194,77 +194,91 @@
               <span class="section-kicker">HISTORIAL DE ACTIVIDADES</span>
               <h3 class="section-title">Actividades & Comprobantes</h3>
             </div>
+            @if (activityService.isLoading()) {
+              <div class="activities-header-loading-tag">
+                <span class="mini-spinner"></span>
+                <span>Cargando...</span>
+              </div>
+            }
           </div>
 
-          <div class="activities-list">
-            @for (act of recentActivities(); track act.id) {
-            <div class="activity-card">
-              <div class="activity-media" [style.background-image]="'url(' + act.coverImage + ')'"></div>
-
-              <div class="activity-content">
-                <div class="activity-tag-row">
-                  <span class="activity-status" [class]="act.status">
-                    {{ act.status === 'completada' ? 'Completada' : 'Confirmada' }}
-                  </span>
-                  <span class="activity-region">{{ act.region }} ({{ act.altitude }})</span>
-                </div>
-
-                <h4 class="activity-title">
-                  <a [href]="getExperienceRoute(act.experienceId, act.slug)" target="_blank" rel="noopener noreferrer"
-                    class="activity-title-link">
-                    {{ act.title }}
-                  </a>
-                </h4>
-                <p class="activity-provider">
-                  Prestador: <strong>{{ act.provider.name }}</strong>
-                </p>
-                <p class="activity-date">
-                  {{ act.dateLabel }} · Recibo Nº {{ act.receipt.receiptNumber }}
-                </p>
-              </div>
-
-              <div class="activity-actions">
-                <span class="receipt-amount-hint">${{ act.receipt.amountArs.toLocaleString('es-AR') }} ARS</span>
-                <div class="activity-btns-group">
-                  <button type="button" class="receipt-btn btn-receipt-doc" (click)="openReceipt(act.receipt, $event)">
-                    Ver Comprobante
-                  </button>
-                  <a
-                    [href]="getActivityGoogleCalendarUrl(act)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="receipt-btn"
-                    (click)="$event.stopPropagation()"
-                    title="Agregar esta experiencia a Google Calendar"
-                  >
-                    Agregar a Google Calendar
-                  </a>
-                </div>
+          @if (activityService.isLoading() && recentActivities().length === 0) {
+            <div class="activities-loading-state">
+              <div class="activities-loading-spinner"></div>
+              <div class="activities-loading-text">
+                <strong>Cargando tus actividades y comprobantes...</strong>
+                <span>Consultando expediciones confirmadas y pagos acreditados</span>
               </div>
             </div>
-            }
-          </div>
+          } @else if (recentActivities().length === 0) {
+            <div class="activities-empty-state">
+              <span class="empty-state-icon">🏕️</span>
+              <p class="empty-state-title">Aún no registrás actividades o reservas</p>
+              <p class="empty-state-subtitle">Tus expediciones confirmadas y comprobantes de pago aparecerán en este historial.</p>
+              <a routerLink="/experiencias" class="btn-explore-catalog">Explorar catálogo de expediciones</a>
+            </div>
+          } @else {
+            <div class="activities-list">
+              @for (act of recentActivities(); track act.id) {
+              <div class="activity-card">
+                <div class="activity-media" [style.background-image]="'url(' + act.coverImage + ')'"></div>
 
-          <!-- Botón de Actividades Completas con más presencia abajo -->
-          <div class="view-all-activities-action">
-            @if (activityService.activities().length > 0) {
-            <a routerLink="/perfil/actividades" class="btn-view-all-activities" style="color: #ffffff !important;">
-              <span style="color: #ffffff !important;">Ver actividades reservadas ({{
-                activityService.activities().length
-                }}
-                {{
-                activityService.activities().length === 1
-                ? 'experiencia'
-                : 'experiencias'
-                }})</span>
-            </a>
-            } @else {
-            <button type="button" class="btn-view-all-activities disabled-activities-btn" disabled
-              title="Aún no tenés actividades reservadas" style="color: #ffffff !important;">
-              <span style="color: #ffffff !important;">Ver actividades reservadas (0 experiencias)</span>
-            </button>
-            }
-          </div>
+                <div class="activity-content">
+                  <div class="activity-tag-row">
+                    <span class="activity-status" [class]="act.status">{{ act.status === 'completada' ? 'Completada' : 'Confirmada' }}</span>
+                    <span class="activity-region">{{ act.region }} ({{ act.altitude }})</span>
+                  </div>
+
+                  <h4 class="activity-title">
+                    <a [href]="getExperienceRoute(act.experienceId, act.slug)" target="_blank" rel="noopener noreferrer"
+                      class="activity-title-link">
+                      {{ act.title }}
+                    </a>
+                  </h4>
+                  <p class="activity-provider">
+                    Prestador: <strong>{{ act.provider.name }}</strong>
+                  </p>
+                  <p class="activity-date">
+                    {{ act.dateLabel }} · Recibo Nº {{ act.receipt.receiptNumber }}
+                  </p>
+                </div>
+
+                <div class="activity-actions">
+                  <span class="receipt-amount-hint">${{ act.receipt.amountArs.toLocaleString('es-AR') }} ARS</span>
+                  <div class="activity-btns-group">
+                    <button type="button" class="receipt-btn btn-receipt-doc" (click)="openReceipt(act.receipt, $event)">
+                      Ver Comprobante
+                    </button>
+                    <a
+                      [href]="getActivityGoogleCalendarUrl(act)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="receipt-btn"
+                      (click)="$event.stopPropagation()"
+                      title="Agregar esta experiencia a Google Calendar"
+                    >
+                      Agregar a Google Calendar
+                    </a>
+                  </div>
+                </div>
+              </div>
+              }
+            </div>
+
+            <!-- Botón de Actividades Completas con más presencia abajo -->
+            <div class="view-all-activities-action">
+              <a routerLink="/perfil/actividades" class="btn-view-all-activities" style="color: #ffffff !important;">
+                <span style="color: #ffffff !important;">Ver actividades reservadas ({{
+                  activityService.activities().length
+                  }}
+                  {{
+                  activityService.activities().length === 1
+                  ? 'experiencia'
+                  : 'experiencias'
+                  }})</span>
+              </a>
+            </div>
+          }
         </div>
 
         <!-- Abajo de actividades cuando el perfil está COMPLETO -->

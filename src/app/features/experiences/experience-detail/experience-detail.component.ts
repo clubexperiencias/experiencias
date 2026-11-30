@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ExperienceService } from '../../../core/services/experience.service';
 import { HospedajesService, INITIAL_HOSPEDAJES } from '../../../core/services/hospedajes.service';
 import { FavoritesService } from '../../../core/services/favorites.service';
-import { DEFAULT_CLUB_PROFILE, isClubExperience } from '../../../core/models/club-profile.model';
+import { DEFAULT_CLUB_PROFILE, isClubExperience, getStoredUsdExchangeRate } from '../../../core/models/club-profile.model';
 import {
   Experience,
   ExperiencePricingPack,
@@ -49,6 +49,15 @@ export class ExperienceDetailComponent {
 
   getActivePricingPacks(exp: Experience): ExperiencePricingPack[] {
     return (exp.pricingPacks || []).filter((p) => p.active !== false && p.seats >= 1);
+  }
+
+  getUsdPrice(item: Experience | null | undefined): number {
+    if (!item) return 0;
+    const rate = getStoredUsdExchangeRate() || 1000;
+    if (rate > 0 && item.priceArs > 0) {
+      return Math.round(item.priceArs / rate);
+    }
+    return item.priceUsd || 0;
   }
 
   isFavorite(exp: any): boolean {

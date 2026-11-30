@@ -15,13 +15,15 @@ import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
 import { slugify } from '../../../core/services/provider-store.service';
 import { ExperienceService } from '../../../core/services/experience.service';
 import { ProviderListItem } from '../admin-providers/admin-providers.component';
-import { isClubExperience } from '../../../core/models/club-profile.model';
+import { DEFAULT_CLUB_PROFILE, isClubExperience } from '../../../core/models/club-profile.model';
 import { Experience } from '../../../core/models/experience.model';
 import {
   exportExperiencesToCsv,
   getPublicExperienceUrl,
+  getPublicProviderUrl,
 } from '../../../shared/utils/csv.util';
 import { AdminApplicationModalComponent } from '../admin-application-modal/admin-application-modal.component';
+import { AdminReceiptModalComponent } from '../admin-receipt-modal/admin-receipt-modal.component';
 import { ProviderRatingService } from '../../../core/services/provider-rating.service';
 import { FavoritesService } from '../../../core/services/favorites.service';
 import { DiscountService } from '../../../core/services/discount.service';
@@ -39,6 +41,7 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
     ArsPipe,
     FechaPipe,
     AdminApplicationModalComponent,
+    AdminReceiptModalComponent,
   ],
   template: `
     <div class="dash-container">
@@ -250,7 +253,26 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
                       </div>
                     </td>
                     <td>
-                      <span class="exp-title-cell">{{ sub.experienceTitle }}</span>
+                      <div class="cell-stack">
+                        <a
+                          [href]="getSubmissionExperiencePublicUrl(sub)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="exp-title-link"
+                          title="Ver experiencia pública en pestaña nueva"
+                        >
+                          <span class="exp-title-cell">{{ sub.experienceTitle }}</span>
+                        </a>
+                        <a
+                          [href]="getSubmissionProviderInfo(sub).url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="exp-provider-link"
+                          title="Ver perfil del prestador en pestaña nueva"
+                        >
+                          <span class="exp-provider-name">{{ getSubmissionProviderInfo(sub).name }}</span>
+                        </a>
+                      </div>
                     </td>
                     <td>
                       <span class="row-date">{{ sub.date | fecha: 'corta' }}</span>
@@ -855,211 +877,13 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
         </div>
       </section>
 
-      <!-- Modal de Revisión y Validación de Comprobante (Idéntico a /comprobantes) -->
+      <!-- Modal de Revisión y Validación de Comprobante (Componente Compartido) -->
       @if (selectedSubmission(); as sub) {
-        <div class="modal-backdrop" (click)="closeReceipt()">
-          <div
-            class="receipt-modal-card"
-            (click)="$event.stopPropagation()"
-            role="dialog"
-            aria-modal="true"
-          >
-            <!-- Columna Izquierda: Vista Previa del Archivo -->
-            <div class="receipt-modal-preview">
-              @if (isPdf(sub.receipt.mimeType)) {
-                <div class="pdf-preview-box">
-                  <mat-icon class="pdf-icon-big">picture_as_pdf</mat-icon>
-                  <strong>{{ sub.receipt.fileName }}</strong>
-                  <a [href]="sub.receipt.url" target="_blank" rel="noopener" class="open-pdf-btn">
-                    <mat-icon>open_in_new</mat-icon>
-                    <span>Abrir PDF en pestaña nueva</span>
-                  </a>
-                </div>
-              } @else {
-                <div class="img-preview-box">
-                  <img
-                    [src]="sub.receipt.url"
-                    [alt]="'Comprobante de ' + sub.fullName"
-                    class="preview-img"
-                  />
-                </div>
-              }
-            </div>
-
-            <!-- Columna Derecha: Detalle y Acciones -->
-            <div class="receipt-modal-details">
-              <div class="modal-head">
-                <div>
-                  <span class="section-kicker">DETALLE DE COMPROBANTE</span>
-                  <h2 class="modal-title font-mono">{{ sub.reference }}</h2>
-                </div>
-                <button
-                  type="button"
-                  class="modal-close-btn"
-                  (click)="closeReceipt()"
-                  aria-label="Cerrar"
-                >
-                  ×
-                </button>
-              </div>
-
-              <!-- Cuadro de Monto Esperado -->
-              <div class="expected-amount-card">
-                <span class="exp-lbl">Importe Transferido</span>
-                <strong class="exp-val text-green">{{ sub.amountArs | ars }}</strong>
-                <span class="exp-hint"
-                  >Verificá que el comprobante adjunto coincida con este importe.</span
-                >
-              </div>
-
-              <!-- Lista de Datos -->
-              <dl class="meta-data-list">
-                <div>
-                  <dt>Titular:</dt>
-                  <dd>
-                    <strong>{{ sub.fullName }}</strong>
-                  </dd>
-                </div>
-                <div>
-                  <dt>DNI:</dt>
-                  <dd class="font-mono">{{ sub.dni }}</dd>
-                </div>
-                <div>
-                  <dt>Email:</dt>
-                  <dd>{{ sub.email }}</dd>
-                </div>
-                <div>
-                  <dt>Teléfono:</dt>
-                  <dd class="phone-data-row">
-                    <span>{{ sub.phone || '—' }}</span>
-                    @if (getReservationWhatsappLink(sub); as waLink) {
-                      <a
-                        [href]="waLink"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="contact-whatsapp-link"
-                        title="Contactar por WhatsApp sobre esta reserva"
-                      >
-                        <mat-icon class="arrow-up-right-icon">north_east</mat-icon>
-                        <span>Contactar</span>
-                      </a>
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Experiencia:</dt>
-                  <dd>{{ sub.experienceTitle }}</dd>
-                </div>
-                <div>
-                  <dt>Fecha Salida:</dt>
-                  <dd>{{ sub.date | fecha: 'larga' }}</dd>
-                </div>
-                <div>
-                  <dt>Cupos:</dt>
-                  <dd>{{ sub.participants }} personas</dd>
-                </div>
-                <div>
-                  <dt>Enviado el:</dt>
-                  <dd>{{ sub.submittedAt | fecha: 'corta' }}</dd>
-                </div>
-                @if (sub.discountCode) {
-                  <div>
-                    <dt>Descuento:</dt>
-                    <dd>{{ sub.discountCode }} (-{{ sub.discountArs | ars }})</dd>
-                  </div>
-                }
-              </dl>
-
-              <!-- Estado del Comprobante -->
-              <div
-                class="status-summary-box"
-                [attr.data-status]="sub.status"
-              >
-                <mat-icon>{{
-                  sub.status === 'aprobado'
-                    ? 'verified'
-                    : sub.status === 'rechazado'
-                      ? 'cancel'
-                      : 'schedule'
-                }}</mat-icon>
-                <div>
-                  <strong>
-                    @if (sub.status === 'aprobado') {
-                      Pago APROBADO
-                    } @else if (sub.status === 'rechazado') {
-                      Pago RECHAZADO
-                    } @else {
-                      Pago PENDIENTE DE REVISIÓN
-                    }
-                  </strong>
-                  @if (sub.reviewedAt) {
-                    <span> · {{ sub.reviewedAt | fecha: 'corta' }}</span>
-                  }
-                  @if (sub.status === 'rechazado' && sub.rejectionReason) {
-                    <p class="rej-text">{{ sub.rejectionReason }}</p>
-                  }
-                </div>
-              </div>
-
-              <!-- Acciones de Validación / Descarga -->
-              @if (!rejecting()) {
-                <div class="modal-actions-row">
-                  @if (sub.status === 'pendiente') {
-                    <button type="button" class="btn-approve" (click)="quickApprove(sub.id)">
-                      Aprobar Pago
-                    </button>
-                  }
-                  @if (sub.status !== 'rechazado') {
-                    <button type="button" class="btn-reject" (click)="rejecting.set(true)">
-                      Rechazar Pago
-                    </button>
-                  }
-                  <a
-                    [href]="sub.receipt.url"
-                    [download]="sub.receipt.fileName"
-                    target="_blank"
-                    rel="noopener"
-                    class="btn-download-action"
-                    title="Descargar comprobante"
-                  >
-                    <span>Descargar comprobante</span>
-                  </a>
-                </div>
-              } @else {
-                <div class="reject-box">
-                  <label class="reject-label" for="rej-reason-input">Motivo del Rechazo:</label>
-                  <div class="quick-reasons-row">
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('Comprobante ilegible o borroso.')">Ilegible</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('El monto transferido no coincide con el total de la reserva.')">Monto incorrecto</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('La transferencia no impactó en la cuenta bancaria.')">No acreditado</button>
-                    <button type="button" class="quick-reason-chip" (click)="rejectionReason.set('Comprobante duplicado o ya utilizado.')">Duplicado</button>
-                  </div>
-                  <textarea
-                    id="rej-reason-input"
-                    class="reject-textarea"
-                    rows="2"
-                    placeholder="Ej: El importe no coincide con el total..."
-                    [value]="rejectionReason()"
-                    (input)="rejectionReason.set($any($event.target).value)"
-                  ></textarea>
-                  <div class="reject-actions">
-                    <button type="button" class="cancel-btn" (click)="rejecting.set(false)">
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      class="confirm-reject-btn"
-                      [disabled]="rejectionReason().trim().length < 4"
-                      (click)="confirmReject(sub.id)"
-                    >
-                      Confirmar Rechazo
-                    </button>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-        </div>
+        <app-admin-receipt-modal
+          [submission]="sub"
+          (closed)="closeReceipt()"
+          (statusChanged)="onSubmissionStatusChanged($event)"
+        />
       }
 
       <!-- Modal Rápido de Revisión de Postulación (Componente Compartido) -->
@@ -1658,6 +1482,26 @@ import { SURVEY_INTEREST_KEYS } from '../../../core/models/waitlist.model';
 
       .exp-title-link:hover {
         color: #ff5f00;
+      }
+
+      .exp-provider-link {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #ff5f00;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        transition: opacity 0.15s ease, text-decoration 0.15s ease;
+      }
+
+      .exp-provider-link:hover {
+        text-decoration: underline;
+        opacity: 0.85;
+      }
+
+      .exp-provider-name {
+        color: inherit;
       }
 
       .exp-title-row {
@@ -4065,6 +3909,10 @@ export class AdminDashboardComponent {
     this.rejectionReason.set('');
   }
 
+  onSubmissionStatusChanged(_event: { id: string; status: 'rechazado'; reason: string }): void {
+    this.closeReceipt();
+  }
+
   async confirmReject(id: string): Promise<void> {
     const reason = this.rejectionReason().trim();
     if (reason.length < 4) return;
@@ -4704,5 +4552,81 @@ export class AdminDashboardComponent {
 
   getPublicExperienceUrl(exp: { publicUrl?: string; slug?: string; detailRoute?: string }): string {
     return getPublicExperienceUrl(exp);
+  }
+
+  getSubmissionExperiencePublicUrl(sub: TransferSubmission): string {
+    const list = this.webExperiences();
+    let exp: Experience | undefined;
+    if (sub.experienceId) {
+      exp = list.find((e) => e.id === sub.experienceId || e.slug === sub.experienceId);
+    }
+    if (!exp && sub.experienceTitle) {
+      const norm = sub.experienceTitle.trim().toLowerCase();
+      exp = list.find((e) => e.title?.trim().toLowerCase() === norm);
+    }
+    if (exp) {
+      return getPublicExperienceUrl(exp);
+    }
+    const slug = (sub.experienceId || sub.experienceTitle || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '');
+    return getPublicExperienceUrl({ slug });
+  }
+
+  getSubmissionProviderInfo(sub: TransferSubmission): { name: string; url: string } {
+    const list = this.webExperiences();
+    let exp: Experience | undefined;
+    if (sub.experienceId) {
+      exp = list.find((e) => e.id === sub.experienceId || e.slug === sub.experienceId);
+    }
+    if (!exp && sub.experienceTitle) {
+      const norm = sub.experienceTitle.trim().toLowerCase();
+      exp = list.find((e) => e.title?.trim().toLowerCase() === norm);
+    }
+
+    const club = this.store.clubProfile();
+    const clubName = club.name || 'Club de Experiencias';
+    const clubSlug = DEFAULT_CLUB_PROFILE.slug;
+
+    if (!exp || isClubExperience(exp)) {
+      return {
+        name: clubName,
+        url: getPublicProviderUrl(clubSlug),
+      };
+    }
+
+    const provs = this.store.providerStore.providers();
+    const matchedProv = provs.find(
+      (p) =>
+        (exp.providerId && p.id === exp.providerId) ||
+        (exp.providerEmail && p.email?.toLowerCase() === exp.providerEmail.toLowerCase()) ||
+        (exp.providerSlug && p.slug?.toLowerCase() === exp.providerSlug.toLowerCase()),
+    );
+
+    const name =
+      matchedProv?.agency?.trim() ||
+      matchedProv?.name?.trim() ||
+      exp.providerAgency?.trim() ||
+      exp.providerName?.trim() ||
+      clubName;
+
+    const slug =
+      matchedProv?.slug ||
+      exp.providerSlug ||
+      name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') ||
+      clubSlug;
+
+    return {
+      name,
+      url: getPublicProviderUrl(slug),
+    };
   }
 }

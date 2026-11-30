@@ -18,24 +18,56 @@ export class ActivityHistoryService {
   private readonly _activities = signal<ActivityRecord[]>([]);
   readonly activities = this._activities.asReadonly();
 
+  private readonly _isLoading = signal<boolean>(isSupabaseConfigured());
+  readonly isLoading = this._isLoading.asReadonly();
+
   readonly selectedReceipt = signal<PaymentReceipt | null>(null);
 
   constructor() {
+    const cached = this.loadCachedActivities();
+    if (cached.length > 0) {
+      this._activities.set(cached);
+    }
+
     if (isSupabaseConfigured()) {
       void this.refreshFromSupabase();
       this.supabase.auth.onAuthStateChange(() => {
         void this.refreshFromSupabase();
       });
+    } else {
+      this._isLoading.set(false);
     }
   }
 
+  private loadCachedActivities(): ActivityRecord[] {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  }
+
+  private cacheActivities(list: ActivityRecord[]): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch {}
+  }
+
   private async refreshFromSupabase(): Promise<void> {
-    const { data: sessionData } = await this.supabase.auth.getSession();
-    const email = sessionData.session?.user.email?.trim().toLowerCase();
-    if (!email) {
-      this._activities.set([]);
-      return;
-    }
+    this._isLoading.set(true);
+    try {
+      const { data: sessionData } = await this.supabase.auth.getSession();
+      const email = sessionData.session?.user.email?.trim().toLowerCase();
+      if (!email) {
+        this._activities.set([]);
+        this.cacheActivities([]);
+        return;
+      }
 
     const [
       { data: payments, error: paymentsError },
@@ -92,101 +124,105 @@ export class ActivityHistoryService {
       if (exp.slug) experienceByIdOrSlug.set(String(exp.slug).trim().toLowerCase(), exp);
     });
 
-    this._activities.set(
-      (payments ?? []).map((payment) => {
-        const experience =
-          experienceByIdOrSlug.get(String(payment.experience_id).trim()) ||
-          experienceByIdOrSlug.get(String(payment.experience_id).trim().toLowerCase());
-        const provider = experience?.provider_id
-          ? providerById.get(experience.provider_id)
-          : (experience?.provider_email
-            ? providerByEmail.get(experience.provider_email.trim().toLowerCase())
-            : (payment.provider_email ? providerByEmail.get(payment.provider_email.trim().toLowerCase()) : undefined));
+    const mapped: ActivityRecord[] = (payments ?? []).map((payment) => {
+      const experience =
+        experienceByIdOrSlug.get(String(payment.experience_id).trim()) ||
+        experienceByIdOrSlug.get(String(payment.experience_id).trim().toLowerCase());
+      const provider = experience?.provider_id
+        ? providerById.get(experience.provider_id)
+        : (experience?.provider_email
+          ? providerByEmail.get(experience.provider_email.trim().toLowerCase())
+          : (payment.provider_email ? providerByEmail.get(payment.provider_email.trim().toLowerCase()) : undefined));
 
-        const providerAgency =
-          experience?.provider_agency?.trim() ||
-          provider?.agency?.trim() ||
-          experience?.provider_name?.trim() ||
-          provider?.name?.trim() ||
-          'Club de Experiencias';
+      const providerAgency =
+        experience?.provider_agency?.trim() ||
+        provider?.agency?.trim() ||
+        experience?.provider_name?.trim() ||
+        provider?.name?.trim() ||
+        'Club de Experiencias';
 
-        const providerResponsible =
-          provider?.name?.trim() ||
-          experience?.provider_name?.trim() ||
-          provider?.account_holder?.trim() ||
-          providerAgency;
+      const providerResponsible =
+        provider?.name?.trim() ||
+        experience?.provider_name?.trim() ||
+        provider?.account_holder?.trim() ||
+        providerAgency;
 
-        const rawDate = (payment.selected_date || payment.date)?.trim();
-        let dateLabel = rawDate || 'A coordinar';
-        if (rawDate && rawDate.toLowerCase() !== 'a coordinar') {
-          const parsedDate = new Date(`${rawDate}T12:00:00`);
-          if (!isNaN(parsedDate.getTime())) {
-            dateLabel = new Intl.DateTimeFormat('es-AR', {
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            }).format(parsedDate);
-          }
+      const rawDate = (payment.selected_date || payment.date)?.trim();
+      let dateLabel = rawDate || 'A coordinar';
+      if (rawDate && rawDate.toLowerCase() !== 'a coordinar') {
+        const parsedDate = new Date(`${rawDate}T12:00:00`);
+        if (!isNaN(parsedDate.getTime())) {
+          dateLabel = new Intl.DateTimeFormat('es-AR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }).format(parsedDate);
         }
+      }
 
-        const isMp =
-          payment.receipt_storage_provider === 'mercadopago' ||
-          (typeof payment.reference === 'string' && payment.reference.startsWith('MP-')) ||
-          payment.receipt_file_name === 'comprobante-mercadopago.pdf';
+      const isMp =
+        payment.receipt_storage_provider === 'mercadopago' ||
+        (typeof payment.reference === 'string' && payment.reference.startsWith('MP-')) ||
+        payment.receipt_file_name === 'comprobante-mercadopago.pdf';
 
-        return {
-          id: `act_${payment.id}`,
-          slug: `${experience?.slug ?? payment.experience_id}-${payment.reference.toLowerCase()}`,
-          userId: payment.socio_id ?? email,
-          experienceId: payment.experience_id,
-          title: payment.experience_title,
-          region: experience?.region ?? 'Catamarca',
-          altitude: experience?.altitude_meters ? `${experience.altitude_meters} msnm` : '',
-          coverImage: experience?.cover_image ?? '/assets/images/kayak-club-de-experiencias.jpg',
-          dateLabel,
-          status:
-            payment.status === 'aprobado'
-              ? 'confirmada'
-              : payment.status === 'rechazado'
-                ? 'cancelada'
-                : 'pendiente_pago',
-          description: experience?.description ?? undefined,
-          provider: {
-            name: providerAgency,
-            category: experience?.difficulty ?? 'Experiencia',
-            contactPhone: '',
-          },
-          receipt: {
-            receiptNumber: payment.reference,
-            transactionId:
-              isMp && payment.receipt_storage_key ? payment.receipt_storage_key : payment.id,
-            gateway: isMp ? 'mercadopago' : 'custom',
-            gatewayDisplayName: isMp ? 'Mercado Pago' : 'Transferencia bancaria',
-            amountArs: payment.amount_ars,
-            amountUsd: rate > 0 ? Math.round(payment.amount_ars / rate) : 0,
-            paidAt: new Date(payment.reviewed_at || payment.submitted_at).toLocaleString('es-AR'),
-            paymentMethodSummary: isMp
-              ? 'Mercado Pago · Pago acreditado online'
-              : 'Transferencia a CBU · comprobante en revisión',
-            payerEmail: payment.email,
-            payerName: payment.full_name,
-            authCode:
-              isMp && payment.receipt_storage_key ? payment.receipt_storage_key : payment.reference,
-            status: payment.status === 'aprobado' ? 'aprobado' : 'pendiente_verificacion',
-            receiptFileUrl: payment.receipt_url || undefined,
-            receiptFileName: payment.receipt_file_name,
-            receiptStorageKey: payment.receipt_storage_key || payment.receipt_storage_path || undefined,
-            providerAgency,
-            providerResponsible,
-            ...(payment.discount_code
-              ? { discountCode: payment.discount_code, discountArs: payment.discount_ars ?? 0 }
-              : {}),
-          },
-          memoriesCount: 0,
-          memoryPhotos: [],
-        } satisfies ActivityRecord;
-      }),
-    );
+      return {
+        id: `act_${payment.id}`,
+        slug: `${experience?.slug ?? payment.experience_id}-${payment.reference.toLowerCase()}`,
+        userId: payment.socio_id ?? email,
+        experienceId: payment.experience_id,
+        title: payment.experience_title,
+        region: experience?.region ?? 'Catamarca',
+        altitude: experience?.altitude_meters ? `${experience.altitude_meters} msnm` : '',
+        coverImage: experience?.cover_image ?? '/assets/images/kayak-club-de-experiencias.jpg',
+        dateLabel,
+        status:
+          payment.status === 'aprobado'
+            ? 'confirmada'
+            : payment.status === 'rechazado'
+              ? 'cancelada'
+              : 'pendiente_pago',
+        description: experience?.description ?? undefined,
+        provider: {
+          name: providerAgency,
+          category: experience?.difficulty ?? 'Experiencia',
+          contactPhone: '',
+        },
+        receipt: {
+          receiptNumber: payment.reference,
+          transactionId:
+            isMp && payment.receipt_storage_key ? payment.receipt_storage_key : payment.id,
+          gateway: isMp ? 'mercadopago' : 'custom',
+          gatewayDisplayName: isMp ? 'Mercado Pago' : 'Transferencia bancaria',
+          amountArs: payment.amount_ars,
+          amountUsd: rate > 0 ? Math.round(payment.amount_ars / rate) : 0,
+          paidAt: new Date(payment.reviewed_at || payment.submitted_at).toLocaleString('es-AR'),
+          paymentMethodSummary: isMp
+            ? 'Mercado Pago · Pago acreditado online'
+            : 'Transferencia a CBU · comprobante en revisión',
+          payerEmail: payment.email,
+          payerName: payment.full_name,
+          authCode:
+            isMp && payment.receipt_storage_key ? payment.receipt_storage_key : payment.reference,
+          status: payment.status === 'aprobado' ? 'aprobado' : 'pendiente_verificacion',
+          receiptFileUrl: payment.receipt_url || undefined,
+          receiptFileName: payment.receipt_file_name,
+          receiptStorageKey: payment.receipt_storage_key || payment.receipt_storage_path || undefined,
+          providerAgency,
+          providerResponsible,
+          ...(payment.discount_code
+            ? { discountCode: payment.discount_code, discountArs: payment.discount_ars ?? 0 }
+            : {}),
+        },
+        memoriesCount: 0,
+        memoryPhotos: [],
+      } satisfies ActivityRecord;
+    });
+
+    this._activities.set(mapped);
+    this.cacheActivities(mapped);
+  } finally {
+    this._isLoading.set(false);
+  }
   }
 
   viewReceipt(receipt: PaymentReceipt): void {
@@ -284,5 +320,6 @@ export class ActivityHistoryService {
     };
     const updated = [completeRecord, ...this._activities()];
     this.saveActivities(updated);
+    this.cacheActivities(updated);
   }
 }

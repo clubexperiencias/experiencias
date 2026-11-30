@@ -34,6 +34,17 @@ export function getPublicExperienceUrl(exp: {
   return `https://experiencias.club${route.startsWith('/') ? '' : '/'}${route}`;
 }
 
+export function getPublicProviderUrl(slug?: string | null): string {
+  const cleanSlug = encodeURIComponent((slug || '').trim() || 'club-de-experiencias');
+  if (typeof window !== 'undefined' && window.location) {
+    const origin = window.location.origin;
+    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
+      return `${origin}/prestadores/${cleanSlug}?portal=public`;
+    }
+  }
+  return `https://experiencias.club/prestadores/${cleanSlug}`;
+}
+
 export function exportExperiencesToCsv(
   list: any[],
   isClubFn: (exp: any) => boolean,

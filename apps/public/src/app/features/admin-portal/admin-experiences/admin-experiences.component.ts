@@ -5084,7 +5084,7 @@ export class AdminExperiencesComponent implements OnInit {
   readonly editCapacity = signal(12);
   readonly editPriceArs = signal(65000);
   readonly editPricingPacks = signal<ExperiencePricingPack[]>([]);
-  readonly usdExchangeRate = computed(() => this.adminStore.usdExchangeRate() || 1400);
+  readonly usdExchangeRate = computed(() => this.adminStore.usdExchangeRate() || 1000);
   readonly calculatedUsd = computed(() => {
     const rate = this.usdExchangeRate();
     return Math.round((Number(this.editPriceArs()) || 0) / rate);
@@ -6115,7 +6115,7 @@ export class AdminExperiencesComponent implements OnInit {
       this.editCoverImage.set(coverImage);
     }
 
-    const priceUsd = Math.round(priceArs / (this.adminStore.usdExchangeRate() || 1400));
+    const priceUsd = Math.round(priceArs / (this.adminStore.usdExchangeRate() || 1000));
 
     const currentExp = this.editingExperience();
     const matchingProposal = currentExp ? this.findMatchingProposal(currentExp) : undefined;

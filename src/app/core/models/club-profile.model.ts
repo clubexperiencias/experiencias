@@ -33,7 +33,7 @@ export const DEFAULT_CLUB_PROFILE: ClubProfile = {
   socialMedia: 'instagram.com/experiencias.club',
   address: 'San Fernando del Valle de Catamarca',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  usdExchangeRate: 1400,
+  usdExchangeRate: 1000,
   mercadoPagoSurchargePercentage: 12,
 };
 
@@ -56,7 +56,7 @@ export function getStoredUsdExchangeRate(): number {
       // ignore
     }
   }
-  return DEFAULT_CLUB_PROFILE.usdExchangeRate || 1400;
+  return DEFAULT_CLUB_PROFILE.usdExchangeRate || 1000;
 }
 
 /**

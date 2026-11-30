@@ -15,7 +15,7 @@ describe('ProviderExperienceProposalModalComponent Draft Persistence', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    rateSignal = signal(1400);
+    rateSignal = signal(1000);
 
     await TestBed.configureTestingModule({
       imports: [ProviderExperienceProposalModalComponent],
