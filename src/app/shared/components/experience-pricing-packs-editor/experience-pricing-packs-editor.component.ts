@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ExperiencePricingPack,
@@ -147,11 +147,12 @@ import { ArsPipe } from '../../pipes/format.pipes';
                     <input
                       type="date"
                       class="pack-date-input"
+                      [min]="todayIso"
                       (change)="onAddSpecificDate(pack.id, $event)"
                     />
                     @if (sanitizedAvailableDates().length > 0) {
                       <div class="quick-exp-dates">
-                        @for (d of sanitizedAvailableDates(); track d) {
+                        @for (d of getVisibleDatesForPack(pack); track d) {
                           <button
                             type="button"
                             class="date-chip"
@@ -159,6 +160,16 @@ import { ArsPipe } from '../../pipes/format.pipes';
                             (click)="toggleSpecificDate(pack.id, d)"
                           >
                             {{ formatShortDate(d) }}
+                          </button>
+                        }
+                        @if (hasMoreDatesForPack(pack)) {
+                          <button
+                            type="button"
+                            class="load-more-dates-btn"
+                            (click)="loadMoreDates(pack.id)"
+                            title="Cargar fechas de la siguiente semana"
+                          >
+                            + Cargar más (+1 semana)
                           </button>
                         }
                       </div>
@@ -444,6 +455,29 @@ import { ArsPipe } from '../../pipes/format.pipes';
         transition: all 0.15s ease;
       }
 
+      .load-more-dates-btn {
+        height: 32px;
+        box-sizing: border-box;
+        padding: 0 0.75rem;
+        font-size: 0.74rem;
+        font-weight: 700;
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px dashed rgba(56, 189, 248, 0.45);
+        color: #38bdf8;
+        border-radius: 2px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s ease;
+      }
+
+      .load-more-dates-btn:hover {
+        background: rgba(56, 189, 248, 0.22);
+        border-color: #38bdf8;
+        color: #ffffff;
+      }
+
       .selected-date-pill {
         display: inline-flex;
         align-items: center;
@@ -494,17 +528,91 @@ export class ExperiencePricingPacksEditorComponent {
   readonly disabled = input<boolean>(false);
   readonly packsChange = output<ExperiencePricingPack[]>();
 
+  readonly todayIso = this.getLocalTodayIso();
   readonly weekdayOptions = PRICING_WEEKDAY_OPTIONS;
+
+  private getLocalTodayIso(): string {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  readonly visibleWeeksByPack = signal<Record<string, number>>({});
+
+  getVisibleWeeks(packId: string): number {
+    return this.visibleWeeksByPack()[packId] ?? 1;
+  }
+
+  private computeCutoffIso(startDateStr: string, weeks: number): string {
+    const [y, m, d] = startDateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
+  }
+
+  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
+    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
+    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
+    const t1 = Date.UTC(y1, m1 - 1, d1);
+    const t2 = Date.UTC(y2, m2 - 1, d2);
+    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  }
+
+  loadMoreDates(packId: string): void {
+    const all = this.sanitizedAvailableDates();
+    if (all.length === 0) return;
+    const firstDateStr = all[0];
+    const lastDateStr = all[all.length - 1];
+    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
+
+    let currentWeeks = this.getVisibleWeeks(packId);
+    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
+    const prevCount = all.filter((d) => d < prevCutoff).length;
+
+    while (currentWeeks < maxWeeks) {
+      currentWeeks++;
+      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
+      const nextCount = all.filter((d) => d < nextCutoff).length;
+      if (nextCount > prevCount || nextCount >= all.length) {
+        break;
+      }
+    }
+
+    this.visibleWeeksByPack.update((prev) => ({
+      ...prev,
+      [packId]: currentWeeks,
+    }));
+  }
+
+  getVisibleDatesForPack(pack: ExperiencePricingPack): string[] {
+    const all = this.sanitizedAvailableDates();
+    if (all.length === 0) return [];
+
+    const firstDateStr = all[0];
+    const weeks = this.getVisibleWeeks(pack.id);
+    const cutoffIso = this.computeCutoffIso(firstDateStr, weeks);
+
+    const selectedDates = pack.validDates || [];
+    return all.filter((d) => d < cutoffIso || selectedDates.includes(d));
+  }
+
+  hasMoreDatesForPack(pack: ExperiencePricingPack): boolean {
+    const all = this.sanitizedAvailableDates();
+    if (all.length === 0) return false;
+    const visible = this.getVisibleDatesForPack(pack);
+    return visible.length < all.length;
+  }
 
   readonly sanitizedAvailableDates = computed(() => {
     const raw = this.availableDates() || [];
+    const today = this.todayIso;
     const result: string[] = [];
     for (const item of raw) {
       if (!item) continue;
       const matches = String(item).match(/\b\d{4}-\d{2}-\d{2}\b/g);
       if (matches) {
         for (const m of matches) {
-          if (!result.includes(m)) {
+          if (m >= today && !result.includes(m)) {
             result.push(m);
           }
         }
@@ -577,7 +685,7 @@ export class ExperiencePricingPacksEditorComponent {
         const current = p.validDates || [];
         const next = current.includes(date)
           ? current.filter((d) => d !== date)
-          : [...current, date].sort();
+          : [...current, date].filter((d) => d >= this.todayIso).sort();
         return { ...p, validDates: next };
       }),
     );
@@ -586,7 +694,10 @@ export class ExperiencePricingPacksEditorComponent {
   onAddSpecificDate(id: string, event: Event): void {
     const inputEl = event.target as HTMLInputElement;
     const val = (inputEl?.value || '').trim();
-    if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return;
+    if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val) || val < this.todayIso) {
+      if (inputEl) inputEl.value = '';
+      return;
+    }
     const pack = this.packs().find((p) => p.id === id);
     if (pack && !this.isDateSelected(pack, val)) {
       this.toggleSpecificDate(id, val);

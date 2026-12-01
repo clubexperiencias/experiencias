@@ -27,7 +27,6 @@
       </div>
       } @else if (confirmation(); as sub) {
       <div class="kayak-wrapper">
-        @let exp = experience()!;
         <section class="kayak-section-card pay-confirmation" aria-live="polite">
           <span class="section-kicker">RESERVA CONFIRMADA</span>
           <h1 class="card-heading">¡Tu lugar está reservado!</h1>
@@ -187,7 +186,7 @@
                 <fieldset class="pay-fieldset">
                   <legend class="pay-label">Fecha de salida</legend>
                   <div class="pay-date-grid">
-                    @for (option of dateOptions(); track option.date) {
+                    @for (option of visibleDateOptions(); track option.date) {
                     <button type="button" class="pay-date-tile"
                       [class.is-selected]="form.controls.date.value === option.date" [disabled]="option.available === 0"
                       [attr.aria-pressed]="form.controls.date.value === option.date" (click)="selectDate(option.date)">
@@ -208,7 +207,17 @@
                       }
                     </button>
                     } @empty {
-                    @if (hasNoFixedDates()) {
+                    @if (isBookingBlocked()) {
+                      <div class="pay-no-dates-card pay-no-dates-blocked">
+                        <div class="pay-no-dates-info">
+                          <strong>No hay fechas disponibles próximas</strong>
+                          <p>Esta experiencia no cuenta con salidas programadas en este momento y las reservas directas se encuentran pausadas.</p>
+                        </div>
+                        <a [routerLink]="providerProfileRoute()" class="pay-provider-profile-btn">
+                          <span>Visitar perfil del prestador</span>
+                        </a>
+                      </div>
+                    } @else if (hasNoFixedDates()) {
                       @if (openDateOptions().length > 1) {
                       <div class="pay-open-dates-wrapper">
                         <div class="pay-open-dates-banner">
@@ -251,6 +260,17 @@
                     }
                     }
                   </div>
+                  @if (hasMoreWeeks()) {
+                    <div class="pay-load-more-wrap">
+                      <button
+                        type="button"
+                        class="pay-load-more-dates-btn"
+                        (click)="loadMoreWeeks()"
+                      >
+                        + Cargar más fechas (+1 semana)
+                      </button>
+                    </div>
+                  }
                   @if (
                   !hasNoFixedDates() &&
                   (fieldInvalid('date') ||
@@ -306,7 +326,7 @@
                   <div class="pay-pack-locked-seats">
                     <strong>Pase para {{ activePack.seats }} {{ activePack.seats === 1 ? (isLodging() ? 'huésped' :
                       'persona') : (isLodging() ? 'huéspedes' : 'personas') }}</strong>
-                    <span>({{ activePack.label }} - total por la estadía)</span>
+                    <span>({{ activePack.label }} - {{ isLodging() ? 'total por la estadía' : 'total del pase' }})</span>
                   </div>
                   } @else {
                   <select id="pay-participants" class="pay-input pay-select-plain" formControlName="participants"
@@ -353,7 +373,7 @@
               </section>
 
               <!-- Paso 2 -->
-              <section class="kayak-section-card" aria-labelledby="step-2-title">
+              <section class="kayak-section-card" [class.pay-section-blurred]="isBookingBlocked()" aria-labelledby="step-2-title">
                 <div class="pay-step-head">
                   <span class="pay-step-index" aria-hidden="true">2</span>
                   <h2 id="step-2-title" class="pay-step-title">
@@ -447,7 +467,7 @@
               </section>
 
               <!-- Paso 3 -->
-              <section class="kayak-section-card" aria-labelledby="step-3-title">
+              <section class="kayak-section-card" [class.pay-section-blurred]="isBookingBlocked()" aria-labelledby="step-3-title">
                 <div class="pay-step-head">
                   <span class="pay-step-index" aria-hidden="true">3</span>
                   <h2 id="step-3-title" class="pay-step-title">
@@ -663,17 +683,22 @@
                 <p class="pay-error" role="alert">{{ submitError() }}</p>
                 }
 
+                @if (isBookingBlocked()) {
+                <div class="pay-blocked-alert" role="alert">
+                  <span>Las compras y reservas directas están pausadas al no haber salidas disponibles. Contactá al prestador para consultar aperturas de fechas.</span>
+                </div>
+                }
+
                 @if (paymentMethod() === 'mercadopago') {
                 <button type="button" class="cta-primary-btn pay-submit pay-mp-btn"
-                  [disabled]="submitting() || form.invalid" (click)="submitMercadoPago()"
+                  [disabled]="submitting() || form.invalid || isBookingBlocked()" (click)="submitMercadoPago()"
                   style="color: #ffffff !important;">
-                  <span style="color: #ffffff !important;">{{ submitting() ? 'Iniciando Mercado Pago...' : 'Pagar con
-                    Mercado Pago' }}</span>
+                  <span style="color: #ffffff !important;">{{ submitting() ? 'Iniciando Mercado Pago...' : (isBookingBlocked() ? 'Reservas pausadas' : 'Pagar con Mercado Pago') }}</span>
                 </button>
                 } @else {
                 <button type="submit" class="cta-primary-btn cta-blue-btn pay-submit"
-                  [disabled]="submitting() || !canSubmit()" aria-describedby="pay-submit-hint">
-                  {{ submitting() ? 'Enviando...' : 'Enviar comprobante' }}
+                  [disabled]="submitting() || !canSubmit() || isBookingBlocked()" aria-describedby="pay-submit-hint">
+                  {{ submitting() ? 'Enviando...' : (isBookingBlocked() ? 'Reservas pausadas' : 'Enviar comprobante') }}
                 </button>
                 }
                 <p id="pay-submit-hint" class="pay-hint">

@@ -752,7 +752,7 @@ mat-icon.arrow-icon {
   gap: 0.55rem;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
+  border-radius: 2px;
   padding: 0.5rem 1.1rem;
   color: #ffffff;
   font-family: var(--font-sans);

@@ -855,6 +855,8 @@ export class ExperienceService {
         if (merged.mpConnected !== undefined) notesObj['mp_connected'] = merged.mpConnected;
         if (merged.initialSlug) notesObj['initial_slug'] = merged.initialSlug;
         if (merged.slugAliases && merged.slugAliases.length > 0) notesObj['slug_aliases'] = merged.slugAliases;
+        if (merged.datesOnRequest !== undefined) notesObj['dates_on_request'] = merged.datesOnRequest;
+        if (merged.blockBookingWithoutDates !== undefined) notesObj['block_booking_without_dates'] = merged.blockBookingWithoutDates;
 
         if (Object.keys(notesObj).length > 0) {
           payload['notes'] = JSON.stringify(notesObj);
@@ -1156,12 +1158,16 @@ export class ExperienceService {
     if (newExp.mpConnected !== undefined) notesObj['mp_connected'] = newExp.mpConnected;
     if (resolvedInitialSlug) notesObj['initial_slug'] = resolvedInitialSlug;
     if (resolvedSlugAliases.length > 0) notesObj['slug_aliases'] = resolvedSlugAliases;
+    if (newExp.datesOnRequest !== undefined) notesObj['dates_on_request'] = newExp.datesOnRequest;
+    if (newExp.blockBookingWithoutDates !== undefined) notesObj['block_booking_without_dates'] = newExp.blockBookingWithoutDates;
     if (Object.keys(notesObj).length > 0) {
       initialNotes = JSON.stringify(notesObj);
     }
 
+    const creationTime = newExp.createdAt || new Date().toISOString();
     const experience: Experience = {
       ...newExp,
+      createdAt: creationTime,
       notes: initialNotes,
       notesMetadata: Object.keys(notesObj).length > 0 ? { ...notesObj } : undefined,
       slug,
@@ -1226,6 +1232,7 @@ export class ExperienceService {
           provider_cbu_alias: experience.providerCbuAlias || '',
           provider_cuit_dni: experience.providerCuitDni || '',
           provider_bank_name: experience.providerBankName || '',
+          created_at: experience.createdAt,
         };
 
         if (experience.notes !== undefined) {
@@ -2738,6 +2745,21 @@ export class ExperienceService {
               } catch {}
               return false;
             })(),
+            blockBookingWithoutDates: (() => {
+              if (typeof (exp as any).block_booking_without_dates === 'boolean') return (exp as any).block_booking_without_dates;
+              if (typeof (exp as any).blockBookingWithoutDates === 'boolean') return (exp as any).blockBookingWithoutDates;
+              try {
+                if (exp.notes && typeof exp.notes === 'object' && !Array.isArray(exp.notes)) {
+                  const val = (exp.notes as any).block_booking_without_dates ?? (exp.notes as any).blockBookingWithoutDates;
+                  if (typeof val === 'boolean') return val;
+                } else if (typeof exp.notes === 'string' && exp.notes.trim().startsWith('{')) {
+                  const p = JSON.parse(exp.notes.trim());
+                  const val = p?.block_booking_without_dates ?? p?.blockBookingWithoutDates;
+                  if (typeof val === 'boolean') return val;
+                }
+              } catch {}
+              return false;
+            })(),
             dateSlots: Array.isArray(exp.date_slots) ? exp.date_slots : undefined,
             providerId: isClub ? undefined : (exp.provider_id || undefined),
             providerEmail: resolvedProviderEmail,
@@ -2868,6 +2890,7 @@ export class ExperienceService {
               return undefined;
             })(),
             reviewedAt: exp.reviewed_at || undefined,
+            createdAt: exp.created_at || undefined,
             status: exp.status || 'publicada',
             category: exp.category || 'expediciones',
             displayLocation: (exp.display_location as 'destacada' | 'catalogo' | 'no_listada') || 'destacada',

@@ -832,44 +832,55 @@ import { Discount } from '../../../core/models/discount.model';
                   </tr>
                 </thead>
                 <tbody>
-                  @for (exp of topFavoritedExperiences(); track exp.slug; let idx = $index) {
+                  @if (isFavoritedLoading() && topFavoritedExperiences().length === 0) {
                     <tr>
-                      <td>
-                        <span class="rank-pos-pill">
-                          {{ idx + 1 }}
-                        </span>
-                      </td>
-                      <td>
-                        <a
-                          [routerLink]="['/admin/experiencias', exp.slug]"
-                          class="rank-exp-cell rank-exp-link"
-                          title="Ver ficha de la experiencia"
-                        >
-                          <img [src]="exp.coverImage" [alt]="exp.title" class="rank-exp-thumb" />
-                          <div class="rank-entity-info">
-                            <strong class="rank-entity-name">{{ exp.title }}</strong>
-                            <span class="rank-entity-sub">{{ exp.providerName }}</span>
-                          </div>
-                        </a>
-                      </td>
-                      <td class="text-right">
-                        <a
-                          [routerLink]="['/admin/experiencias', exp.slug]"
-                          [fragment]="'favoritos'"
-                          [queryParams]="{ section: 'favoritos' }"
-                          class="rank-fav-pill"
-                          title="Ver socios que guardaron en favoritos esta experiencia"
-                        >
-                          <mat-icon class="fav-heart-icon">favorite</mat-icon>
-                          {{ exp.favoritesCount }}
-                        </a>
+                      <td colspan="3" class="empty-cell">
+                        <div class="dash-loading-wrap" style="padding: 1.5rem 1rem;">
+                          <div class="dash-spinner"></div>
+                          <span style="font-size: 0.8rem; margin-top: 0.5rem; color: rgba(255, 255, 255, 0.65);">Cargando favoritos...</span>
+                        </div>
                       </td>
                     </tr>
-                  }
-                  @if (topFavoritedExperiences().length === 0) {
-                    <tr>
-                      <td colspan="3" class="empty-cell">Sin experiencias registradas aún</td>
-                    </tr>
+                  } @else {
+                    @for (exp of topFavoritedExperiences(); track exp.slug; let idx = $index) {
+                      <tr>
+                        <td>
+                          <span class="rank-pos-pill">
+                            {{ idx + 1 }}
+                          </span>
+                        </td>
+                        <td>
+                          <a
+                            [routerLink]="['/admin/experiencias', exp.slug]"
+                            class="rank-exp-cell rank-exp-link"
+                            title="Ver ficha de la experiencia"
+                          >
+                            <img [src]="exp.coverImage" [alt]="exp.title" class="rank-exp-thumb" />
+                            <div class="rank-entity-info">
+                              <strong class="rank-entity-name">{{ exp.title }}</strong>
+                              <span class="rank-entity-sub">{{ exp.providerName }}</span>
+                            </div>
+                          </a>
+                        </td>
+                        <td class="text-right">
+                          <a
+                            [routerLink]="['/admin/experiencias', exp.slug]"
+                            [fragment]="'favoritos'"
+                            [queryParams]="{ section: 'favoritos' }"
+                            class="rank-fav-pill"
+                            title="Ver socios que guardaron en favoritos esta experiencia"
+                          >
+                            <mat-icon class="fav-heart-icon">favorite</mat-icon>
+                            {{ exp.favoritesCount }}
+                          </a>
+                        </td>
+                      </tr>
+                    }
+                    @if (topFavoritedExperiences().length === 0) {
+                      <tr>
+                        <td colspan="3" class="empty-cell">Sin experiencias registradas aún</td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>
@@ -3811,6 +3822,12 @@ export class AdminDashboardComponent {
       })
       .sort((a, b) => b.favoritesCount - a.favoritesCount)
       .slice(0, 5);
+  });
+
+  readonly isFavoritedLoading = computed(() => {
+    const expsLoading = typeof this.isExperiencesLoading === 'function' ? this.isExperiencesLoading() : false;
+    const membersLoading = typeof this.store.isLoadingMembers === 'function' ? this.store.isLoadingMembers() : false;
+    return expsLoading || membersLoading;
   });
 
   // Padrón consolidado de Prestadores Oficiales + Postulaciones de Nuevos Prestadores

@@ -1972,6 +1972,7 @@ DECLARE
   v_inserted public.pagos_transferencias%ROWTYPE;
   v_notes TEXT := '';
   v_dates_on_request BOOLEAN := false;
+  v_block_booking_without_dates BOOLEAN := false;
 BEGIN
   IF v_email = '' OR TRIM(COALESCE(p_full_name, '')) = '' OR (TRIM(COALESCE(p_receipt_url, '')) = '' AND TRIM(COALESCE(p_receipt_storage_key, '')) = '') THEN
     RETURN jsonb_build_object('status', 'invalid_input', 'message', 'Completá todos los campos obligatorios del pago.');
@@ -1996,8 +1997,14 @@ BEGIN
         (v_notes::jsonb ->> 'datesOnRequest')::boolean,
         false
       );
+      v_block_booking_without_dates := COALESCE(
+        (v_notes::jsonb ->> 'block_booking_without_dates')::boolean,
+        (v_notes::jsonb ->> 'blockBookingWithoutDates')::boolean,
+        false
+      );
     EXCEPTION WHEN OTHERS THEN
       v_dates_on_request := false;
+      v_block_booking_without_dates := false;
     END;
   END IF;
 
@@ -2125,6 +2132,13 @@ BEGIN
       IF NOT (
         (v_dates IS NULL OR jsonb_array_length(v_dates) = 0)
         OR v_dates_on_request IS TRUE
+        OR (
+          NOT EXISTS (
+            SELECT 1 FROM jsonb_array_elements_text(v_dates) AS d
+            WHERE d >= to_char(now(), 'YYYY-MM-DD')
+          )
+          AND v_block_booking_without_dates IS NOT TRUE
+        )
       ) THEN
         RETURN jsonb_build_object(
           'status', 'invalid_date',

@@ -111,4 +111,81 @@ describe('ExperiencesComponent (/experiencias)', () => {
     const metaRowText = catalogItems[0].querySelector('.exp-meta-row')?.textContent || '';
     expect(metaRowText).not.toContain('Dificultad');
   });
+
+  it('should render sort by price and sort by antiquity selectors and sort correctly', () => {
+    const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#sort-price');
+    const ageSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#sort-age');
+    expect(priceSelect).toBeTruthy();
+    expect(ageSelect).toBeTruthy();
+
+    (component.experienceService as any)._experiences.set([
+      {
+        id: 'exp-low-old',
+        title: 'Bajo y Antiguo',
+        priceArs: 10000,
+        createdAt: '2024-01-01T00:00:00Z',
+        isLocked: false,
+        status: 'publicada',
+      },
+      {
+        id: 'exp-high-new',
+        title: 'Alto y Nuevo',
+        priceArs: 50000,
+        createdAt: '2026-11-01T00:00:00Z',
+        isLocked: false,
+        status: 'publicada',
+      },
+    ]);
+    fixture.detectChanges();
+
+    // Sort by price asc
+    component.onSortPriceChange('asc');
+    expect(component.filteredExperiences()[0].id).toBe('exp-low-old');
+
+    // Sort by price desc
+    component.onSortPriceChange('desc');
+    expect(component.filteredExperiences()[0].id).toBe('exp-high-new');
+
+    // Sort by age newest (should reset price sort)
+    component.onSortAgeChange('recientes');
+    expect(component.sortPrice()).toBe('todos');
+    expect(component.filteredExperiences()[0].id).toBe('exp-high-new');
+
+    // Sort by age oldest
+    component.onSortAgeChange('antiguas');
+    expect(component.filteredExperiences()[0].id).toBe('exp-low-old');
+  });
+
+  it('should sort newly created experience as newest when created without explicit createdAt', async () => {
+    (component.experienceService as any).supabase = {
+      from: vi.fn().mockReturnValue({
+        insert: vi.fn().mockResolvedValue({ error: null }),
+        select: vi.fn().mockReturnValue({ maybeSingle: vi.fn().mockResolvedValue({ data: null }) }),
+      }),
+    };
+
+    (component.experienceService as any)._experiences.set([
+      {
+        id: 'exp-older',
+        title: 'Older Experience',
+        priceArs: 20000,
+        createdAt: '2025-01-01T00:00:00Z',
+        isLocked: false,
+        status: 'publicada',
+      },
+    ]);
+    fixture.detectChanges();
+
+    await component.experienceService.createExperience({
+      id: 'exp-brand-new',
+      slug: 'brand-new-exp',
+      title: 'Brand New Exp',
+      priceArs: 30000,
+      status: 'publicada',
+    } as any);
+
+    fixture.detectChanges();
+    component.onSortAgeChange('recientes');
+    expect(component.filteredExperiences()[0].id).toBe('exp-brand-new');
+  });
 });

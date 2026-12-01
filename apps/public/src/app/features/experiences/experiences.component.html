@@ -204,38 +204,36 @@
                 </div>
               </div>
 
-              <!-- CUPO MÁXIMO -->
+              <!-- ORDENAR POR PRECIO -->
               <div class="filter-field-col">
-                <label class="filter-field-lbl" for="filter-spots">CUPO MÁXIMO</label>
+                <label class="filter-field-lbl" for="sort-price">ORDENAR POR PRECIO</label>
                 <div class="filter-select-wrap">
                   <select
-                    id="filter-spots"
+                    id="sort-price"
                     class="filter-select"
-                    [value]="filterMaxSpots()"
-                    (change)="filterMaxSpots.set($any($event.target).value)"
+                    [value]="sortPrice()"
+                    (change)="onSortPriceChange($any($event.target).value)"
                   >
-                    <option value="todos">Todos los cupos</option>
-                    <option value="hasta-6">Hasta 6 socios (Exclusivo)</option>
-                    <option value="hasta-10">Hasta 10 socios</option>
-                    <option value="mas-10">Más de 10 socios</option>
+                    <option value="todos">Por defecto</option>
+                    <option value="asc">Menor a mayor</option>
+                    <option value="desc">Mayor a menor</option>
                   </select>
                 </div>
               </div>
 
-              <!-- TEMPORADA -->
+              <!-- ORDENAR POR ANTIGÜEDAD -->
               <div class="filter-field-col">
-                <label class="filter-field-lbl" for="filter-season">TEMPORADA</label>
+                <label class="filter-field-lbl" for="sort-age">ORDENAR POR ANTIGÜEDAD</label>
                 <div class="filter-select-wrap">
                   <select
-                    id="filter-season"
+                    id="sort-age"
                     class="filter-select"
-                    [value]="filterSeason()"
-                    (change)="filterSeason.set($any($event.target).value)"
+                    [value]="sortAge()"
+                    (change)="onSortAgeChange($any($event.target).value)"
                   >
-                    <option value="todas">Todas las temporadas</option>
-                    @for (season of availableSeasons(); track season) {
-                      <option [value]="season">{{ season }}</option>
-                    }
+                    <option value="todos">Por defecto</option>
+                    <option value="recientes">Más recientes primero</option>
+                    <option value="antiguas">Más antiguas primero</option>
                   </select>
                 </div>
               </div>

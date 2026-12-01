@@ -6361,6 +6361,7 @@ export class AdminExperiencesComponent implements OnInit {
 
         const fullNewExp: Experience = {
           ...payload,
+          createdAt: new Date().toISOString(),
           initialSlug: slug,
           slugAliases: [],
           notes: serializedNotes,
@@ -6583,6 +6584,8 @@ export class AdminExperiencesComponent implements OnInit {
       promosAndPricing: req.promosAndPricing || undefined,
       maxSpotsPerGroup: req.capacity || 12,
       dates: rawDates,
+      datesOnRequest: req.datesOnRequest,
+      blockBookingWithoutDates: req.blockBookingWithoutDates,
       status: (req.status as any) || 'pendiente',
       category: (req.category as any) || 'expediciones',
       detailRoute:
@@ -6635,6 +6638,8 @@ export class AdminExperiencesComponent implements OnInit {
       pricingPacks: p.pricingPacks,
       maxSpotsPerGroup: p.capacityPerDate || 12,
       dates: p.dates || [],
+      datesOnRequest: p.datesOnRequest,
+      blockBookingWithoutDates: p.blockBookingWithoutDates,
       status: (p.status as any) || 'pendiente',
       category: (p.category as any) || 'expediciones',
       detailRoute:

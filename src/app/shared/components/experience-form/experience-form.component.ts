@@ -49,6 +49,7 @@ export interface ExperienceFormPayload {
   capacityPerDate: number;
   dates: string[];
   datesOnRequest?: boolean;
+  blockBookingWithoutDates?: boolean;
   pricingPacks: ExperiencePricingPack[];
   coverImage: string;
   videoUrl: string;
@@ -92,7 +93,13 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   private readonly storageService = inject(StorageService);
   private readonly adminStore = inject(AdminStoreService, { optional: true });
 
-  @Input() mode: 'admin' | 'provider' = 'provider';
+  private readonly _modeSignal = signal<'admin' | 'provider'>('provider');
+  @Input() set mode(val: 'admin' | 'provider') {
+    this._modeSignal.set(val);
+  }
+  get mode(): 'admin' | 'provider' {
+    return this._modeSignal();
+  }
   @Input() initialExperience: Partial<Experience> | Partial<ProviderExperience> | null = null;
   @Input() saving = false;
   @Input() saveDisabled = false;
@@ -191,42 +198,9 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       : '/perfil',
   );
 
-  readonly adminSaveButtonLabel = computed(() => {
-    const status = this.form?.controls?.status?.value;
-    if (this.isCreateMode) {
-      switch (status) {
-        case 'publicada':
-          return 'Publicar Experiencia en la Web';
-        case 'oculta':
-          return 'Guardar como Oculta / Pausada';
-        case 'borrador':
-          return 'Guardar como Borrador';
-        case 'pendiente':
-          return 'Guardar como Pendiente';
-        case 'rechazada':
-          return 'Guardar como Rechazada';
-        default:
-          return 'Publicar Experiencia';
-      }
-    }
-    switch (status) {
-      case 'publicada':
-        return 'Guardar y Publicar en la Web';
-      case 'oculta':
-        return 'Guardar Cambios (Pausada)';
-      case 'borrador':
-        return 'Guardar Borrador';
-      case 'pendiente':
-        return 'Guardar como Pendiente';
-      case 'rechazada':
-        return 'Guardar como Rechazada';
-      default:
-        return 'Guardar Cambios';
-    }
-  });
-
   readonly dates = signal<string[]>([]);
-  readonly datesOnRequest = signal<boolean>(false);
+  readonly datesOnRequest = signal<boolean>(true);
+  readonly blockBookingWithoutDates = signal<boolean>(false);
   readonly pricingPacks = signal<ExperiencePricingPack[]>([]);
   readonly newDate = signal('');
   readonly datesError = signal<string | null>(null);
@@ -360,6 +334,47 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const ars = Number(this.priceArsValue()) || 0;
     const rate = this.currentUsdRate();
     return Math.round(ars / rate);
+  });
+
+  private readonly statusValue = toSignal(
+    this.form.controls.status.valueChanges.pipe(
+      startWith(this.form.controls.status.value),
+    ),
+    { initialValue: this.form.controls.status.value },
+  );
+
+  readonly adminSaveButtonLabel = computed(() => {
+    const status = this.statusValue() ?? this.form?.controls?.status?.value;
+    if (this.isCreateMode) {
+      switch (status) {
+        case 'publicada':
+          return 'Publicar Experiencia en la Web';
+        case 'oculta':
+          return 'Guardar como Oculta / Pausada';
+        case 'borrador':
+          return 'Guardar como Borrador';
+        case 'pendiente':
+          return 'Guardar como Pendiente';
+        case 'rechazada':
+          return 'Guardar como Rechazada';
+        default:
+          return 'Publicar Experiencia';
+      }
+    }
+    switch (status) {
+      case 'publicada':
+        return 'Guardar y Publicar en la Web';
+      case 'oculta':
+        return 'Guardar Cambios (Pausada)';
+      case 'borrador':
+        return 'Guardar Borrador';
+      case 'pendiente':
+        return 'Guardar como Pendiente';
+      case 'rechazada':
+        return 'Guardar como Rechazada';
+      default:
+        return 'Guardar Cambios';
+    }
   });
 
   readonly featuredPhotos = computed(() => this.albumPhotos().filter((p) => p.isFeatured));
@@ -541,17 +556,18 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     // Dates
     const rawDates = exp.dates || exp.scheduledDates || [];
     let hasCoordinar = false;
+    const today = this.todayIso;
     if (Array.isArray(rawDates)) {
       hasCoordinar = rawDates.some(
         (d: any) => typeof d === 'string' && d.toLowerCase().includes('coordinar'),
       );
       const parsedDates = rawDates.filter(
-        (d: any) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d),
+        (d: any) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today,
       );
       this.dates.set(parsedDates);
     } else if (typeof rawDates === 'string') {
       hasCoordinar = rawDates.toLowerCase().includes('coordinar');
-      const parsed = rawDates.match(/\b\d{4}-\d{2}-\d{2}\b/g) || [];
+      const parsed = (rawDates.match(/\b\d{4}-\d{2}-\d{2}\b/g) || []).filter((d) => d >= today);
       this.dates.set(parsed);
     } else {
       this.dates.set([]);
@@ -565,9 +581,27 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       this.datesOnRequest.set(false);
     }
 
+    if (exp.blockBookingWithoutDates !== undefined) {
+      this.blockBookingWithoutDates.set(Boolean(exp.blockBookingWithoutDates));
+    } else {
+      this.blockBookingWithoutDates.set(false);
+    }
+
     // Pricing packs
     if (Array.isArray(exp.pricingPacks)) {
-      this.pricingPacks.set(exp.pricingPacks.map((p: any) => ({ ...p })));
+      this.pricingPacks.set(
+        exp.pricingPacks.map((p: any) => {
+          const rawDates = Array.isArray(p.validDates) ? p.validDates : [];
+          const futureDates = rawDates.filter((d: string) => d >= today);
+          const hasWeekdays = Array.isArray(p.validWeekdays) && p.validWeekdays.length > 0;
+          const hadDatesOnly = rawDates.length > 0 && !hasWeekdays;
+
+          return {
+            ...p,
+            validDates: hadDatesOnly && futureDates.length === 0 ? rawDates : futureDates,
+          };
+        }),
+      );
     } else {
       this.pricingPacks.set([]);
     }
@@ -814,7 +848,8 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       },
     );
     this.dates.set([]);
-    this.datesOnRequest.set(false);
+    this.datesOnRequest.set(true);
+    this.blockBookingWithoutDates.set(false);
     this.pricingPacks.set([]);
     this.coverImageUrl.set('');
     this.coverUrlInput.set('');
@@ -862,11 +897,76 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     }
   }
 
+  readonly hasPastDates = computed(() => {
+    const today = this.todayIso;
+    return this.dates().some((d) => d < today);
+  });
+
+  readonly pastDatesCount = computed(() => {
+    const today = this.todayIso;
+    return this.dates().filter((d) => d < today).length;
+  });
+
+  readonly visibleFormWeeks = signal<number>(1);
+
+  private computeCutoffIso(startDateStr: string, weeks: number): string {
+    const [y, m, d] = startDateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
+  }
+
+  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
+    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
+    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
+    const t1 = Date.UTC(y1, m1 - 1, d1);
+    const t2 = Date.UTC(y2, m2 - 1, d2);
+    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  }
+
+  readonly visibleDates = computed(() => {
+    const all = this.dates();
+    if (all.length === 0) return [];
+    const sorted = [...all].sort();
+    const cutoff = this.computeCutoffIso(sorted[0], this.visibleFormWeeks());
+    return all.filter((d) => d < cutoff);
+  });
+
+  readonly hasMoreFormDates = computed(() => {
+    return this.visibleDates().length < this.dates().length;
+  });
+
+  loadMoreFormDates(): void {
+    const all = this.dates();
+    if (all.length === 0) return;
+    const sorted = [...all].sort();
+    const firstDateStr = sorted[0];
+    const lastDateStr = sorted[sorted.length - 1];
+    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
+
+    let currentWeeks = this.visibleFormWeeks();
+    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
+    const prevCount = all.filter((d) => d < prevCutoff).length;
+
+    while (currentWeeks < maxWeeks) {
+      currentWeeks++;
+      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
+      const nextCount = all.filter((d) => d < nextCutoff).length;
+      if (nextCount > prevCount || nextCount >= all.length) {
+        break;
+      }
+    }
+
+    this.visibleFormWeeks.set(currentWeeks);
+  }
+
   addDate(): void {
     const d = this.newDate().trim();
     if (!d) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
       this.datesError.set('Formato de fecha inválido.');
+      return;
+    }
+    if (d < this.todayIso) {
+      this.datesError.set('No podés agregar una fecha anterior a hoy.');
       return;
     }
     if (this.dates().includes(d)) {
@@ -893,7 +993,17 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   toggleDatesOnRequest(checked: boolean): void {
     this.datesOnRequest.set(checked);
+    this.blockBookingWithoutDates.set(!checked);
     if (checked) {
+      this.datesError.set(null);
+    }
+    this.draftChange.emit();
+  }
+
+  toggleBlockBookingWithoutDates(checked: boolean): void {
+    this.blockBookingWithoutDates.set(checked);
+    this.datesOnRequest.set(!checked);
+    if (!checked) {
       this.datesError.set(null);
     }
     this.draftChange.emit();
@@ -966,6 +1076,28 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         ? `¡Se agregaron ${addedCount} fecha(s) al calendario!`
         : 'Las fechas seleccionadas ya estaban en el calendario.',
     );
+  }
+
+  clearPastDates(): void {
+    const today = this.todayIso;
+    const count = this.pastDatesCount();
+    if (count === 0) return;
+    this.dates.update((prev) => prev.filter((d) => d >= today));
+    this.pricingPacks.update((packs) =>
+      packs.map((p) => {
+        const rawDates = Array.isArray(p.validDates) ? p.validDates : [];
+        const futureDates = rawDates.filter((d) => d >= today);
+        const hasWeekdays = Array.isArray(p.validWeekdays) && p.validWeekdays.length > 0;
+        const hadDatesOnly = rawDates.length > 0 && !hasWeekdays;
+
+        return {
+          ...p,
+          validDates: hadDatesOnly && futureDates.length === 0 ? rawDates : futureDates,
+        };
+      }),
+    );
+    this.draftChange.emit();
+    this.showToast(`Se eliminaron ${count} fecha(s) pasadas del calendario.`);
   }
 
   clearAllDates(): void {
@@ -1270,6 +1402,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       capacityPerDate: Math.round(Number(value.capacityPerDate)),
       dates: this.dates(),
       datesOnRequest: this.datesOnRequest(),
+      blockBookingWithoutDates: this.blockBookingWithoutDates(),
       pricingPacks: this.pricingPacks(),
       coverImage: cover,
       videoUrl: this.videoUrl().trim(),

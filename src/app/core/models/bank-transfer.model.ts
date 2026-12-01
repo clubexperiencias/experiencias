@@ -81,6 +81,7 @@ export interface ProviderExperience {
   capacityPerDate: number;
   dates: string[];
   datesOnRequest?: boolean;
+  blockBookingWithoutDates?: boolean;
   dateSlots?: ExperienceDateSlot[];
   status: ExperienceStatus;
   moderation?: ExperienceModerationLog;

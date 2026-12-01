@@ -279,6 +279,7 @@
         <div class="dates-input-row">
           <div class="date-picker-box">
             <input #datePickerInput id="newDateInput" type="date" class="form-input datepicker-input" [value]="newDate()"
+              [min]="todayIso"
               [disabled]="saving" (input)="newDate.set($any($event.target).value)"
               (change)="onDatePicked($any($event.target).value)" />
           </div>
@@ -296,6 +297,17 @@
           </button>
 
           @if (dates().length > 0) {
+            @if (hasPastDates()) {
+              <button
+                type="button"
+                class="clear-dates-btn clear-past-dates-btn"
+                [disabled]="saving"
+                (click)="clearPastDates()"
+                title="Eliminar fechas que ya pasaron del calendario"
+              >
+                Limpiar pasadas ({{ pastDatesCount() }})
+              </button>
+            }
             <button
               type="button"
               class="clear-dates-btn"
@@ -324,7 +336,6 @@
               </p>
             </div>
             <div class="recurring-cupo-badge">
-              <mat-icon class="cupo-badge-icon">group</mat-icon>
               <span>Cupo fijo: <strong>{{ form.controls.capacityPerDate.value || 12 }} {{ isLodging() ? 'huéspedes' : 'personas' }}</strong></span>
             </div>
           </div>
@@ -335,9 +346,9 @@
               <span class="step-badge">Paso 1</span>
               <span class="step-title">Días de la semana con disponibilidad:</span>
               <div class="step-presets">
-                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('weekend')">Fines de semana (Sáb + Dom)</button>
-                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('fri-sun')">Vie a Dom</button>
                 <button type="button" class="preset-pill-btn" (click)="selectDayPreset('weekdays')">Días hábiles (Lun a Vie)</button>
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('fri-sun')">Vie a Dom</button>
+                <button type="button" class="preset-pill-btn" (click)="selectDayPreset('weekend')">Fines de semana (Sáb + Dom)</button>
                 <button type="button" class="preset-pill-btn" (click)="selectDayPreset('all')">Todos los días</button>
               </div>
             </div>
@@ -414,23 +425,15 @@
             </div>
           </div>
 
-          <!-- Resumen y botón de aplicación -->
+          <!-- Acciones de aplicación y cancelar -->
           <div class="recurring-card-footer">
-            <div class="recurring-preview-info">
-              @if (previewGeneratedDates().length > 0) {
-                <mat-icon class="preview-status-icon success">verified</mat-icon>
-                <div class="preview-text-block">
-                  <strong>Se agregarán {{ previewGeneratedDates().length }} {{ isLodging() ? 'noches / fechas de check-in' : 'salidas' }}</strong>
-                  <span>Desde el {{ previewGeneratedDates()[0] | fecha }} hasta el {{ previewGeneratedDates()[previewGeneratedDates().length - 1] | fecha }}</span>
-                </div>
-              } @else {
-                <mat-icon class="preview-status-icon warning">info</mat-icon>
-                <div class="preview-text-block">
-                  <strong>Sin fechas en el rango</strong>
-                  <span>Elegí al menos un día de la semana y un rango de fechas válido.</span>
-                </div>
-              }
-            </div>
+            <button
+              type="button"
+              class="recurring-cancel-btn"
+              (click)="toggleRecurringGenerator()"
+            >
+              Cancelar
+            </button>
             <div class="recurring-footer-actions">
               <button
                 type="button"
@@ -438,7 +441,6 @@
                 [disabled]="previewGeneratedDates().length === 0 || saving"
                 (click)="applyRecurringDates()"
               >
-                <mat-icon>add_circle</mat-icon>
                 <span>Generar y agregar {{ previewGeneratedDates().length }} fechas</span>
               </button>
             </div>
@@ -458,9 +460,12 @@
           </p>
           } @else {
           <div class="chips-list">
-            @for (date of dates(); track date) {
-            <div class="date-chip">
+            @for (date of visibleDates(); track date) {
+            <div class="date-chip" [class.is-past-date]="date < todayIso">
               <span>{{ date | fecha }}</span>
+              @if (date < todayIso) {
+                <span class="chip-past-tag">Pasada</span>
+              }
               <button type="button" class="chip-remove" [disabled]="saving" (click)="removeDate(date)"
                 title="Quitar fecha">
                 ✕
@@ -468,15 +473,25 @@
             </div>
             }
           </div>
+          @if (hasMoreFormDates()) {
+            <div class="form-dates-load-more-wrap">
+              <button type="button" class="form-load-more-dates-btn" (click)="loadMoreFormDates()">
+                + Cargar más (+1 semana)
+              </button>
+            </div>
+          }
           }
         </div>
 
         <div class="dates-on-request-control">
           <label class="dates-on-request-label">
-            <input type="checkbox" id="datesOnRequestCheckbox" [checked]="datesOnRequest()" [disabled]="saving"
-              (change)="toggleDatesOnRequest($any($event.target).checked)" />
-            <span>Fechas a coordinar según demanda (salidas flexibles / a solicitud)</span>
+            <input type="checkbox" id="blockBookingWithoutDatesCheckbox" [checked]="blockBookingWithoutDates()" [disabled]="saving"
+              (change)="toggleBlockBookingWithoutDates($any($event.target).checked)" />
+            <span>Bloquear compras y reservas cuando no haya fechas disponibles</span>
           </label>
+          <p class="dates-on-request-hint">
+            Si está marcado, cuando no existan fechas disponibles en el calendario las reservas se bloquearán en el checkout y se mostrará un botón para contactarte y solicitar nuevas salidas. Si está desmarcado, se permitirá reservar con fecha a coordinar.
+          </p>
         </div>
       </div>
 
@@ -886,7 +901,6 @@
           <span class="btn-spinner"></span>
           <span>{{ isCreateMode ? 'Publicando experiencia...' : 'Guardando cambios...' }}</span>
           } @else {
-          <mat-icon class="btn-action-icon">save</mat-icon>
           <span>{{ adminSaveButtonLabel() }}</span>
           }
         </button>
@@ -899,7 +913,6 @@
           <span class="btn-spinner"></span>
           <span>Guardando borrador...</span>
           } @else {
-          <mat-icon class="btn-action-icon">save</mat-icon>
           <span>{{ isCreateMode ? 'Guardar como Borrador' : 'Guardar Cambios' }}</span>
           }
         </button>

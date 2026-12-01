@@ -198,8 +198,22 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
   readonly filterDuration = signal('todas');
   readonly filterAltitude = signal('todas');
   readonly filterRegion = signal('todas');
-  readonly filterMaxSpots = signal('todos');
-  readonly filterSeason = signal('todas');
+  readonly sortPrice = signal<'todos' | 'asc' | 'desc'>('todos');
+  readonly sortAge = signal<'todos' | 'recientes' | 'antiguas'>('todos');
+
+  onSortPriceChange(val: 'todos' | 'asc' | 'desc'): void {
+    this.sortPrice.set(val);
+    if (val !== 'todos') {
+      this.sortAge.set('todos');
+    }
+  }
+
+  onSortAgeChange(val: 'todos' | 'recientes' | 'antiguas'): void {
+    this.sortAge.set(val);
+    if (val !== 'todos') {
+      this.sortPrice.set('todos');
+    }
+  }
 
   // Catálogo completo: experiencias no destacadas primero, y destacadas al fondo (excluye cards informativas aparte)
   readonly allCatalogExperiences = computed<Experience[]>(() => {
@@ -225,19 +239,6 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     return Array.from(set).sort();
   });
 
-  readonly availableSeasons = computed<string[]>(() => {
-    const set = new Set<string>();
-    for (const exp of this.allCatalogExperiences()) {
-      if (exp.bestSeason?.trim()) {
-        set.add(exp.bestSeason.trim());
-      }
-    }
-    if (set.size === 0) {
-      set.add('Todo el año');
-    }
-    return Array.from(set).sort();
-  });
-
   private normalizeText(text: string | null | undefined): string {
     if (!text) return '';
     return text
@@ -247,6 +248,20 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
       .trim();
   }
 
+  private getExperienceTimestamp(exp: Experience): number {
+    if (exp.createdAt) {
+      const t = new Date(exp.createdAt).getTime();
+      if (!isNaN(t)) return t;
+    }
+    if (exp.reviewedAt) {
+      const t = new Date(exp.reviewedAt).getTime();
+      if (!isNaN(t)) return t;
+    }
+    const match = exp.id.match(/\d{10,}/);
+    if (match) return Number(match[0]);
+    return 0;
+  }
+
   readonly filteredExperiences = computed<Experience[]>(() => {
     const list = this.allCatalogExperiences();
     const query = this.normalizeText(this.searchTerm());
@@ -254,10 +269,8 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     const dur = this.filterDuration();
     const alt = this.filterAltitude();
     const reg = this.filterRegion();
-    const spots = this.filterMaxSpots();
-    const season = this.filterSeason();
 
-    return list.filter((exp) => {
+    const filtered = list.filter((exp) => {
       // 1. Filtro de Texto (título, subtítulo, prestador, punto de encuentro o descripción)
       if (query) {
         const titleMatch = this.normalizeText(exp.title).includes(query);
@@ -328,25 +341,26 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
         }
       }
 
-      // 6. CUPO MÁXIMO
-      if (spots !== 'todos') {
-        const max = exp.maxSpotsPerGroup || 0;
-        if (spots === 'hasta-6' && max > 6) return false;
-        if (spots === 'hasta-10' && max > 10) return false;
-        if (spots === 'mas-10' && max <= 10) return false;
-      }
-
-      // 7. TEMPORADA
-      if (season !== 'todas') {
-        const expSeason = this.normalizeText(exp.bestSeason || 'Todo el año');
-        const querySeason = this.normalizeText(season);
-        if (!expSeason.includes(querySeason)) {
-          return false;
-        }
-      }
-
       return true;
     });
+
+    const priceSort = this.sortPrice();
+    const ageSort = this.sortAge();
+
+    if (priceSort === 'asc') {
+      return [...filtered].sort((a, b) => (a.priceArs || 0) - (b.priceArs || 0));
+    }
+    if (priceSort === 'desc') {
+      return [...filtered].sort((a, b) => (b.priceArs || 0) - (a.priceArs || 0));
+    }
+    if (ageSort === 'recientes') {
+      return [...filtered].sort((a, b) => this.getExperienceTimestamp(b) - this.getExperienceTimestamp(a));
+    }
+    if (ageSort === 'antiguas') {
+      return [...filtered].sort((a, b) => this.getExperienceTimestamp(a) - this.getExperienceTimestamp(b));
+    }
+
+    return filtered;
   });
 
   readonly hasActiveFilters = computed(() => {
@@ -356,8 +370,8 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
       this.filterDuration() !== 'todas' ||
       this.filterAltitude() !== 'todas' ||
       this.filterRegion() !== 'todas' ||
-      this.filterMaxSpots() !== 'todos' ||
-      this.filterSeason() !== 'todas'
+      this.sortPrice() !== 'todos' ||
+      this.sortAge() !== 'todos'
     );
   });
 
@@ -375,8 +389,8 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     this.filterDuration.set('todas');
     this.filterAltitude.set('todas');
     this.filterRegion.set('todas');
-    this.filterMaxSpots.set('todos');
-    this.filterSeason.set('todas');
+    this.sortPrice.set('todos');
+    this.sortAge.set('todos');
   }
 
   readonly otherExperiences = () => this.filteredExperiences();
