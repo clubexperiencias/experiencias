@@ -990,6 +990,9 @@ module.exports = async function handler(req, res) {
 
       // Validar disponibilidad de la fecha seleccionada
       const selectedDate = (date || '').trim();
+      const isOpenDate =
+        selectedDate === 'A coordinar' ||
+        selectedDate.startsWith('A coordinar');
       let expDates = [];
       if (Array.isArray(expData?.dates)) {
         expDates = expData.dates;
@@ -1001,7 +1004,7 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      if (Array.isArray(expDates) && expDates.length > 0 && selectedDate && selectedDate !== 'A coordinar') {
+      if (Array.isArray(expDates) && expDates.length > 0 && selectedDate && !isOpenDate) {
         if (!expDates.includes(selectedDate)) {
           return res.status(400).json({ error: 'La fecha seleccionada no está disponible.' });
         }
@@ -1020,7 +1023,7 @@ module.exports = async function handler(req, res) {
       }
 
       let slotCapacity = expData?.capacity_per_date || 12;
-      if (Array.isArray(dateSlots) && selectedDate && selectedDate !== 'A coordinar') {
+      if (Array.isArray(dateSlots) && selectedDate && !isOpenDate) {
         const matchingSlot = dateSlots.find((s) => s && s.date === selectedDate);
         if (matchingSlot) {
           if (matchingSlot.closed === true) {
@@ -1053,7 +1056,7 @@ module.exports = async function handler(req, res) {
         supabaseServiceKey &&
         expData?.id &&
         selectedDate &&
-        selectedDate !== 'A coordinar' &&
+        !isOpenDate &&
         slotCapacity < 999
       ) {
         try {

@@ -2270,6 +2270,31 @@ export class ProviderStoreService {
       list.map((r) => {
         if (r.id !== id && r.id !== finalExp.id && r.slug !== finalExp.slug) return r;
         proposalUpdated = true;
+        let nextNotes = r.notes;
+        if (finalExp.datesOnRequest !== undefined || finalExp.blockBookingWithoutDates !== undefined) {
+          try {
+            let notesObj: Record<string, any> = {};
+            if (typeof r.notes === 'object' && r.notes !== null && !Array.isArray(r.notes)) {
+              notesObj = { ...(r.notes as Record<string, any>) };
+            } else if (typeof r.notes === 'string' && r.notes.trim()) {
+              const parsed = JSON.parse(r.notes);
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                notesObj = { ...parsed };
+              } else {
+                notesObj = { text: r.notes };
+              }
+            }
+            if (finalExp.datesOnRequest !== undefined) {
+              notesObj['dates_on_request'] = finalExp.datesOnRequest;
+            }
+            if (finalExp.blockBookingWithoutDates !== undefined) {
+              notesObj['block_booking_without_dates'] = finalExp.blockBookingWithoutDates;
+            }
+            nextNotes = JSON.stringify(notesObj);
+          } catch {
+            // retain existing notes
+          }
+        }
         return {
           ...r,
           title: finalExp.title,
@@ -2292,6 +2317,13 @@ export class ProviderStoreService {
                 ? finalExp.dates.join(', ')
                 : r.dates,
           coverImage: finalExp.coverImage || r.coverImage,
+          datesOnRequest:
+            finalExp.datesOnRequest !== undefined ? finalExp.datesOnRequest : r.datesOnRequest,
+          blockBookingWithoutDates:
+            finalExp.blockBookingWithoutDates !== undefined
+              ? finalExp.blockBookingWithoutDates
+              : r.blockBookingWithoutDates,
+          notes: nextNotes,
         };
       }),
     );
@@ -2377,6 +2409,8 @@ export class ProviderStoreService {
           'capacity',
           'dates',
           'coverImage',
+          'datesOnRequest',
+          'blockBookingWithoutDates',
         ];
         this._experienceRequests.update((list) =>
           list.map((r) => {
@@ -2431,6 +2465,10 @@ export class ProviderStoreService {
           highlights: updated.highlights,
           participantRequirements: updated.participantRequirements,
           ...(updates.pricingPacks !== undefined ? { pricingPacks: updated.pricingPacks } : {}),
+          ...(updated.datesOnRequest !== undefined ? { datesOnRequest: updated.datesOnRequest } : {}),
+          ...(updated.blockBookingWithoutDates !== undefined
+            ? { blockBookingWithoutDates: updated.blockBookingWithoutDates }
+            : {}),
           ...(mappedStatus ? { status: mappedStatus } : {}),
         });
       } catch (err) {
@@ -2510,6 +2548,33 @@ export class ProviderStoreService {
         }
         if (updates.pricingPacks !== undefined) {
           proposalPayload['pricing_packs'] = updated.pricingPacks ?? [];
+        }
+        if (updated.datesOnRequest !== undefined || updated.blockBookingWithoutDates !== undefined) {
+          let proposalNotesObj: Record<string, any> = {};
+          const currentNotes = proposalBefore.notes || (updated as any).notes;
+          if (currentNotes) {
+            try {
+              if (typeof currentNotes === 'object' && !Array.isArray(currentNotes)) {
+                proposalNotesObj = { ...(currentNotes as Record<string, any>) };
+              } else if (typeof currentNotes === 'string') {
+                const parsed = JSON.parse(currentNotes);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  proposalNotesObj = { ...parsed };
+                } else {
+                  proposalNotesObj = { text: currentNotes };
+                }
+              }
+            } catch {
+              proposalNotesObj = { text: currentNotes };
+            }
+          }
+          if (updated.datesOnRequest !== undefined) {
+            proposalNotesObj['dates_on_request'] = updated.datesOnRequest;
+          }
+          if (updated.blockBookingWithoutDates !== undefined) {
+            proposalNotesObj['block_booking_without_dates'] = updated.blockBookingWithoutDates;
+          }
+          proposalPayload['notes'] = JSON.stringify(proposalNotesObj);
         }
 
         let { data, error } = await (this.supabase.from('experiencias') as any)
@@ -3131,7 +3196,7 @@ export class ProviderStoreService {
         const allowsOnRequest = Boolean(
           experience.datesOnRequest ||
           (!experience.dates || experience.dates.length === 0) ||
-          !hasUpcomingDates
+          (!hasUpcomingDates && !experience.blockBookingWithoutDates)
         );
         if (!allowsOnRequest) {
           throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');
@@ -3162,7 +3227,7 @@ export class ProviderStoreService {
       const hasNoFixedDates = Boolean(
         experience.datesOnRequest ||
         (!experience.dates || experience.dates.length === 0) ||
-        !hasUpcomingDates
+        (!hasUpcomingDates && !experience.blockBookingWithoutDates)
       );
       const isNoFixedDateMode = hasNoFixedDates || isCoordinationDate;
 
@@ -3330,7 +3395,10 @@ export class ProviderStoreService {
         }
 
         if (rpcPayload?.status === 'invalid_date') {
-          if (input.date === 'A coordinar') {
+          const isCoordinationDate =
+            input.date === 'A coordinar' ||
+            (typeof input.date === 'string' && input.date.startsWith('A coordinar'));
+          if (isCoordinationDate) {
             const provider = experience.providerId
               ? this.getProviderById(experience.providerId)
               : undefined;
@@ -3665,7 +3733,7 @@ export class ProviderStoreService {
         const allowsOnRequest = Boolean(
           experience.datesOnRequest ||
           (!experience.dates || experience.dates.length === 0) ||
-          !hasUpcomingDates
+          (!hasUpcomingDates && !experience.blockBookingWithoutDates)
         );
         if (!allowsOnRequest) {
           throw new Error('La modalidad a coordinar no está disponible para esta experiencia.');
@@ -4485,6 +4553,12 @@ export class ProviderStoreService {
           }
         }
         proposalNotesObj['initial_slug'] = initialSlug;
+        if (newReq.datesOnRequest !== undefined) {
+          proposalNotesObj['dates_on_request'] = newReq.datesOnRequest;
+        }
+        if (newReq.blockBookingWithoutDates !== undefined) {
+          proposalNotesObj['block_booking_without_dates'] = newReq.blockBookingWithoutDates;
+        }
         const serializedProposalNotes = JSON.stringify(proposalNotesObj);
 
         const unifiedExpPayload: Record<string, any> = {
@@ -4650,6 +4724,8 @@ export class ProviderStoreService {
 
           let parsedInitialSlug: string | undefined = undefined;
           let parsedSlugAliases: string[] = [];
+          let parsedDatesOnRequest: boolean | undefined = undefined;
+          let parsedBlockBookingWithoutDates: boolean | undefined = undefined;
           if (row.notes) {
             try {
               if (typeof row.notes === 'object' && !Array.isArray(row.notes)) {
@@ -4657,6 +4733,10 @@ export class ProviderStoreService {
                 else if (row.notes.initialSlug) parsedInitialSlug = String(row.notes.initialSlug);
                 const aliases = row.notes.slug_aliases || row.notes.slugAliases;
                 if (Array.isArray(aliases)) parsedSlugAliases = aliases.map(String);
+                if (typeof row.notes.dates_on_request === 'boolean') parsedDatesOnRequest = row.notes.dates_on_request;
+                else if (typeof row.notes.datesOnRequest === 'boolean') parsedDatesOnRequest = row.notes.datesOnRequest;
+                if (typeof row.notes.block_booking_without_dates === 'boolean') parsedBlockBookingWithoutDates = row.notes.block_booking_without_dates;
+                else if (typeof row.notes.blockBookingWithoutDates === 'boolean') parsedBlockBookingWithoutDates = row.notes.blockBookingWithoutDates;
               } else if (typeof row.notes === 'string') {
                 const trimmed = row.notes.trim();
                 if (trimmed.startsWith('{')) {
@@ -4665,10 +4745,16 @@ export class ProviderStoreService {
                   else if (p.initialSlug) parsedInitialSlug = String(p.initialSlug);
                   const aliases = p.slug_aliases || p.slugAliases;
                   if (Array.isArray(aliases)) parsedSlugAliases = aliases.map(String);
+                  if (typeof p.dates_on_request === 'boolean') parsedDatesOnRequest = p.dates_on_request;
+                  else if (typeof p.datesOnRequest === 'boolean') parsedDatesOnRequest = p.datesOnRequest;
+                  if (typeof p.block_booking_without_dates === 'boolean') parsedBlockBookingWithoutDates = p.block_booking_without_dates;
+                  else if (typeof p.blockBookingWithoutDates === 'boolean') parsedBlockBookingWithoutDates = p.blockBookingWithoutDates;
                 }
               }
             } catch { }
           }
+          if (typeof row.dates_on_request === 'boolean') parsedDatesOnRequest = row.dates_on_request;
+          if (typeof row.block_booking_without_dates === 'boolean') parsedBlockBookingWithoutDates = row.block_booking_without_dates;
 
           return {
             id: row.id,
@@ -4697,6 +4783,8 @@ export class ProviderStoreService {
               Array.isArray(row.dates) && row.dates.length > 0
                 ? row.dates.join(', ')
                 : 'A coordinar',
+            datesOnRequest: parsedDatesOnRequest,
+            blockBookingWithoutDates: parsedBlockBookingWithoutDates,
             priceArs: row.price_ars,
             priceUsd: row.price_usd,
             promosAndPricing: row.promos_and_pricing || '',
@@ -4927,6 +5015,12 @@ export class ProviderStoreService {
     if (slugAliases.length > 0) {
       notesObj['slug_aliases'] = slugAliases;
     }
+    if (req.datesOnRequest !== undefined) {
+      notesObj['dates_on_request'] = req.datesOnRequest;
+    }
+    if (req.blockBookingWithoutDates !== undefined) {
+      notesObj['block_booking_without_dates'] = req.blockBookingWithoutDates;
+    }
     const serializedProposalNotes = JSON.stringify(notesObj);
 
     let bankingFromPrestadores: { cbu_alias?: string; cuit_dni?: string; bank_name?: string } | null = null;
@@ -4992,6 +5086,8 @@ export class ProviderStoreService {
         isClubExperience: false,
         mpConnected: Boolean(existingProvider?.mpConnected),
         mpCollectorId: existingProvider?.mpCollectorId,
+        datesOnRequest: req.datesOnRequest,
+        blockBookingWithoutDates: req.blockBookingWithoutDates,
         notes: serializedProposalNotes,
       });
     } else if (remoteRow) {
@@ -5054,6 +5150,8 @@ export class ProviderStoreService {
         promosAndPricing: req.promosAndPricing || undefined,
         maxSpotsPerGroup: req.capacity,
         dates: publishedDates,
+        datesOnRequest: req.datesOnRequest,
+        blockBookingWithoutDates: req.blockBookingWithoutDates,
         status: 'publicada',
         category: req.category || 'expediciones',
         publicUrl: resolvedUrl,
@@ -5116,6 +5214,8 @@ export class ProviderStoreService {
             publicUrl: resolvedUrl,
             status: 'aprobada' as const,
             reviewedAt: new Date().toISOString(),
+            datesOnRequest: req.datesOnRequest,
+            blockBookingWithoutDates: req.blockBookingWithoutDates,
             notes: serializedProposalNotes,
           }
           : r,

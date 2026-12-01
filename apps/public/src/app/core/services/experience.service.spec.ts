@@ -127,11 +127,14 @@ describe('ExperienceService', () => {
       expect(created2?.slug).toBe('exp-hist-original-2');
     });
 
-    it('should successfully create experience with a valid slug', async () => {
+    it('should successfully create experience with a valid slug and set createdAt', async () => {
       const initialCount = service.experiences().length;
       await service.createExperience({ ...baseExp, slug: 'nueva-aventura-unica' });
       expect(service.experiences().length).toBe(initialCount + 1);
-      expect(service.experiences()[0].slug).toBe('nueva-aventura-unica');
+      const created = service.experiences()[0];
+      expect(created.slug).toBe('nueva-aventura-unica');
+      expect(created.createdAt).toBeDefined();
+      expect(isNaN(new Date(created.createdAt!).getTime())).toBe(false);
     });
 
     it('should serialize mpConnected and mpCollectorId into notes upon creation', async () => {

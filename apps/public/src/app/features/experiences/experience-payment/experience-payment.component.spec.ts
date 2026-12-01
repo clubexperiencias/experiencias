@@ -636,4 +636,40 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     const blurredSections = el.querySelectorAll('.pay-section-blurred');
     expect(blurredSections.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('should read blockBookingWithoutDates from liveExp and fall back to storeExp when live value is undefined', () => {
+    const providerStore = TestBed.inject(ProviderStoreService);
+    const liveExpWithFlag = {
+      id: 'exp-live-flag',
+      slug: 'exp-live-flag',
+      title: 'Live Flag Exp',
+      category: 'expediciones',
+      priceArs: 15000,
+      dates: [],
+      blockBookingWithoutDates: true,
+      status: 'publicada',
+    } as any;
+
+    const storeExpFallback = {
+      id: 'exp-live-flag',
+      slug: 'exp-live-flag',
+      blockBookingWithoutDates: false,
+    } as any;
+
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(liveExpWithFlag);
+    vi.spyOn(providerStore, 'getExperienceBySlug').mockReturnValue(storeExpFallback);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    expect(testComponent.experience()?.blockBookingWithoutDates).toBe(true);
+
+    const liveExpWithoutFlag = { ...liveExpWithFlag, blockBookingWithoutDates: undefined };
+    const storeExpWithFlag = { ...storeExpFallback, blockBookingWithoutDates: true };
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(liveExpWithoutFlag);
+    vi.spyOn(providerStore, 'getExperienceBySlug').mockReturnValue(storeExpWithFlag);
+
+    const testFixture2 = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent2 = testFixture2.componentInstance;
+    expect(testComponent2.experience()?.blockBookingWithoutDates).toBe(true);
+  });
 });

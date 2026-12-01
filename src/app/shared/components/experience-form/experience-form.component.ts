@@ -199,7 +199,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   );
 
   readonly dates = signal<string[]>([]);
-  readonly datesOnRequest = signal<boolean>(false);
+  readonly datesOnRequest = signal<boolean>(true);
   readonly blockBookingWithoutDates = signal<boolean>(false);
   readonly pricingPacks = signal<ExperiencePricingPack[]>([]);
   readonly newDate = signal('');
@@ -573,29 +573,34 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       this.dates.set([]);
     }
 
-    if (exp.blockBookingWithoutDates !== undefined) {
-      this.blockBookingWithoutDates.set(Boolean(exp.blockBookingWithoutDates));
-      this.datesOnRequest.set(!exp.blockBookingWithoutDates);
-    } else if (exp.datesOnRequest !== undefined) {
+    if (exp.datesOnRequest !== undefined) {
       this.datesOnRequest.set(Boolean(exp.datesOnRequest));
-      this.blockBookingWithoutDates.set(!exp.datesOnRequest);
     } else if (hasCoordinar) {
       this.datesOnRequest.set(true);
-      this.blockBookingWithoutDates.set(false);
     } else {
       this.datesOnRequest.set(false);
+    }
+
+    if (exp.blockBookingWithoutDates !== undefined) {
+      this.blockBookingWithoutDates.set(Boolean(exp.blockBookingWithoutDates));
+    } else {
       this.blockBookingWithoutDates.set(false);
     }
 
     // Pricing packs
     if (Array.isArray(exp.pricingPacks)) {
       this.pricingPacks.set(
-        exp.pricingPacks.map((p: any) => ({
-          ...p,
-          validDates: Array.isArray(p.validDates)
-            ? p.validDates.filter((d: string) => d >= today)
-            : [],
-        })),
+        exp.pricingPacks.map((p: any) => {
+          const rawDates = Array.isArray(p.validDates) ? p.validDates : [];
+          const futureDates = rawDates.filter((d: string) => d >= today);
+          const hasWeekdays = Array.isArray(p.validWeekdays) && p.validWeekdays.length > 0;
+          const hadDatesOnly = rawDates.length > 0 && !hasWeekdays;
+
+          return {
+            ...p,
+            validDates: hadDatesOnly && futureDates.length === 0 ? rawDates : futureDates,
+          };
+        }),
       );
     } else {
       this.pricingPacks.set([]);
@@ -843,7 +848,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       },
     );
     this.dates.set([]);
-    this.datesOnRequest.set(false);
+    this.datesOnRequest.set(true);
     this.blockBookingWithoutDates.set(false);
     this.pricingPacks.set([]);
     this.coverImageUrl.set('');
@@ -904,14 +909,24 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   readonly visibleFormWeeks = signal<number>(1);
 
+  private computeCutoffIso(startDateStr: string, weeks: number): string {
+    const [y, m, d] = startDateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
+  }
+
+  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
+    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
+    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
+    const t1 = Date.UTC(y1, m1 - 1, d1);
+    const t2 = Date.UTC(y2, m2 - 1, d2);
+    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  }
+
   readonly visibleDates = computed(() => {
     const all = this.dates();
     if (all.length === 0) return [];
-    const firstDate = new Date(all[0] + 'T00:00:00');
-    const weeks = this.visibleFormWeeks();
-    const cutoff = new Date(firstDate.getTime() + weeks * 7 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const sorted = [...all].sort();
+    const cutoff = this.computeCutoffIso(sorted[0], this.visibleFormWeeks());
     return all.filter((d) => d < cutoff);
   });
 
@@ -922,18 +937,18 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   loadMoreFormDates(): void {
     const all = this.dates();
     if (all.length === 0) return;
-    const firstDate = new Date(all[0] + 'T00:00:00');
+    const sorted = [...all].sort();
+    const firstDateStr = sorted[0];
+    const lastDateStr = sorted[sorted.length - 1];
+    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
+
     let currentWeeks = this.visibleFormWeeks();
-    const prevCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
     const prevCount = all.filter((d) => d < prevCutoff).length;
 
-    while (currentWeeks < 100) {
+    while (currentWeeks < maxWeeks) {
       currentWeeks++;
-      const nextCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10);
+      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
       const nextCount = all.filter((d) => d < nextCutoff).length;
       if (nextCount > prevCount || nextCount >= all.length) {
         break;
@@ -1069,10 +1084,17 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     if (count === 0) return;
     this.dates.update((prev) => prev.filter((d) => d >= today));
     this.pricingPacks.update((packs) =>
-      packs.map((p) => ({
-        ...p,
-        validDates: (p.validDates || []).filter((d) => d >= today),
-      })),
+      packs.map((p) => {
+        const rawDates = Array.isArray(p.validDates) ? p.validDates : [];
+        const futureDates = rawDates.filter((d) => d >= today);
+        const hasWeekdays = Array.isArray(p.validWeekdays) && p.validWeekdays.length > 0;
+        const hadDatesOnly = rawDates.length > 0 && !hasWeekdays;
+
+        return {
+          ...p,
+          validDates: hadDatesOnly && futureDates.length === 0 ? rawDates : futureDates,
+        };
+      }),
     );
     this.draftChange.emit();
     this.showToast(`Se eliminaron ${count} fecha(s) pasadas del calendario.`);

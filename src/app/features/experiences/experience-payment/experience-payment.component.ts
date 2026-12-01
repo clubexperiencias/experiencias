@@ -136,6 +136,14 @@ export class ExperiencePaymentComponent implements OnInit {
           pricingPacks: liveExp.pricingPacks ?? [],
           capacityPerDate: liveExp.maxSpotsPerGroup,
           dates: liveExp.dates || [],
+          datesOnRequest:
+            liveExp.datesOnRequest !== undefined
+              ? liveExp.datesOnRequest
+              : storeExp?.datesOnRequest,
+          blockBookingWithoutDates:
+            liveExp.blockBookingWithoutDates !== undefined
+              ? liveExp.blockBookingWithoutDates
+              : storeExp?.blockBookingWithoutDates,
           status: liveExp.status,
           providerId: liveExp.providerId || storeExp?.providerId || '',
           providerName: liveExp.providerName || storeExp?.providerName || '',
@@ -187,6 +195,14 @@ export class ExperiencePaymentComponent implements OnInit {
             hosp.capacityPerRoom ||
             4,
           dates: canonicalRecord.dates || [],
+          datesOnRequest:
+            (canonicalRecord as any).datesOnRequest !== undefined
+              ? (canonicalRecord as any).datesOnRequest
+              : canonicalStore?.datesOnRequest,
+          blockBookingWithoutDates:
+            (canonicalRecord as any).blockBookingWithoutDates !== undefined
+              ? (canonicalRecord as any).blockBookingWithoutDates
+              : canonicalStore?.blockBookingWithoutDates,
           status: 'publicada',
           providerId: canonicalRecord.providerId || 'club-hospedajes',
           providerName: canonicalRecord.providerName || hosp.hostName || 'Club de Experiencias',
@@ -302,15 +318,26 @@ export class ExperiencePaymentComponent implements OnInit {
 
   readonly visibleWeeksCount = signal<number>(1);
 
+  private computeCutoffIso(startDateStr: string, weeks: number): string {
+    const [y, m, d] = startDateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
+  }
+
+  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
+    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
+    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
+    const t1 = Date.UTC(y1, m1 - 1, d1);
+    const t2 = Date.UTC(y2, m2 - 1, d2);
+    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  }
+
   readonly visibleDateOptions = computed(() => {
     const all = this.dateOptions();
     if (all.length === 0) return [];
 
     const firstDateStr = all[0].date;
-    const firstDate = new Date(firstDateStr + 'T00:00:00');
     const weeks = this.visibleWeeksCount();
-    const cutoff = new Date(firstDate.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
-    const cutoffIso = cutoff.toISOString().slice(0, 10);
+    const cutoffIso = this.computeCutoffIso(firstDateStr, weeks);
 
     const selected = this.formValue().date;
     return all.filter((opt) => opt.date < cutoffIso || opt.date === selected);
@@ -326,18 +353,17 @@ export class ExperiencePaymentComponent implements OnInit {
   loadMoreWeeks(): void {
     const all = this.dateOptions();
     if (all.length === 0) return;
-    const firstDate = new Date(all[0].date + 'T00:00:00');
+    const firstDateStr = all[0].date;
+    const lastDateStr = all[all.length - 1].date;
+    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
+
     let currentWeeks = this.visibleWeeksCount();
-    const prevCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
     const prevCount = all.filter((d) => d.date < prevCutoff).length;
 
-    while (currentWeeks < 100) {
+    while (currentWeeks < maxWeeks) {
       currentWeeks++;
-      const nextCutoff = new Date(firstDate.getTime() + currentWeeks * 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10);
+      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
       const nextCount = all.filter((d) => d.date < nextCutoff).length;
       if (nextCount > prevCount || nextCount >= all.length) {
         break;

@@ -178,6 +178,103 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(store.submissions().length).toBe(0);
     });
 
+    it('should fallback to direct insert when RPC returns invalid_date for coordination date variants', async () => {
+      let insertedPayload: any = null;
+      mockSupabase.from = vi.fn((table: string) => {
+        if (table === 'pagos_transferencias') {
+          return {
+            insert: vi.fn((payload: any) => {
+              insertedPayload = payload;
+              return Promise.resolve({ error: null });
+            }),
+          };
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        };
+      });
+
+      const exp: Partial<ProviderExperience> = {
+        id: 'exp-fallback-coord',
+        slug: 'exp-fallback-coord',
+        title: 'Exp Fallback Coord',
+        status: 'publicada',
+        priceArs: 20000,
+        dates: ['2020-01-01'], // Past date, but not blocked
+        datesOnRequest: false,
+        blockBookingWithoutDates: false,
+        capacityPerDate: 10,
+        pricingPacks: [
+          {
+            id: 'pack-wkd',
+            label: 'Promo Días Hábiles',
+            seats: 1,
+            totalPriceArs: 20000,
+            active: true,
+            validWeekdays: [1, 2, 3, 4, 5],
+          },
+        ],
+      };
+      (store as any)._experiences.set([exp]);
+      mockSupabase.rpc.mockResolvedValueOnce({
+        data: { status: 'invalid_date', message: 'La fecha seleccionada no está disponible.' },
+        error: null,
+      });
+
+      const file = new File(['dummy-content'], 'comprobante.jpg', { type: 'image/jpeg' });
+      const sub = await store.submitTransfer({
+        experienceId: 'exp-fallback-coord',
+        date: 'A coordinar (Lunes a Viernes)',
+        participants: 1,
+        pricingPackId: 'pack-wkd',
+        fullName: 'Juan Pérez',
+        email: 'juan@test.com',
+        dni: '38123456',
+        phone: '+5493834112233',
+        receiptFile: file,
+      });
+
+      expect(sub.status).toBe('pendiente');
+      expect(insertedPayload).toBeDefined();
+      expect(insertedPayload.selected_date).toBe('A coordinar (Lunes a Viernes)');
+    });
+
+    it('should reject coordination date when experience has no upcoming dates and blockBookingWithoutDates is true', async () => {
+      const exp: Partial<ProviderExperience> = {
+        id: 'exp-blocked-no-upcoming',
+        slug: 'exp-blocked-no-upcoming',
+        title: 'Exp Blocked No Upcoming',
+        status: 'publicada',
+        priceArs: 25000,
+        dates: ['2020-01-01'], // Past date, no upcoming dates
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+        capacityPerDate: 10,
+      };
+      (store as any)._experiences.set([exp]);
+
+      const rpcSpy = mockSupabase.rpc;
+      rpcSpy.mockClear();
+
+      const file = new File(['dummy'], 'rec.jpg', { type: 'image/jpeg' });
+      await expect(
+        store.submitTransfer({
+          experienceId: 'exp-blocked-no-upcoming',
+          date: 'A coordinar',
+          participants: 1,
+          fullName: 'Juan Pérez',
+          email: 'juan@test.com',
+          dni: '38123456',
+          phone: '+5493834112233',
+          receiptFile: file,
+        }),
+      ).rejects.toThrow('La modalidad a coordinar no está disponible para esta experiencia.');
+
+      expect(rpcSpy).not.toHaveBeenCalled();
+    });
+
     it('should allow weekday-restricted pricing packs when dates are empty and date is generic A coordinar', async () => {
       const exp: Partial<ProviderExperience> = {
         id: 'exp-pack-test',
@@ -362,6 +459,157 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(prestadoresUpdatePayload.cbu_alias).toBe('ALIAS.ISOLATED.MP');
       expect(prestadoresUpdatePayload.cuit_dni).toBe('20-99887766-5');
       expect(prestadoresUpdatePayload.bank_name).toBe('Private Bank');
+    });
+
+    it('should copy booking flags into proposal notes and preserve them through approval', async () => {
+      let insertedExpPayload: any = null;
+      let createdExpCatalog: any = null;
+
+      vi.spyOn(expService, 'createExperience').mockImplementation(async (exp: any) => {
+        createdExpCatalog = exp;
+      });
+
+      mockSupabase.from = vi.fn((table: string) => {
+        if (table === 'experiencias') {
+          return {
+            upsert: vi.fn((payload: any) => {
+              insertedExpPayload = payload;
+              return Promise.resolve({ error: null });
+            }),
+          };
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        };
+      });
+
+      const req = await store.submitExperienceRequest({
+        providerId: 'prov-booking-flags',
+        providerName: 'Booking Flags Provider',
+        providerAgency: 'Agency Flags',
+        providerEmail: 'flags@provider.com',
+        title: 'Travesía Sin Fechas',
+        kicker: 'EXPERIENCIA',
+        subheading: 'Subheading',
+        region: 'Puna y Salares',
+        difficulty: 'Baja',
+        duration: '3 horas',
+        capacity: 10,
+        season: 'Todo el año',
+        dates: 'A coordinar',
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+        priceArs: 50000,
+        itinerary: 'Itinerario',
+        meetingPoint: 'Punto',
+        includedServices: 'Servicios',
+        participantRequirements: 'Requisitos',
+      });
+
+      expect(insertedExpPayload).toBeDefined();
+      const parsedNotes = JSON.parse(insertedExpPayload.notes);
+      expect(parsedNotes.block_booking_without_dates).toBe(true);
+      expect(parsedNotes.dates_on_request).toBe(false);
+
+      const approved = await store.approveExperienceRequest(req.id);
+      expect(approved).toBe(true);
+      expect(createdExpCatalog).toBeDefined();
+      expect(createdExpCatalog.blockBookingWithoutDates).toBe(true);
+      expect(createdExpCatalog.datesOnRequest).toBe(false);
+      const approvedParsedNotes = JSON.parse(createdExpCatalog.notes);
+      expect(approvedParsedNotes.block_booking_without_dates).toBe(true);
+      expect(approvedParsedNotes.dates_on_request).toBe(false);
+    });
+
+    it('should forward blockBookingWithoutDates and datesOnRequest in saveExperienceChanges for live experience and proposal branch', async () => {
+      let updatedCatalogPayload: any = null;
+      vi.spyOn(expService, 'getExperienceById').mockImplementation((id: string) => {
+        if (id === 'exp-live-flags') {
+          return {
+            id: 'exp-live-flags',
+            slug: 'exp-live-flags',
+            title: 'Live Flags',
+            category: 'expediciones',
+            dates: [],
+            priceArs: 10000,
+          } as any;
+        }
+        return undefined;
+      });
+      vi.spyOn(expService, 'updateExperience').mockImplementation(async (payload: any) => {
+        updatedCatalogPayload = payload;
+      });
+
+      // 1. Live experience branch
+      await store.saveExperienceChanges('exp-live-flags', {
+        title: 'Live Flags Updated',
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+      });
+
+      expect(updatedCatalogPayload).toBeDefined();
+      expect(updatedCatalogPayload.id).toBe('exp-live-flags');
+      expect(updatedCatalogPayload.datesOnRequest).toBe(false);
+      expect(updatedCatalogPayload.blockBookingWithoutDates).toBe(true);
+
+      // 2. Proposal-only branch
+      let updatedProposalPayload: any = null;
+      mockSupabase.from = vi.fn((table: string) => {
+        if (table === 'experiencias') {
+          return {
+            update: vi.fn((payload: any) => {
+              updatedProposalPayload = payload;
+              return {
+                eq: vi.fn().mockReturnValue({
+                  select: vi.fn().mockResolvedValue({ data: [{ id: 'req-prop-flags' }], error: null }),
+                }),
+              };
+            }),
+          };
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        };
+      });
+
+      // Populate an experience request in store
+      (store as any)._experienceRequests.set([
+        {
+          id: 'req-prop-flags',
+          slug: 'req-prop-flags',
+          title: 'Proposal Flags',
+          subheading: 'Sub',
+          category: 'expediciones',
+          region: 'Puna',
+          difficulty: 'Baja',
+          duration: '2h',
+          altitude: '1000m',
+          priceArs: 20000,
+          capacity: 8,
+          dates: 'A coordinar',
+          coverImage: 'img.jpg',
+          datesOnRequest: true,
+          blockBookingWithoutDates: false,
+          notes: JSON.stringify({ initial_slug: 'req-prop-flags' }),
+          status: 'pendiente',
+        },
+      ]);
+
+      await store.saveExperienceChanges('req-prop-flags', {
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+      });
+
+      expect(updatedProposalPayload).toBeDefined();
+      expect(updatedProposalPayload.notes).toBeDefined();
+      const parsedPropNotes = JSON.parse(updatedProposalPayload.notes);
+      expect(parsedPropNotes.dates_on_request).toBe(false);
+      expect(parsedPropNotes.block_booking_without_dates).toBe(true);
+      expect(parsedPropNotes.initial_slug).toBe('req-prop-flags');
     });
 
     it('should read banking fields from prestadores table during approval flow', async () => {

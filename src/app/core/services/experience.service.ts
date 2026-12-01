@@ -1164,8 +1164,10 @@ export class ExperienceService {
       initialNotes = JSON.stringify(notesObj);
     }
 
+    const creationTime = newExp.createdAt || new Date().toISOString();
     const experience: Experience = {
       ...newExp,
+      createdAt: creationTime,
       notes: initialNotes,
       notesMetadata: Object.keys(notesObj).length > 0 ? { ...notesObj } : undefined,
       slug,
@@ -1230,6 +1232,7 @@ export class ExperienceService {
           provider_cbu_alias: experience.providerCbuAlias || '',
           provider_cuit_dni: experience.providerCuitDni || '',
           provider_bank_name: experience.providerBankName || '',
+          created_at: experience.createdAt,
         };
 
         if (experience.notes !== undefined) {
