@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ProviderStoreService } from '../../../core/services/provider-store.service';
 import { ProviderExperience } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
+import { getLocalTodayIso } from '../../../shared/utils/date.util';
 import { ProviderExperienceAlbumModalComponent } from '../provider-experience-album-modal/provider-experience-album-modal.component';
 
 type ExpFilterTab = 'todas' | 'publicadas' | 'solicitudes' | 'revision' | 'borradores' | 'ocultas';
@@ -139,7 +140,7 @@ export class ProviderExperiencesComponent implements OnInit {
     const list = this.store.providerExperiences();
     const tab = this.activeTab();
     const query = this.searchQuery().trim().toLowerCase();
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalTodayIso();
 
     return list
       .filter((exp) => {
@@ -313,20 +314,12 @@ export class ProviderExperiencesComponent implements OnInit {
     URL.revokeObjectURL(url);
   }
 
-  todayIso = this.getLocalTodayIso();
+  todayIso = getLocalTodayIso();
   readonly activeDateExpId = signal<string | null>(null);
   newDateValue = '';
 
-  private getLocalTodayIso(): string {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
   toggleAddDate(expId: string | null): void {
-    this.todayIso = this.getLocalTodayIso();
+    this.todayIso = getLocalTodayIso();
     if (this.activeDateExpId() === expId) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
@@ -338,7 +331,7 @@ export class ProviderExperiencesComponent implements OnInit {
 
   saveNewDate(expId: string): void {
     if (!this.newDateValue) return;
-    const today = this.getLocalTodayIso();
+    const today = getLocalTodayIso();
     if (this.newDateValue < today) {
       this.showToast('No se pueden programar fechas en el pasado');
       return;

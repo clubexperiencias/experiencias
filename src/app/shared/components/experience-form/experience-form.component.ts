@@ -30,6 +30,11 @@ import {
 import { ProviderExperience, ProviderUser } from '../../../core/models/bank-transfer.model';
 import { ExperiencePricingPacksEditorComponent } from '../experience-pricing-packs-editor/experience-pricing-packs-editor.component';
 import { FechaPipe } from '../../pipes/format.pipes';
+import {
+  advanceVisibleWeeks,
+  computeWeekCutoffIso,
+  getLocalTodayIso,
+} from '../../utils/date.util';
 
 export interface ExperienceFormPayload {
   title: string;
@@ -183,7 +188,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     'Ninguna',
     'Baja',
     'Moderada',
-    'Exigente',
     'Alta Montaña',
   ];
 
@@ -204,7 +208,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly pricingPacks = signal<ExperiencePricingPack[]>([]);
   readonly newDate = signal('');
   readonly datesError = signal<string | null>(null);
-  readonly todayIso = new Date().toISOString().slice(0, 10);
+  readonly todayIso = getLocalTodayIso();
 
   // Generador de fechas recurrentes / salidas periódicas
   readonly showRecurringGenerator = signal(false);
@@ -218,14 +222,12 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     { value: 0, abbr: 'Dom', name: 'Domingo' },
   ];
   readonly recurringSelectedDays = signal<number[]>([6, 0]);
-  readonly recurringStartDate = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly recurringStartDate = signal<string>(getLocalTodayIso());
   readonly recurringWeeks = signal<number>(4);
-  readonly recurringEndDate = signal<string>(this.computeEndDate(new Date().toISOString().slice(0, 10), 4));
+  readonly recurringEndDate = signal<string>(computeWeekCutoffIso(getLocalTodayIso(), 4));
 
   private computeEndDate(startDateStr: string, weeks: number): string {
-    const base = startDateStr ? new Date(startDateStr + 'T12:00:00') : new Date();
-    base.setDate(base.getDate() + weeks * 7);
-    return base.toISOString().slice(0, 10);
+    return computeWeekCutoffIso(startDateStr || getLocalTodayIso(), weeks);
   }
 
   readonly previewGeneratedDates = computed<string[]>(() => {
@@ -909,24 +911,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   readonly visibleFormWeeks = signal<number>(1);
 
-  private computeCutoffIso(startDateStr: string, weeks: number): string {
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
-  }
-
-  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
-    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
-    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
-    const t1 = Date.UTC(y1, m1 - 1, d1);
-    const t2 = Date.UTC(y2, m2 - 1, d2);
-    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
-  }
-
   readonly visibleDates = computed(() => {
     const all = this.dates();
     if (all.length === 0) return [];
     const sorted = [...all].sort();
-    const cutoff = this.computeCutoffIso(sorted[0], this.visibleFormWeeks());
+    const cutoff = computeWeekCutoffIso(sorted[0], this.visibleFormWeeks());
     return all.filter((d) => d < cutoff);
   });
 
@@ -938,24 +927,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const all = this.dates();
     if (all.length === 0) return;
     const sorted = [...all].sort();
-    const firstDateStr = sorted[0];
-    const lastDateStr = sorted[sorted.length - 1];
-    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
-
-    let currentWeeks = this.visibleFormWeeks();
-    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-    const prevCount = all.filter((d) => d < prevCutoff).length;
-
-    while (currentWeeks < maxWeeks) {
-      currentWeeks++;
-      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-      const nextCount = all.filter((d) => d < nextCutoff).length;
-      if (nextCount > prevCount || nextCount >= all.length) {
-        break;
-      }
-    }
-
-    this.visibleFormWeeks.set(currentWeeks);
+    this.visibleFormWeeks.set(advanceVisibleWeeks(sorted, this.visibleFormWeeks()));
   }
 
   addDate(): void {

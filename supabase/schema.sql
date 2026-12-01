@@ -265,11 +265,10 @@ CREATE TABLE IF NOT EXISTS public.experiencias (
   meeting_point_url        TEXT NOT NULL DEFAULT '',
   difficulty               TEXT NOT NULL DEFAULT 'Ninguna'
                            CHECK (
-                             difficulty IN ('Ninguna', 'Baja', 'Moderada', 'Exigente', 'Alta Montaña')
+                             difficulty IN ('Ninguna', 'Baja', 'Moderada', 'Alta Montaña')
                              OR difficulty ILIKE 'ninguna%'
                              OR difficulty ILIKE 'baja%'
                              OR difficulty ILIKE 'moderada%'
-                             OR difficulty ILIKE 'exigente%'
                              OR difficulty ILIKE 'alta%'
                            ),
   duration_label           TEXT NOT NULL DEFAULT '4 horas',
@@ -324,6 +323,33 @@ ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'expediciones';
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS pricing_packs JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS is_club_experience BOOLEAN NOT NULL DEFAULT false;
+
+-- Normalizar dificultades históricas fuera del catálogo permitido antes de actualizar el CHECK constraint
+UPDATE public.experiencias
+SET difficulty = 'Alta Montaña'
+WHERE NOT (
+  difficulty IN ('Ninguna', 'Baja', 'Moderada', 'Alta Montaña')
+  OR difficulty ILIKE 'ninguna%'
+  OR difficulty ILIKE 'baja%'
+  OR difficulty ILIKE 'moderada%'
+  OR difficulty ILIKE 'alta%'
+);
+
+DO $$
+BEGIN
+  ALTER TABLE public.experiencias DROP CONSTRAINT IF EXISTS experiencias_difficulty_check;
+  ALTER TABLE public.experiencias
+    ADD CONSTRAINT experiencias_difficulty_check CHECK (
+      difficulty IN ('Ninguna', 'Baja', 'Moderada', 'Alta Montaña')
+      OR difficulty ILIKE 'ninguna%'
+      OR difficulty ILIKE 'baja%'
+      OR difficulty ILIKE 'moderada%'
+      OR difficulty ILIKE 'alta%'
+    );
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END;
+$$;
 
 -- Backfill histórico: asegurar que las experiencias oficiales del Club tengan is_club_experience = true
 -- preservando false para experiencias expresamente de prestadores externos
@@ -4831,3 +4857,11 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.get_my_socio_testimonio() FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_my_socio_testimonio() TO authenticated, service_role;
+
+-- Limpieza de testimonios demo sembrados en versiones anteriores
+DELETE FROM public.testimonios
+WHERE LOWER(TRIM(email)) IN (
+  'marcos.alvarez.cat@gmail.com',
+  'lucia.guerrero.cordoba@gmail.com',
+  'patricio.mendez.sur@gmail.com'
+);

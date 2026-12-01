@@ -112,9 +112,23 @@ describe('ExperiencesComponent (/experiencias)', () => {
     expect(metaRowText).not.toContain('Dificultad');
   });
 
-  it('should render sort by price and sort by antiquity selectors and sort correctly', () => {
+  it('should render filters and sort controls in expected order and sort by altitude, price, and antiquity correctly', () => {
+    const selects = Array.from(
+      fixture.nativeElement.querySelectorAll('.filter-stats-grid select'),
+    ) as HTMLSelectElement[];
+    expect(selects.map((s) => s.id)).toEqual([
+      'filter-region',
+      'filter-difficulty',
+      'filter-duration',
+      'sort-altitude',
+      'sort-price',
+      'sort-age',
+    ]);
+
+    const altitudeSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#sort-altitude');
     const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#sort-price');
     const ageSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#sort-age');
+    expect(altitudeSelect).toBeTruthy();
     expect(priceSelect).toBeTruthy();
     expect(ageSelect).toBeTruthy();
 
@@ -123,6 +137,7 @@ describe('ExperiencesComponent (/experiencias)', () => {
         id: 'exp-low-old',
         title: 'Bajo y Antiguo',
         priceArs: 10000,
+        altitudeMeters: 4200,
         createdAt: '2024-01-01T00:00:00Z',
         isLocked: false,
         status: 'publicada',
@@ -131,6 +146,7 @@ describe('ExperiencesComponent (/experiencias)', () => {
         id: 'exp-high-new',
         title: 'Alto y Nuevo',
         priceArs: 50000,
+        altitudeMeters: 900,
         createdAt: '2026-11-01T00:00:00Z',
         isLocked: false,
         status: 'publicada',
@@ -138,17 +154,27 @@ describe('ExperiencesComponent (/experiencias)', () => {
     ]);
     fixture.detectChanges();
 
-    // Sort by price asc
+    // Sort by altitude asc
+    component.onSortAltitudeChange('asc');
+    expect(component.filteredExperiences()[0].id).toBe('exp-high-new');
+
+    // Sort by altitude desc
+    component.onSortAltitudeChange('desc');
+    expect(component.filteredExperiences()[0].id).toBe('exp-low-old');
+
+    // Sort by price asc (should reset altitude sort)
     component.onSortPriceChange('asc');
+    expect(component.sortAltitude()).toBe('todos');
     expect(component.filteredExperiences()[0].id).toBe('exp-low-old');
 
     // Sort by price desc
     component.onSortPriceChange('desc');
     expect(component.filteredExperiences()[0].id).toBe('exp-high-new');
 
-    // Sort by age newest (should reset price sort)
+    // Sort by age newest (should reset price and altitude sorts)
     component.onSortAgeChange('recientes');
     expect(component.sortPrice()).toBe('todos');
+    expect(component.sortAltitude()).toBe('todos');
     expect(component.filteredExperiences()[0].id).toBe('exp-high-new');
 
     // Sort by age oldest

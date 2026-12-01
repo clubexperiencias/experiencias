@@ -1,0 +1,865 @@
+    <div class="dash-container">
+      <!-- Welcome Header Sobrio y Minimalista -->
+      <section class="welcome-card">
+        <div class="welcome-main">
+          <div class="avatar-ring">
+            <img
+              [src]="admin()?.avatar || '/assets/images/gonza.jpg'"
+              [alt]="admin()?.name || 'Gonzalo Gramaglia'"
+              class="admin-avatar"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+          <div class="welcome-text">
+            <div class="welcome-tag">
+              <span>ADMINISTRACIÓN CENTRAL</span>
+            </div>
+            <h1 class="welcome-name">Hola, {{ admin()?.name || 'Gonzalo Gramaglia' }}</h1>
+            <p class="welcome-agency">
+              {{ admin()?.email || 'gonzagramaglia@gmail.com' }}
+            </p>
+          </div>
+        </div>
+
+        <div class="welcome-actions">
+          <a [routerLink]="getAdminPlenosRoute()" class="btn-welcome-link">
+            <span>MEMBRESÍAS PLENAS</span>
+          </a>
+          <a [routerLink]="getAdminFundadoresRoute()" class="btn-welcome-link btn-welcome-gold">
+            <span>CÍRCULO FUNDADORES</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- KPI Metrics Grid - 4 Boxes rectangulares sobrias como prestadores -->
+      <section class="metrics-grid">
+        <!-- 1. Lista de Espera -->
+        <div class="metric-card">
+          <div class="metric-content">
+            <span class="metric-label">Lista de Espera</span>
+            <strong class="metric-value">{{ stats().totalWaitlist }}</strong>
+            <span class="metric-hint">Prospectos registrados</span>
+          </div>
+        </div>
+
+        <!-- 2. Socios (con cuenta vinculada a Google) -->
+        <div class="metric-card">
+          <div class="metric-content">
+            <span class="metric-label">Socios</span>
+            <strong class="metric-value">{{ stats().totalGoogleLinked }}</strong>
+            <span class="metric-hint">Con cuenta vinculada a Google</span>
+          </div>
+        </div>
+
+        <!-- 3. Clientes (Socios que ya pagaron) -->
+        <div class="metric-card">
+          <div class="metric-content">
+            <span class="metric-label">Clientes</span>
+            <strong class="metric-value">{{ stats().totalConverted }}</strong>
+            <span class="metric-hint">
+              @if (stats().approvedReceiptsCount > 0 && stats().pendingReceiptsCount > 0) {
+                {{ stats().approvedReceiptsCount }} acreditados · {{ stats().pendingReceiptsCount }} a conciliar
+              } @else if (stats().approvedReceiptsCount > 0) {
+                {{ stats().approvedReceiptsCount }} {{ stats().approvedReceiptsCount === 1 ? 'con pago acreditado' : 'con pagos acreditados' }}
+              } @else if (stats().pendingReceiptsCount > 0) {
+                {{ stats().pendingReceiptsCount }} {{ stats().pendingReceiptsCount === 1 ? 'con pago a conciliar' : 'con pagos a conciliar' }}
+              } @else {
+                Sin pagos registrados
+              }
+            </span>
+          </div>
+        </div>
+
+        <!-- 4. Total Recaudado -->
+        <div class="metric-card">
+          <div class="metric-content">
+            <span class="metric-label">Total Recaudado</span>
+            <strong class="metric-value">{{ stats().totalRevenue | ars }}</strong>
+            <span class="metric-hint">
+              @if (stats().approvedReceiptsCount > 0 && stats().pendingReceiptsCount > 0) {
+                {{ stats().approvedReceiptsCount }} acreditados · {{ stats().pendingReceiptsCount }} a conciliar
+              } @else if (stats().approvedReceiptsCount > 0) {
+                {{ stats().approvedReceiptsCount }} {{ stats().approvedReceiptsCount === 1 ? 'pago acreditado' : 'pagos acreditados' }}
+              } @else if (stats().pendingReceiptsCount > 0) {
+                {{ stats().pendingReceiptsCount }} a conciliar ({{ stats().pendingRevenue | ars }})
+              } @else {
+                0 pagos acreditados
+              }
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sección 1: Nómina Reciente de Socios y Waitlist -->
+      <section class="dash-card">
+        <div class="card-head">
+          <h2 class="card-title">Últimos Socios Registrados</h2>
+          <a routerLink="/socios" class="view-all-link">
+            <span>Ver nómina completa ({{ stats().totalRecords }})</span>
+          </a>
+        </div>
+
+        @if (recentMembers().length === 0) {
+          <p class="empty-text">No hay miembros registrados todavía.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="dash-data-table">
+              <thead>
+                <tr>
+                  <th># Socio</th>
+                  <th>Titular</th>
+                  <th>Email</th>
+                  <th>Membresía</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of recentMembers(); track m.id) {
+                  <tr>
+                    <td>
+                      @if (m.type === 'socio') {
+                        <span class="badge-socio-num">#{{ m.position || '—' }}</span>
+                      } @else {
+                        <span class="badge-waitlist">Waitlist</span>
+                      }
+                    </td>
+                    <td>
+                      <strong class="row-name">{{
+                        m.fullName && m.fullName !== 'Lista de Espera (Email)'
+                          ? m.fullName
+                          : '—'
+                      }}</strong>
+                    </td>
+                    <td>
+                      <span class="email-link">{{ m.email }}</span>
+                    </td>
+                    <td>
+                      <span class="tier-pill" [attr.data-tier]="m.membershipTier">
+                        {{ m.membershipTier | uppercase }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="tags-row">
+                        @if (m.googleLinked) {
+                          <span
+                            class="pill-google"
+                            [class.is-provider-google]="isProvider(m)"
+                            title="Google Vinculado"
+                            >GOOGLE</span
+                          >
+                        }
+                        @if (m.converted) {
+                          <span class="pill-converted" title="Pagó al menos una experiencia"
+                            >PAGO OK</span
+                          >
+                        } @else {
+                          <span class="pill-sin-pago" title="Sin pago registrado">SIN PAGO</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span class="row-date">{{ m.createdAt | fecha: 'corta' }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Sección 2: Conciliación de Pagos y Comprobantes Recientes -->
+      <section class="dash-card">
+        <div class="card-head">
+          <h2 class="card-title">Últimos Comprobantes Recibidos</h2>
+          <a routerLink="/comprobantes" class="view-all-link">
+            <span>Ver todos los comprobantes ({{ stats().totalSubmissions }})</span>
+          </a>
+        </div>
+
+        @if (recentSubmissions().length === 0) {
+          <p class="empty-text">No hay comprobantes enviados recientemente.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="dash-data-table">
+              <thead>
+                <tr>
+                  <th>Estado</th>
+                  <th>Socio</th>
+                  <th>Experiencia</th>
+                  <th>Fecha Salida</th>
+                  <th>Cupos</th>
+                  <th>Importe</th>
+                  <th class="text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (sub of recentSubmissions(); track sub.id) {
+                  <tr [class.row-pending]="sub.status === 'pendiente'">
+                    <td>
+                      <span class="status-pill" [attr.data-status]="sub.status">
+                        {{ sub.status | uppercase }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <strong class="row-name">{{ sub.fullName }}</strong>
+                        <span class="row-sub">DNI: {{ sub.dni }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <a
+                          [href]="getSubmissionExperiencePublicUrl(sub)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="exp-title-link"
+                          title="Ver experiencia pública en pestaña nueva"
+                        >
+                          <span class="exp-title-cell">{{ sub.experienceTitle }}</span>
+                        </a>
+                        <a
+                          [href]="getSubmissionProviderInfo(sub).url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="exp-provider-link"
+                          title="Ver perfil del prestador en pestaña nueva"
+                        >
+                          <span class="exp-provider-name">{{ getSubmissionProviderInfo(sub).name }}</span>
+                        </a>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="row-date">{{ sub.date | fecha: 'corta' }}</span>
+                    </td>
+                    <td>
+                      <span class="seats-badge">{{ sub.participants }} pers.</span>
+                    </td>
+                    <td>
+                      <strong class="amount-cell">{{ sub.amountArs | ars }}</strong>
+                    </td>
+                    <td class="text-right">
+                      <button type="button" class="btn-review" (click)="openReceipt(sub)">
+                        REVISAR
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Sección 3: Prestadores Oficiales y Nuevas Postulaciones -->
+      <section class="dash-card">
+        <div class="card-head">
+          <h2 class="card-title">Prestadores y Nuevas Postulaciones</h2>
+          <a routerLink="/prestadores" class="view-all-link">
+            <span>Ver todos los prestadores ({{ totalDashboardProvidersCount() }})</span>
+          </a>
+        </div>
+
+        @if (recentDashboardProviders().length === 0) {
+          <p class="empty-text">No hay prestadores ni postulaciones registradas todavía.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="dash-data-table">
+              <thead>
+                <tr>
+                  <th>Prestador / Guía</th>
+                  <th>Agencia / Emprendimiento</th>
+                  <th>Rubro</th>
+                  <th>Contacto</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                  <th class="text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of recentDashboardProviders(); track item.id) {
+                  <tr>
+                    <td>
+                      <div class="cell-stack">
+                        <strong class="row-name">{{ item.name }}</strong>
+                        <span class="row-email">{{ item.email }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="exp-title-cell">{{ item.agency }}</span>
+                    </td>
+                    <td>
+                      <span class="exp-title-cell">{{ item.rubro || '—' }}</span>
+                    </td>
+                    <td>
+                      @if (item.phone && item.phone !== '—') {
+                        <a
+                          [href]="getWaLink(item.phone, item.name)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="contact-whatsapp"
+                          [class.is-applicant]="item.origin !== 'official'"
+                          title="Contactar vía WhatsApp"
+                        >
+                          <span>{{ item.phone }}</span>
+                        </a>
+                      } @else {
+                        <span class="row-sub">—</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="status-badge" [attr.data-status]="item.status">
+                        @switch (item.status) {
+                          @case ('aprobado') {
+                            APROBADO
+                          }
+                          @case ('rechazado') {
+                            RECHAZADO
+                          }
+                          @default {
+                            PENDIENTE
+                          }
+                        }
+                      </span>
+                    </td>
+                    <td>
+                      <span class="row-date">{{ item.createdAt | fecha: 'corta' }}</span>
+                    </td>
+                    <td class="text-right">
+                      @if (item.origin === 'official' || item.status === 'aprobado') {
+                        <a
+                          [routerLink]="getProviderFicheRoute(item)"
+                          class="btn-review"
+                          title="Ver ficha del prestador"
+                        >
+                          <span>VER FICHA</span>
+                        </a>
+                      } @else if (item.rawApp) {
+                        <button type="button" class="btn-review" (click)="openApplication(item.rawApp)">
+                          REVISAR
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Sección 4: Solicitudes de Nuevas Experiencias (Prestadores) -->
+      <section class="dash-card">
+        <div class="card-head">
+          <h2 class="card-title">Solicitudes de Nuevas Experiencias</h2>
+          <div class="head-actions">
+            @if (store.pendingExperienceRequestsCount() > 0) {
+              <span class="pending-pill has-pending">
+                {{ store.pendingExperienceRequestsCount() }} pendientes de revisión
+              </span>
+            } @else {
+              <span class="pending-pill">0 pendientes</span>
+            }
+            <a
+              routerLink="/experiencias"
+              class="view-all-link"
+            >
+              <span>Ver catálogo completo ({{ webExperiences().length }})</span>
+            </a>
+          </div>
+        </div>
+
+        @if (pendingExperienceRequests().length === 0) {
+          <p class="empty-text">No hay solicitudes de experiencias pendientes de revisión.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="dash-data-table">
+              <thead>
+                <tr>
+                  <th>Prestador</th>
+                  <th>Experiencia Propuesta</th>
+                  <th>Región & Dificultad</th>
+                  <th>Arancel</th>
+                  <th>Fecha</th>
+                  <th class="text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (req of pendingExperienceRequests(); track req.id) {
+                  <tr [class.row-pending]="req.status === 'pendiente'">
+                    <td>
+                      <div class="cell-stack">
+                        <strong class="row-name">{{ getProposalAgencyName(req) }}</strong>
+                        <span class="row-sub">{{ getProposalResponsibleName(req) }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="exp-cell-wrap">
+                        <img
+                          [src]="getProposalCover(req.coverImage)"
+                          (error)="onImgError($event)"
+                          alt="Portada"
+                          class="exp-cell-thumb"
+                        />
+                        <div class="exp-cell-text">
+                          <a [routerLink]="getProposalDetailRoute(req)" class="exp-title-cell exp-title-link">{{ req.title }}</a>
+                          <span class="exp-kicker-sub">{{ getProposalProviderTier(req) }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <span class="row-region">{{ req.region }}</span>
+                        <span class="diff-tag">{{ req.difficulty }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <strong class="amount-cell">{{ req.priceArs | ars }}</strong>
+                        @if (req.priceUsd) {
+                          <span class="row-usd">USD {{ req.priceUsd }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span class="row-date">{{ req.createdAt | fecha: 'corta' }}</span>
+                    </td>
+                    <td class="text-right">
+                      <div class="proposal-row-actions">
+                        <a
+                          [routerLink]="getProposalDetailRoute(req)"
+                          class="btn-review"
+                          title="Revisar propuesta de experiencia"
+                        >
+                          REVISAR
+                        </a>
+                        <button
+                          type="button"
+                          class="btn-approve btn-action-sm"
+                          [disabled]="processingExperienceRequestId() === req.id"
+                          (click)="approveExperience(req.id)"
+                          title="Aprobar nueva experiencia y publicarla"
+                        >
+                          APROBAR
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-reject btn-action-sm"
+                          [disabled]="processingExperienceRequestId() === req.id"
+                          (click)="rejectExperience(req.id)"
+                          title="Rechazar propuesta"
+                        >
+                          RECHAZAR
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Sección 5: Experiencias de la Web (Siguiente estadio de las propuestas) -->
+      <section class="dash-card">
+        <div class="card-head">
+          <div class="card-head-title-wrap">
+            <h2 class="card-title">Experiencias de la Web</h2>
+          </div>
+          <div class="head-actions">
+            <span class="pending-pill">{{ webExperiences().length }} publicadas</span>
+            <a routerLink="/experiencias" class="view-all-link">
+              <span>Ver catálogo completo ({{ webExperiences().length }})</span>
+            </a>
+          </div>
+        </div>
+
+        @if (isExperiencesLoading() && webExperiences().length === 0) {
+          <div class="dash-loading-wrap">
+            <div class="dash-spinner"></div>
+            <span>Cargando catálogo de experiencias...</span>
+          </div>
+        } @else if (webExperiences().length === 0) {
+          <p class="empty-text">No hay experiencias cargadas en el catálogo.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="dash-data-table exp-web-table">
+              <thead>
+                <tr>
+                  <th>Experiencia</th>
+                  <th>Ruta Web Oficial</th>
+                  <th>Región & Dificultad</th>
+                  <th>Arancel</th>
+                  <th>Cupo Máx.</th>
+                  <th>Estado</th>
+                  <th class="text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (exp of webExperiences(); track exp.id) {
+                  <tr>
+                    <td>
+                      <div class="exp-cell-wrap">
+                        <img
+                          [src]="exp.coverImage || '/assets/images/kayak-club-de-experiencias.jpg'"
+                          [alt]="exp.title"
+                          class="exp-cell-thumb"
+                        />
+                        <div class="exp-cell-text">
+                          <div class="exp-title-row">
+                            <strong class="exp-title-cell">{{ exp.title }}</strong>
+                          </div>
+                          <span class="exp-provider-sub">{{ getExpProviderName(exp) }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <a
+                        [href]="getPublicExperienceUrl(exp)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="route-link-cell"
+                        title="Abrir ruta pública"
+                      >
+                        <code>/.../{{ exp.slug }}</code>
+                      </a>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <span class="row-region">{{ exp.region }}</span>
+                        <span class="diff-tag">{{ exp.difficulty }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <strong class="amount-cell">{{ exp.priceArs | ars }}</strong>
+                        @if (exp.priceUsd) {
+                          <span class="row-usd">USD {{ exp.priceUsd }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span class="cupo-tag">{{ exp.maxSpotsPerGroup }} {{ exp.maxSpotsPerGroup === 1 ? 'socio' : 'socios' }}</span>
+                    </td>
+                    <td>
+                      <span
+                        class="status-badge"
+                        [attr.data-status]="exp.status === 'publicada' ? 'aprobado' : exp.status === 'oculta' ? 'dado_de_baja' : exp.status === 'rechazada' ? 'rechazado' : 'pendiente'"
+                      >
+                        {{
+                          exp.status === 'publicada'
+                            ? 'PUBLICADA'
+                            : exp.status === 'pendiente'
+                              ? 'POSTULACIÓN'
+                              : exp.status === 'oculta'
+                                ? 'PAUSADA'
+                                : exp.status === 'rechazada'
+                                  ? 'RECHAZADA'
+                                  : 'BORRADOR'
+                        }}
+                      </span>
+                    </td>
+                    <td class="text-right">
+                      <a [routerLink]="getExperienceFicheRoute(exp)" class="btn-review">
+                        VER FICHA
+                      </a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Sección: Gestión de Descuentos & Promociones -->
+      <section class="dash-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Descuentos & Promociones</h2>
+            <span class="card-sub-info">
+              Cupones activos y ofertas especiales por experiencia o generales para toda la red.
+            </span>
+          </div>
+          <a [routerLink]="getAdminDiscountsRoute()" class="view-all-link">
+            <span>Gestionar Descuentos</span>
+            <mat-icon class="icon-inline">north_east</mat-icon>
+          </a>
+        </div>
+
+        <!-- Métricas Rápidas de Descuentos -->
+        <div class="discounts-dash-summary">
+          <div class="disc-sum-item">
+            <span class="disc-sum-label">Cupones Activos</span>
+            <strong class="disc-sum-value text-white">{{ activeDiscountsCount() }}</strong>
+            <span class="disc-sum-sub">{{ totalDiscountsCount() }} registrados</span>
+          </div>
+          <div class="disc-sum-item">
+            <span class="disc-sum-label">Por Experiencia</span>
+            <strong class="disc-sum-value text-white">{{ experienceDiscountsCount() }}</strong>
+            <span class="disc-sum-sub">{{ automaticDiscountsCount() }} automáticas</span>
+          </div>
+          <div class="disc-sum-item">
+            <span class="disc-sum-label">Canjes Totales</span>
+            <strong class="disc-sum-value text-white">{{ totalDiscountUses() }}</strong>
+            <span class="disc-sum-sub">En reservas y pagos</span>
+          </div>
+          <div class="disc-sum-item">
+            <span class="disc-sum-label">Ahorro Generado</span>
+            <strong class="disc-sum-value text-gold">{{ totalSavingsArs() | ars }}</strong>
+            <span class="disc-sum-sub">Beneficio total a socios</span>
+          </div>
+        </div>
+
+        <!-- Tabla Resumen de Descuentos Destacados -->
+        <div class="table-wrap">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th>CÓDIGO</th>
+                <th>PROMOCIÓN</th>
+                <th>ALCANCE</th>
+                <th>BENEFICIO</th>
+                <th>VIGENCIA</th>
+                <th>USOS</th>
+                <th class="text-right">ESTADO</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (disc of recentDiscounts(); track disc.id) {
+                <tr>
+                  <td>
+                    <span class="discount-code-pill" [class.code-auto]="disc.isAutomatic">
+                      {{ disc.code }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="rank-entity-info">
+                      <strong class="rank-entity-name">{{ disc.name }}</strong>
+                      @if (disc.description) {
+                        <span class="rank-entity-sub">{{ disc.description }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    @if (disc.scope === 'experience') {
+                      <span class="scope-exp-badge" [title]="getDiscountExperienceTitle(disc)">
+                        <mat-icon class="scope-icon-inline">explore</mat-icon>
+                        {{ getDiscountExperienceTitle(disc) }}
+                      </span>
+                    } @else {
+                      <span class="scope-gen-badge">
+                        <mat-icon class="scope-icon-inline">public</mat-icon>
+                        General
+                      </span>
+                    }
+                  </td>
+                  <td>
+                    <span class="benefit-tag" [class.benefit-pct]="disc.discountType === 'percentage'">
+                      @if (disc.discountType === 'percentage') {
+                        {{ disc.discountValue }}% OFF
+                      } @else {
+                        {{ disc.discountValue | ars }} OFF
+                      }
+                    </span>
+                  </td>
+                  <td>
+                    <span class="validity-sub">
+                      {{ formatDiscountValidity(disc) }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="uses-tag">
+                      {{ disc.usesCount }} {{ disc.maxUses ? '/ ' + disc.maxUses : 'usos' }}
+                    </span>
+                  </td>
+                  <td class="text-right">
+                    <span class="status-indicator-pill" [class.status-active]="disc.active">
+                      {{ disc.active ? 'Activo' : 'Pausado' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+              @if (recentDiscounts().length === 0) {
+                <tr>
+                  <td colspan="7" class="empty-cell">
+                    No hay descuentos registrados aún.
+                    <a [routerLink]="getAdminDiscountsRoute()" class="inline-action-link">Crear el primero</a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sección 6: Ranking & Puntuaciones de la Plataforma -->
+      <section class="dash-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Ranking de Prestadores & Favoritos</h2>
+            <span class="card-sub-info">
+              Top de prestadores mejor calificados y experiencias más guardadas por los socios.
+            </span>
+          </div>
+          <a [routerLink]="getAdminRankingRoute()" class="view-all-link">
+            <span>Ver Ranking Completo</span>
+            <mat-icon class="icon-inline">north_east</mat-icon>
+          </a>
+        </div>
+
+        <div class="ranking-dash-grid">
+          <!-- Columna Izquierda: Top Prestadores -->
+          <div class="ranking-dash-col">
+            <div class="ranking-col-header">
+              <h3 class="col-title">Top 5 de Prestadores Mejor Calificados</h3>
+            </div>
+
+            <div class="table-wrap">
+              <table class="dash-table">
+                <thead>
+                  <tr>
+                    <th style="width: 36px;">#</th>
+                    <th>Prestador Oficial</th>
+                    <th class="text-right">Calificación</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (prov of topRatedProviders(); track prov.slug; let idx = $index) {
+                    <tr>
+                      <td>
+                        <span class="rank-pos-pill">
+                          {{ idx + 1 }}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="rank-exp-cell">
+                          @if (prov.avatar) {
+                            <img
+                              [src]="prov.avatar"
+                              [alt]="prov.name"
+                              class="rank-exp-thumb"
+                              (error)="onImgError($event)"
+                            />
+                          } @else {
+                            <div class="rank-exp-thumb rank-prov-placeholder">
+                              <span>{{ prov.name.charAt(0).toUpperCase() }}</span>
+                            </div>
+                          }
+                          <div class="rank-entity-info">
+                            <strong class="rank-entity-name">{{ prov.name }}</strong>
+                            <span class="rank-entity-sub">{{ prov.rating.count }} valoraciones</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="text-right">
+                        <span class="rank-score-pill">
+                          ★ {{ prov.rating.score.toFixed(1) }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                  @if (topRatedProviders().length === 0) {
+                    <tr>
+                      <td colspan="3" class="empty-cell">Sin prestadores verificados aún</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Top Experiencias Más Favoritas -->
+          <div class="ranking-dash-col">
+            <div class="ranking-col-header">
+              <h3 class="col-title">Top 5 de Experiencias Más Guardadas en Favoritos</h3>
+            </div>
+
+            <div class="table-wrap">
+              <table class="dash-table">
+                <thead>
+                  <tr>
+                    <th style="width: 36px;">#</th>
+                    <th>Experiencia</th>
+                    <th class="text-right">Favoritos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (isFavoritedLoading() && topFavoritedExperiences().length === 0) {
+                    <tr>
+                      <td colspan="3" class="empty-cell">
+                        <div class="dash-loading-wrap" style="padding: 1.5rem 1rem;">
+                          <div class="dash-spinner"></div>
+                          <span style="font-size: 0.8rem; margin-top: 0.5rem; color: rgba(255, 255, 255, 0.65);">Cargando favoritos...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  } @else {
+                    @for (exp of topFavoritedExperiences(); track exp.slug; let idx = $index) {
+                      <tr>
+                        <td>
+                          <span class="rank-pos-pill">
+                            {{ idx + 1 }}
+                          </span>
+                        </td>
+                        <td>
+                          <a
+                            [routerLink]="['/admin/experiencias', exp.slug]"
+                            class="rank-exp-cell rank-exp-link"
+                            title="Ver ficha de la experiencia"
+                          >
+                            <img [src]="exp.coverImage" [alt]="exp.title" class="rank-exp-thumb" />
+                            <div class="rank-entity-info">
+                              <strong class="rank-entity-name">{{ exp.title }}</strong>
+                              <span class="rank-entity-sub">{{ exp.providerName }}</span>
+                            </div>
+                          </a>
+                        </td>
+                        <td class="text-right">
+                          <a
+                            [routerLink]="['/admin/experiencias', exp.slug]"
+                            [fragment]="'favoritos'"
+                            [queryParams]="{ section: 'favoritos' }"
+                            class="rank-fav-pill"
+                            title="Ver socios que guardaron en favoritos esta experiencia"
+                          >
+                            <mat-icon class="fav-heart-icon">favorite</mat-icon>
+                            {{ exp.favoritesCount }}
+                          </a>
+                        </td>
+                      </tr>
+                    }
+                    @if (topFavoritedExperiences().length === 0) {
+                      <tr>
+                        <td colspan="3" class="empty-cell">Sin experiencias registradas aún</td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modal de Revisión y Validación de Comprobante (Componente Compartido) -->
+      @if (selectedSubmission(); as sub) {
+        <app-admin-receipt-modal
+          [submission]="sub"
+          (closed)="closeReceipt()"
+          (statusChanged)="onSubmissionStatusChanged($event)"
+        />
+      }
+
+      <!-- Modal Rápido de Revisión de Postulación (Componente Compartido) -->
+      @if (selectedApplication(); as app) {
+        <app-admin-application-modal
+          [application]="app"
+          (closed)="closeApplication()"
+          (statusChanged)="onApplicationStatusChanged($event)"
+        />
+      }
+    </div>
+  

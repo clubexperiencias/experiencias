@@ -202,7 +202,7 @@ VALUES
     'Travesía por la Ruta Nacional 60 ascendiendo hacia el Paso de San Francisco a más de 4.000 msnm. Admiramos los volcanes más altos del mundo (Pissis, Ojos del Salado, Incahuasi) y lagunas salinas con flamencos rosados.',
     'Fiambalá & Paso de San Francisco',
     'Plaza Central de Fiambalá, Tinogasta',
-    'Exigente',
+    'Alta Montaña',
     'Día Completo (12 Horas)',
     175000,
     185,

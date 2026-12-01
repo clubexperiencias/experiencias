@@ -54,14 +54,10 @@
             (touchend)="onCarouselMouseLeave()">
             <div class="featured-carousel-track" #carouselRef (scroll)="onCarouselScroll()">
               @for (item of infiniteFeaturedExperiences(); track item.key) {
-                @let exp = item.exp;
-                <app-experience-card
-                  [experience]="exp"
-                  variant="carousel"
-                  [isExpanded]="selectedExperience()?.id === exp.id"
-                  (toggleDetails)="toggleExperienceDetails($event)"
-                  (closeDetails)="closeExperienceDetails()"
-                />
+              @let exp = item.exp;
+              <app-experience-card [experience]="exp" variant="carousel"
+                [isExpanded]="selectedExperience()?.id === exp.id" (toggleDetails)="toggleExperienceDetails($event)"
+                (closeDetails)="closeExperienceDetails()" />
               }
             </div>
           </div>
@@ -100,7 +96,8 @@
             <span class="section-kicker">CATÁLOGO COMPLETO</span>
             <h2 class="card-heading">Explorá Todas las Experiencias en Catamarca</h2>
             <p class="card-subheading">
-              Filtrá por dificultad, duración, altura, región o buscá directamente por palabra clave para encontrar tu próxima aventura andina.
+              Filtrá por región, duración, dificultad o buscá directamente por palabra clave para encontrar tu próxima
+              aventura andina.
             </p>
           </div>
 
@@ -109,42 +106,42 @@
             <!-- 1. Búsqueda por Texto -->
             <div class="filter-search-box">
               <mat-icon class="search-box-icon">search</mat-icon>
-              <input
-                type="text"
-                class="filter-search-input"
-                placeholder="Buscar por título, prestador, punto de encuentro o descripción..."
-                [value]="searchTerm()"
-                (input)="searchTerm.set($any($event.target).value)"
-              />
+              <input type="text" class="filter-search-input"
+                placeholder="Buscar por título, prestador, punto de encuentro o descripción..." [value]="searchTerm()"
+                (input)="searchTerm.set($any($event.target).value)" />
               @if (searchTerm()) {
-                <button
-                  type="button"
-                  class="search-clear-btn"
-                  (click)="searchTerm.set('')"
-                  aria-label="Borrar búsqueda"
-                >
-                  <mat-icon>close</mat-icon>
-                </button>
+              <button type="button" class="search-clear-btn" (click)="searchTerm.set('')" aria-label="Borrar búsqueda">
+                <mat-icon>close</mat-icon>
+              </button>
               }
             </div>
 
-            <!-- 2. Grid de Filtros de Stats (DIFICULTAD, DURACIÓN, ALTITUD, REGIÓN, CUPO MÁXIMO, TEMPORADA) -->
+            <!-- 2. Grid de Filtros de Stats (REGIÓN, DIFICULTAD, DURACIÓN, ORDENAR POR ALTITUD, ORDENAR POR PRECIO, ORDENAR POR ANTIGÜEDAD) -->
             <div class="filter-stats-grid">
+              <!-- REGIÓN -->
+              <div class="filter-field-col">
+                <label class="filter-field-lbl" for="filter-region">REGIÓN</label>
+                <div class="filter-select-wrap">
+                  <select id="filter-region" class="filter-select" [value]="filterRegion()"
+                    (change)="filterRegion.set($any($event.target).value)">
+                    <option value="todas">Todas las regiones</option>
+                    @for (reg of availableRegions(); track reg) {
+                    <option [value]="reg">{{ reg }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
               <!-- DIFICULTAD -->
               <div class="filter-field-col">
                 <label class="filter-field-lbl" for="filter-difficulty">DIFICULTAD</label>
                 <div class="filter-select-wrap">
-                  <select
-                    id="filter-difficulty"
-                    class="filter-select"
-                    [value]="filterDifficulty()"
-                    (change)="filterDifficulty.set($any($event.target).value)"
-                  >
+                  <select id="filter-difficulty" class="filter-select" [value]="filterDifficulty()"
+                    (change)="filterDifficulty.set($any($event.target).value)">
                     <option value="todas">Todas las dificultades</option>
                     <option value="Ninguna">Ninguna</option>
                     <option value="Baja">Baja</option>
                     <option value="Moderada">Moderada</option>
-                    <option value="Exigente">Exigente</option>
                     <option value="Alta Montaña">Alta Montaña</option>
                   </select>
                 </div>
@@ -154,12 +151,8 @@
               <div class="filter-field-col">
                 <label class="filter-field-lbl" for="filter-duration">DURACIÓN</label>
                 <div class="filter-select-wrap">
-                  <select
-                    id="filter-duration"
-                    class="filter-select"
-                    [value]="filterDuration()"
-                    (change)="filterDuration.set($any($event.target).value)"
-                  >
+                  <select id="filter-duration" class="filter-select" [value]="filterDuration()"
+                    (change)="filterDuration.set($any($event.target).value)">
                     <option value="todas">Todas las duraciones</option>
                     <option value="medio-dia">Medio día / Horas</option>
                     <option value="dia-completo">Día completo (jornada)</option>
@@ -168,38 +161,15 @@
                 </div>
               </div>
 
-              <!-- ALTITUD -->
+              <!-- ORDENAR POR ALTITUD -->
               <div class="filter-field-col">
-                <label class="filter-field-lbl" for="filter-altitude">ALTITUD</label>
+                <label class="filter-field-lbl" for="sort-altitude">ORDENAR POR ALTITUD</label>
                 <div class="filter-select-wrap">
-                  <select
-                    id="filter-altitude"
-                    class="filter-select"
-                    [value]="filterAltitude()"
-                    (change)="filterAltitude.set($any($event.target).value)"
-                  >
-                    <option value="todas">Todas las altitudes</option>
-                    <option value="baja">Hasta 1.500 msnm (Valles y Yungas)</option>
-                    <option value="media">1.500 a 3.000 msnm (Pre-cordillera)</option>
-                    <option value="alta">+3.000 msnm (Puna y Seismiles)</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- REGIÓN -->
-              <div class="filter-field-col">
-                <label class="filter-field-lbl" for="filter-region">REGIÓN</label>
-                <div class="filter-select-wrap">
-                  <select
-                    id="filter-region"
-                    class="filter-select"
-                    [value]="filterRegion()"
-                    (change)="filterRegion.set($any($event.target).value)"
-                  >
-                    <option value="todas">Todas las regiones</option>
-                    @for (reg of availableRegions(); track reg) {
-                      <option [value]="reg">{{ reg }}</option>
-                    }
+                  <select id="sort-altitude" class="filter-select" [value]="sortAltitude()"
+                    (change)="onSortAltitudeChange($any($event.target).value)">
+                    <option value="todos">Por defecto</option>
+                    <option value="asc">Menor a mayor</option>
+                    <option value="desc">Mayor a menor</option>
                   </select>
                 </div>
               </div>
@@ -208,12 +178,8 @@
               <div class="filter-field-col">
                 <label class="filter-field-lbl" for="sort-price">ORDENAR POR PRECIO</label>
                 <div class="filter-select-wrap">
-                  <select
-                    id="sort-price"
-                    class="filter-select"
-                    [value]="sortPrice()"
-                    (change)="onSortPriceChange($any($event.target).value)"
-                  >
+                  <select id="sort-price" class="filter-select" [value]="sortPrice()"
+                    (change)="onSortPriceChange($any($event.target).value)">
                     <option value="todos">Por defecto</option>
                     <option value="asc">Menor a mayor</option>
                     <option value="desc">Mayor a menor</option>
@@ -225,12 +191,8 @@
               <div class="filter-field-col">
                 <label class="filter-field-lbl" for="sort-age">ORDENAR POR ANTIGÜEDAD</label>
                 <div class="filter-select-wrap">
-                  <select
-                    id="sort-age"
-                    class="filter-select"
-                    [value]="sortAge()"
-                    (change)="onSortAgeChange($any($event.target).value)"
-                  >
+                  <select id="sort-age" class="filter-select" [value]="sortAge()"
+                    (change)="onSortAgeChange($any($event.target).value)">
                     <option value="todos">Por defecto</option>
                     <option value="recientes">Más recientes primero</option>
                     <option value="antiguas">Más antiguas primero</option>
@@ -245,69 +207,54 @@
                 Mostrando <strong>{{ activeCatalogCount() }}</strong>
                 {{ activeCatalogCount() === 1 ? 'experiencia' : 'experiencias' }}
                 @if (hasActiveFilters()) {
-                  <span class="filter-total-ref">(de {{ totalActiveCatalogCount() }})</span>
+                <span class="filter-total-ref">(de {{ totalActiveCatalogCount() }})</span>
                 }
               </span>
 
               @if (hasActiveFilters()) {
-                <button
-                  type="button"
-                  class="filter-reset-btn"
-                  (click)="resetFilters()"
-                  title="Restablecer todos los filtros"
-                >
-                  <mat-icon>restart_alt</mat-icon>
-                  <span>Limpiar filtros</span>
-                </button>
+              <button type="button" class="filter-reset-btn" (click)="resetFilters()"
+                title="Restablecer todos los filtros">
+                <mat-icon>restart_alt</mat-icon>
+                <span>Limpiar filtros</span>
+              </button>
               }
             </div>
           </div>
 
           <!-- Listado de Experiencias (No destacadas primero, y destacadas al fondo) -->
           @if (filteredExperiences().length > 0) {
-            <div class="experiences-horizontal-list">
-              @for (exp of filteredExperiences(); track exp.id) {
-                @if (exp.displayLocation === 'destacada') {
-                  <app-experience-card
-                    [experience]="exp"
-                    variant="featured-horizontal"
-                    [isExpanded]="selectedExperience()?.id === exp.id"
-                    (toggleDetails)="toggleExperienceDetails($event)"
-                    (closeDetails)="closeExperienceDetails()"
-                  />
-                } @else {
-                  <app-experience-card
-                    [experience]="exp"
-                    variant="standard"
-                    [isExpanded]="selectedExperience()?.id === exp.id"
-                    (toggleDetails)="toggleExperienceDetails($event)"
-                    (closeDetails)="closeExperienceDetails()"
-                  />
-                }
-              }
-            </div>
+          <div class="experiences-horizontal-list">
+            @for (exp of filteredExperiences(); track exp.id) {
+            @if (exp.displayLocation === 'destacada') {
+            <app-experience-card [experience]="exp" variant="featured-horizontal"
+              [isExpanded]="selectedExperience()?.id === exp.id" (toggleDetails)="toggleExperienceDetails($event)"
+              (closeDetails)="closeExperienceDetails()" />
+            } @else {
+            <app-experience-card [experience]="exp" variant="standard"
+              [isExpanded]="selectedExperience()?.id === exp.id" (toggleDetails)="toggleExperienceDetails($event)"
+              (closeDetails)="closeExperienceDetails()" />
+            }
+            }
+          </div>
           } @else if (hasActiveFilters()) {
-            <div class="no-filter-results-box">
-              <mat-icon class="no-results-icon">travel_explore</mat-icon>
-              <h4 class="no-results-title">No encontramos experiencias con esos criterios</h4>
-              <p class="no-results-desc">
-                Probá modificando las opciones de búsqueda o limpiá los filtros para ver todas las salidas disponibles.
-              </p>
-              <button type="button" class="filter-reset-action-btn" (click)="resetFilters()">
-                <mat-icon>restart_alt</mat-icon>
-                <span>Ver Todas las Experiencias</span>
-              </button>
-            </div>
+          <div class="no-filter-results-box">
+            <mat-icon class="no-results-icon">travel_explore</mat-icon>
+            <h4 class="no-results-title">No encontramos experiencias con esos criterios</h4>
+            <p class="no-results-desc">
+              Probá modificando las opciones de búsqueda o limpiá los filtros para ver todas las salidas disponibles.
+            </p>
+            <button type="button" class="filter-reset-action-btn" (click)="resetFilters()">
+              <mat-icon>restart_alt</mat-icon>
+              <span>Ver Todas las Experiencias</span>
+            </button>
+          </div>
           }
 
           <!-- Card aparte: Próxima experiencia en preparación (independiente de los filtros) -->
           @if (!hasActiveFilters()) {
-            <div class="experiences-horizontal-list standalone-coming-soon-list">
-              <app-experience-card
-                [experience]="comingSoonCatalogExperience"
-                variant="standard"
-              />
-            </div>
+          <div class="experiences-horizontal-list standalone-coming-soon-list">
+            <app-experience-card [experience]="comingSoonCatalogExperience" variant="standard" />
+          </div>
           }
         </div>
 

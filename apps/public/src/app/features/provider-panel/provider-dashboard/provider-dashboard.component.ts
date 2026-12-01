@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ProviderStoreService, ExperienceProposalRequest } from '../../../core/services/provider-store.service';
 import { TransferSubmission } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
+import { getLocalTodayIso } from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-provider-dashboard',
@@ -2216,20 +2217,12 @@ export class ProviderDashboardComponent implements OnInit {
     this.selectedSubmission.set(null);
   }
 
-  todayIso = this.getLocalTodayIso();
+  todayIso = getLocalTodayIso();
   readonly activeDateExpId = signal<string | null>(null);
   newDateValue = '';
 
-  private getLocalTodayIso(): string {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
   toggleAddDate(expId: string | null): void {
-    this.todayIso = this.getLocalTodayIso();
+    this.todayIso = getLocalTodayIso();
     if (this.activeDateExpId() === expId) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
@@ -2241,7 +2234,7 @@ export class ProviderDashboardComponent implements OnInit {
 
   saveNewDate(expId: string): void {
     if (!this.newDateValue) return;
-    const today = this.getLocalTodayIso();
+    const today = getLocalTodayIso();
     if (this.newDateValue < today) {
       alert('No se pueden programar fechas en el pasado.');
       return;
