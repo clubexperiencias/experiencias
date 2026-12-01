@@ -17,7 +17,12 @@ const mockActivities: ActivityRecord[] = [
     coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
     dateLabel: '24 de Noviembre, 2026',
     status: 'confirmada',
-    provider: { name: 'Travesías Náuticas Ambato', category: 'Kayak', contactPhone: '' },
+    provider: {
+      name: 'Travesías Náuticas Ambato',
+      slug: 'travesias-nauticas-ambato',
+      category: 'Kayak',
+      contactPhone: '',
+    },
     receipt: {
       receiptNumber: 'REC-001',
       transactionId: 'TX-001',
@@ -68,6 +73,7 @@ const mockActivities: ActivityRecord[] = [
 
 class MockActivityHistoryService {
   readonly activities = signal<ActivityRecord[]>(mockActivities).asReadonly();
+  readonly isLoading = signal(false).asReadonly();
   readonly selectedReceipt = signal(null);
   viewReceipt(): void {}
   closeReceipt(): void {}
@@ -122,5 +128,13 @@ describe('ActivitiesHistoryComponent (/perfil/actividades)', () => {
     component.sortOrder.set('desc');
     fixture.detectChanges();
     expect(component.filteredActivities()[0].dateLabel).toContain('12 de Diciembre');
+  });
+
+  it('should render provider name as clickable link when provider route resolves', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const providerLink = el.querySelector('.activity-provider-link') as HTMLAnchorElement | null;
+    expect(providerLink).toBeTruthy();
+    expect(providerLink?.getAttribute('href')).toBe('/prestadores/travesias-nauticas-ambato');
+    expect(providerLink?.textContent).toContain('Travesías Náuticas Ambato');
   });
 });

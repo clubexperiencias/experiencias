@@ -37,7 +37,13 @@ import {
 import { ReceiptModalComponent } from '../../shared/components/receipt-modal/receipt-modal.component';
 import { ExperienceCardComponent } from '../../shared/components/experience-card/experience-card.component';
 import { ExperienceDrawerComponent } from '../../shared/components/experience-drawer/experience-drawer.component';
-import { buildGoogleCalendarUrl } from '../../shared/utils/google-calendar.util';
+import { ActivityCardComponent } from '../../shared/components/activity-card/activity-card.component';
+import {
+  buildActivityGoogleCalendarUrl,
+  resolveActivityProviderRoute,
+  resolveExperienceRoute,
+  resolveProviderSlugForExperience,
+} from '../../shared/utils/activity-routes.util';
 
 export interface CarouselExperienceItem {
   key: string;
@@ -58,6 +64,7 @@ export interface CarouselExperienceItem {
     ReceiptModalComponent,
     ExperienceCardComponent,
     ExperienceDrawerComponent,
+    ActivityCardComponent,
   ],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css',
@@ -348,38 +355,8 @@ export class ProfileComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   getProviderSlug(exp: Experience): string | null {
-    if (exp.providerSlug) {
-      return exp.providerSlug.toLowerCase().trim() === 'club'
-        ? DEFAULT_CLUB_PROFILE.slug
-        : exp.providerSlug;
-    }
-    if (this.isClubExperience(exp)) return DEFAULT_CLUB_PROFILE.slug;
-
-    if (this.providerStore) {
-      const providers = this.providerStore.providers();
-      const expEmail = (exp.providerEmail || '').trim().toLowerCase();
-      const expName = (exp.providerName || '').trim().toLowerCase();
-      const expAgency = (exp.providerAgency || '').trim().toLowerCase();
-
-      const match = providers.find((p) => {
-        if (!p.slug) return false;
-        if (exp.providerId && p.id === exp.providerId) return true;
-        const pEmail = (p.email || '').trim().toLowerCase();
-        const pName = (p.name || '').trim().toLowerCase();
-        const pAgency = (p.agency || '').trim().toLowerCase();
-
-        if (expEmail && pEmail && pEmail === expEmail) return true;
-        if (expName && ((pName && pName === expName) || (pAgency && pAgency === expName))) return true;
-        if (expAgency && ((pAgency && pAgency === expAgency) || (pName && pName === expAgency))) return true;
-        return false;
-      });
-
-      if (match?.slug) {
-        return match.slug;
-      }
-    }
-
-    return null;
+    const providers = this.providerStore ? this.providerStore.providers() : [];
+    return resolveProviderSlugForExperience(exp, providers);
   }
 
   closeExperienceDetails(): void {
@@ -404,18 +381,12 @@ export class ProfileComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly recentActivities = () => this.activityService.activities().slice(0, 2);
 
   getExperienceRoute(experienceId: string, slug?: string): string {
-    const exp =
-      (slug ? this.experienceService.getExperienceBySlug(slug) : undefined) ??
-      this.experienceService.getPublishedExperienceById(experienceId) ??
-      this.experienceService.getExperienceById(experienceId);
-    if (exp?.slug) {
-      return `/experiencias/${exp.slug}`;
-    }
-    if (slug) {
-      return `/experiencias/${slug}`;
-    }
-    const cleanId = experienceId.replace(/^exp[-_]/, '');
-    return cleanId ? `/experiencias/${cleanId}` : '/experiencias';
+    return resolveExperienceRoute(this.experienceService, experienceId, slug);
+  }
+
+  getActivityProviderRoute(act: ActivityRecord): string | null {
+    const providers = this.providerStore ? this.providerStore.providers() : [];
+    return resolveActivityProviderRoute(act, this.experienceService, providers);
   }
 
   readonly connectingGoogle = signal(false);
@@ -1081,22 +1052,7 @@ export class ProfileComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   getActivityGoogleCalendarUrl(act: ActivityRecord): string {
-    const details = [
-      `Experiencia reservada en Experiencias Club.`,
-      act.receipt?.receiptNumber ? `Recibo Nº: ${act.receipt.receiptNumber}` : '',
-      act.provider?.name ? `Prestador: ${act.provider.name}` : '',
-      act.provider?.contactPhone ? `Contacto: ${act.provider.contactPhone}` : '',
-      act.slug ? `Ficha: https://experiencias.club/experiencias/${act.slug}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    return buildGoogleCalendarUrl({
-      title: act.title,
-      date: act.dateLabel,
-      location: act.region || 'Catamarca, Argentina',
-      details,
-    });
+    return buildActivityGoogleCalendarUrl(act);
   }
 
   copyCoupon(code: string): void {

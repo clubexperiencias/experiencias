@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivityHistoryService } from '../../../core/services/activity-history.service';
 import { ExperienceService } from '../../../core/services/experience.service';
+import { ProviderStoreService } from '../../../core/services/provider-store.service';
 import { ActivityRecord, PaymentReceipt } from '../../../core/models/activity-history.model';
 import {
   BreadcrumbComponent,
@@ -10,7 +11,12 @@ import {
 import { HeaderComponent } from '../../../shared/components/header/header.component';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
 import { ReceiptModalComponent } from '../../../shared/components/receipt-modal/receipt-modal.component';
-import { buildGoogleCalendarUrl } from '../../../shared/utils/google-calendar.util';
+import { ActivityCardComponent } from '../../../shared/components/activity-card/activity-card.component';
+import {
+  buildActivityGoogleCalendarUrl,
+  resolveActivityProviderRoute,
+  resolveExperienceRoute,
+} from '../../../shared/utils/activity-routes.util';
 
 export type ActivitySort = 'desc' | 'asc';
 
@@ -23,6 +29,7 @@ export type ActivitySort = 'desc' | 'asc';
     HeaderComponent,
     FooterComponent,
     ReceiptModalComponent,
+    ActivityCardComponent,
   ],
   templateUrl: './activities-history.component.html',
   styleUrls: ['./activities-history.component.css'],
@@ -30,6 +37,7 @@ export type ActivitySort = 'desc' | 'asc';
 export class ActivitiesHistoryComponent {
   readonly activityService = inject(ActivityHistoryService);
   private readonly experienceService = inject(ExperienceService);
+  private readonly providerStore = inject(ProviderStoreService, { optional: true });
   mobileMenuOpen = false;
 
   readonly breadcrumbs: BreadcrumbItem[] = [
@@ -44,18 +52,12 @@ export class ActivitiesHistoryComponent {
   readonly sortOrder = signal<ActivitySort>('desc');
 
   getExperienceRoute(experienceId: string, slug?: string): string {
-    const exp =
-      (slug ? this.experienceService.getExperienceBySlug(slug) : undefined) ??
-      this.experienceService.getPublishedExperienceById(experienceId) ??
-      this.experienceService.getExperienceById(experienceId);
-    if (exp?.slug) {
-      return `/experiencias/${exp.slug}`;
-    }
-    if (slug) {
-      return `/experiencias/${slug}`;
-    }
-    const cleanId = experienceId.replace(/^exp[-_]/, '');
-    return cleanId ? `/experiencias/${cleanId}` : '/experiencias';
+    return resolveExperienceRoute(this.experienceService, experienceId, slug);
+  }
+
+  getActivityProviderRoute(act: ActivityRecord): string | null {
+    const providers = this.providerStore ? this.providerStore.providers() : [];
+    return resolveActivityProviderRoute(act, this.experienceService, providers);
   }
 
   openReceipt(receipt: PaymentReceipt): void {
@@ -63,22 +65,7 @@ export class ActivitiesHistoryComponent {
   }
 
   getActivityGoogleCalendarUrl(act: ActivityRecord): string {
-    const details = [
-      `Experiencia reservada en Experiencias Club.`,
-      act.receipt?.receiptNumber ? `Recibo Nº: ${act.receipt.receiptNumber}` : '',
-      act.provider?.name ? `Prestador: ${act.provider.name}` : '',
-      act.provider?.contactPhone ? `Contacto: ${act.provider.contactPhone}` : '',
-      act.slug ? `Ficha: https://experiencias.club/experiencias/${act.slug}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    return buildGoogleCalendarUrl({
-      title: act.title,
-      date: act.dateLabel,
-      location: act.region || 'Catamarca, Argentina',
-      details,
-    });
+    return buildActivityGoogleCalendarUrl(act);
   }
 
   readonly filteredActivities = computed<ActivityRecord[]>(() => {

@@ -137,7 +137,7 @@ export class LoginComponent implements OnInit {
   async submitLogin(): Promise<void> {
     const emailVal = this.email().trim().toLowerCase();
     if (!emailVal) {
-      this.error.set('Por favor, ingresá tu correo electrónico.');
+      this.error.set('Por favor, ingresa tu correo electrónico.');
       return;
     }
 

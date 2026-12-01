@@ -75,7 +75,7 @@ describe('ActivityHistoryService', () => {
       coverImage: '/img.jpg',
       dateLabel: '25 de noviembre de 2026',
       status: 'confirmada',
-      provider: { name: 'Club de Experiencias', category: 'Náutica' },
+      provider: { name: 'Club de Experiencias', category: 'Náutica', contactPhone: '' },
       receipt: {
         receiptNumber: 'KAY-7DTG',
         transactionId: 'tx-1',

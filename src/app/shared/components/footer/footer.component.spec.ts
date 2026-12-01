@@ -25,12 +25,15 @@ describe('FooterComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render location text and provider link', () => {
+  it('should render location text and provider links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.location-place')?.textContent).toContain('Laguna Blanca');
-    const providerLink = compiled.querySelector('.footer-provider-link[routerLink]');
+    const providerLink = compiled.querySelector('.footer-provider-link');
     expect(providerLink).toBeTruthy();
-    expect(providerLink?.getAttribute('routerLink')).toBe('/prestadores');
+    expect(providerLink?.getAttribute('href')).toBe('https://prestadores.experiencias.club');
+    const becomeProviderLink = compiled.querySelector('.footer-become-provider-btn');
+    expect(becomeProviderLink).toBeTruthy();
+    expect(becomeProviderLink?.getAttribute('routerLink')).toBe('/prestadores/emergentes');
   });
 
   it('should render the black session strip with guest info when not logged in', () => {
@@ -44,8 +47,15 @@ describe('FooterComponent', () => {
     expect(loginBtn?.getAttribute('routerLink')).toBe('/ingresar');
   });
 
-  it('should render user email, membership tier and logout button when subscribed', async () => {
-    await newsletter.joinWaitlist({ email: 'socio@example.com' });
+  it('should render user email, membership tier and logout button when subscribed', () => {
+    (newsletter as any)._currentMember.set({
+      email: 'socio@example.com',
+      position: 12,
+      joinedAt: new Date().toISOString(),
+      membershipTier: 'emergente',
+      referralCode: 'CAT-TEST01',
+      referralsCount: 0,
+    });
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;

@@ -29,6 +29,8 @@ describe('AdminReceiptModalComponent Logic', () => {
       url: 'https://example.com/receipt.jpg',
       fileName: 'receipt.jpg',
       storageKey: 'receipt.jpg',
+      mimeType: 'image/jpeg',
+      sizeBytes: 1024,
     },
   };
 

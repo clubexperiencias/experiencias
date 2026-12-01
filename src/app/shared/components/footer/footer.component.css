@@ -157,19 +157,39 @@
 }
 
 .landscape-link {
+  position: relative;
+  display: inline-block;
   color: #000000;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: rgba(0, 0, 0, 0.28);
-  transition: all 0.2s ease;
+  text-decoration: none !important;
+  padding-bottom: 4px;
+  transition: color 0.15s ease;
+}
+
+.landscape-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: #666666;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .landscape-link:hover,
+.landscape-link:focus-visible,
 .landscape-link:hover .location-place,
 .landscape-link:hover .location-coords {
   color: #000000 !important;
   opacity: 1 !important;
-  text-decoration-color: #000000;
+  text-decoration: none !important;
+}
+
+.landscape-link:hover::after,
+.landscape-link:focus-visible::after {
+  transform: scaleX(1);
 }
 
 .footer-links {
@@ -181,23 +201,49 @@
 
 .footer-faq-link,
 .footer-provider-link {
+  position: relative;
   color: #000000 !important;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: rgba(0, 0, 0, 0.28);
-  font-weight: 600;
+  text-decoration: none !important;
+  font-weight: 500;
   font-size: 0.78rem;
-  transition: all 0.2s ease;
+  transition: color 0.15s ease;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.5rem;
 }
 
+.footer-faq-link::after,
+.footer-provider-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0.5rem;
+  right: 0.5rem;
+  height: 3.5px;
+  background: #ffcc00;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.footer-provider-link::after {
+  background: #80b3ff;
+}
+
 .footer-faq-link:hover,
-.footer-provider-link:hover {
+.footer-faq-link:focus-visible,
+.footer-provider-link:hover,
+.footer-provider-link:focus-visible {
   color: #000000 !important;
-  text-decoration-color: #000000;
+  text-decoration: none !important;
+}
+
+.footer-faq-link:hover::after,
+.footer-faq-link:focus-visible::after,
+.footer-provider-link:hover::after,
+.footer-provider-link:focus-visible::after {
+  transform: scaleX(1);
 }
 
 .footer-become-provider-btn {
@@ -206,7 +252,7 @@
   justify-content: center;
   color: #000000 !important;
   text-decoration: none !important;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.76rem;
   transition: all 0.2s ease;
   padding: 0.25rem 0.65rem;
@@ -229,7 +275,7 @@
   gap: 0.35rem;
   color: #000000 !important;
   text-decoration: none !important;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.76rem;
   transition: all 0.2s ease;
   padding: 0.25rem 0.65rem;
