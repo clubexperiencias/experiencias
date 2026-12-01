@@ -7,6 +7,7 @@ import { ProviderStoreService } from '../../../core/services/provider-store.serv
 import { ExperienceService } from '../../../core/services/experience.service';
 import { ProviderExperience } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
+import { getLocalTodayIso } from '../../../shared/utils/date.util';
 import { ProviderExperienceAlbumModalComponent } from '../provider-experience-album-modal/provider-experience-album-modal.component';
 
 @Component({
@@ -1198,7 +1199,7 @@ export class ProviderExperienceDetailComponent implements OnInit {
   readonly calendarViewMode = signal<'calendar' | 'list'>('calendar');
 
   newDateValue = '';
-  readonly todayIso = new Date().toISOString().slice(0, 10);
+  readonly todayIso = getLocalTodayIso();
 
   readonly monthLabel = computed(() => {
     const d = this.calendarCurrentMonth();

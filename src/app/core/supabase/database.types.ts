@@ -334,7 +334,7 @@ export interface Database {
           kicker?: string;
           video_url?: string;
           video_poster?: string;
-          difficulty: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna' | string;
+          difficulty: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna' | string;
           duration_label: string;
           altitude_meters?: number;
           best_season?: string;
@@ -377,7 +377,7 @@ export interface Database {
           kicker?: string;
           video_url?: string;
           video_poster?: string;
-          difficulty?: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna' | string;
+          difficulty?: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna' | string;
           duration_label?: string;
           altitude_meters?: number;
           best_season?: string;
@@ -420,7 +420,7 @@ export interface Database {
           kicker?: string;
           video_url?: string;
           video_poster?: string;
-          difficulty?: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna' | string;
+          difficulty?: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna' | string;
           duration_label?: string;
           altitude_meters?: number;
           best_season?: string;
@@ -462,7 +462,7 @@ export interface Database {
           region: string;
           meeting_point: string;
           cover_image: string;
-          difficulty: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+          difficulty: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
           duration_label: string;
           price_ars: number;
           capacity_per_date: number;
@@ -481,7 +481,7 @@ export interface Database {
           region?: string;
           meeting_point?: string;
           cover_image?: string;
-          difficulty?: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+          difficulty?: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
           duration_label?: string;
           price_ars?: number;
           capacity_per_date?: number;
@@ -499,7 +499,7 @@ export interface Database {
           region?: string;
           meeting_point?: string;
           cover_image?: string;
-          difficulty?: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+          difficulty?: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
           duration_label?: string;
           price_ars?: number;
           capacity_per_date?: number;

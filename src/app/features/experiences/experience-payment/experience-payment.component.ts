@@ -5,6 +5,11 @@ import {
 } from '../../../core/services/newsletter.service';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
 import { buildGoogleCalendarUrl } from '../../../shared/utils/google-calendar.util';
+import {
+  advanceVisibleWeeks,
+  computeWeekCutoffIso,
+  getLocalTodayIso,
+} from '../../../shared/utils/date.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -299,7 +304,7 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly dateOptions = computed(() => {
     const exp = this.experience();
     if (!exp) return [];
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalTodayIso();
     return (exp.dates || [])
       .filter((date) => date >= today && !this.store.isDateClosed(exp, date))
       .map((date) => {
@@ -318,26 +323,13 @@ export class ExperiencePaymentComponent implements OnInit {
 
   readonly visibleWeeksCount = signal<number>(1);
 
-  private computeCutoffIso(startDateStr: string, weeks: number): string {
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
-  }
-
-  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
-    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
-    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
-    const t1 = Date.UTC(y1, m1 - 1, d1);
-    const t2 = Date.UTC(y2, m2 - 1, d2);
-    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
-  }
-
   readonly visibleDateOptions = computed(() => {
     const all = this.dateOptions();
     if (all.length === 0) return [];
 
     const firstDateStr = all[0].date;
     const weeks = this.visibleWeeksCount();
-    const cutoffIso = this.computeCutoffIso(firstDateStr, weeks);
+    const cutoffIso = computeWeekCutoffIso(firstDateStr, weeks);
 
     const selected = this.formValue().date;
     return all.filter((opt) => opt.date < cutoffIso || opt.date === selected);
@@ -353,24 +345,8 @@ export class ExperiencePaymentComponent implements OnInit {
   loadMoreWeeks(): void {
     const all = this.dateOptions();
     if (all.length === 0) return;
-    const firstDateStr = all[0].date;
-    const lastDateStr = all[all.length - 1].date;
-    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
-
-    let currentWeeks = this.visibleWeeksCount();
-    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-    const prevCount = all.filter((d) => d.date < prevCutoff).length;
-
-    while (currentWeeks < maxWeeks) {
-      currentWeeks++;
-      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-      const nextCount = all.filter((d) => d.date < nextCutoff).length;
-      if (nextCount > prevCount || nextCount >= all.length) {
-        break;
-      }
-    }
-
-    this.visibleWeeksCount.set(currentWeeks);
+    const dates = all.map((d) => d.date);
+    this.visibleWeeksCount.set(advanceVisibleWeeks(dates, this.visibleWeeksCount()));
   }
 
   readonly isBookingBlocked = computed(() => {
@@ -537,7 +513,7 @@ export class ExperiencePaymentComponent implements OnInit {
     return false;
   });
 
-  readonly todayIso = new Date().toISOString().split('T')[0];
+  readonly todayIso = getLocalTodayIso();
   readonly checkInDate = signal<string>('');
   readonly checkOutDate = signal<string>('');
 
@@ -546,7 +522,7 @@ export class ExperiencePaymentComponent implements OnInit {
     if (!checkIn) {
       const d = new Date();
       d.setDate(d.getDate() + 1);
-      return d.toISOString().split('T')[0];
+      return getLocalTodayIso(d);
     }
     const d = new Date(checkIn);
     d.setDate(d.getDate() + 1);

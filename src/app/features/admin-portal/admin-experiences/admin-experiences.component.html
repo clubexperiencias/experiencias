@@ -1,0 +1,983 @@
+    <div class="experiences-admin-container">
+      <!-- Toast Feedback -->
+      @if (feedbackToast()) {
+        <div class="toast-banner">
+          <span>{{ feedbackToast() }}</span>
+        </div>
+      }
+
+      @if (notFound()) {
+        <!-- Modo Error: Experiencia no encontrada -->
+        <div class="empty-state-card" style="margin-top: 1.5rem; text-align: center; padding: 2.5rem 1.5rem;">
+          <h2 class="card-heading">Experiencia no encontrada</h2>
+          <p class="card-subheading">No pudimos encontrar la experiencia solicitada en el catálogo.</p>
+          <a [routerLink]="backToListLink()" class="btn-back-panel" style="margin-top: 1.25rem; display: inline-flex;">
+            Volver a Experiencias
+          </a>
+        </div>
+      } @else if ((isRouteEditMode() || isRouteCreateMode()) && editingExperience(); as exp) {
+        <!-- Modo Edición / Creación en Subruta: /experiencias/:slug/editar o /experiencias/nueva -->
+        <div class="edit-page-card">
+          <div class="admin-page-header">
+            <div class="header-titles">
+              <span class="section-kicker">GESTIÓN DE CATÁLOGO & RUTAS WEB</span>
+              <div class="title-row">
+                <h1 class="card-heading">{{ isRouteCreateMode() ? 'Crear Nueva Experiencia' : ('Editar Experiencia: ' + editTitle()) }}</h1>
+              </div>
+              <p class="card-subheading">
+                {{ isRouteCreateMode()
+                  ? 'Como administrador, podés cargar una nueva experiencia oficial para el catálogo de experiencias.club definiendo su slug, tarifas, cupos y contenidos.'
+                  : 'Como administrador, podés actualizar el slug de publicación oficial, tarifas, cupos y contenidos de la experiencia.' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-page-body">
+            <app-experience-form
+              [mode]="'admin'"
+              [initialExperience]="initialExperience()"
+              [isCreateMode]="isRouteCreateMode()"
+              [isClubExperience]="isCurrentExperienceClub()"
+              [clubConfigRoute]="getConfigRoute()"
+              [providerMpInfo]="currentAdminMpInfo()"
+              [registeredProviders]="registeredProviders()"
+              [clubProfile]="adminStore.clubProfile()"
+              [usdExchangeRate]="usdExchangeRate()"
+              [saving]="saving()"
+              [cancelRoute]="isRouteCreateMode() ? backToListLink() : getDetailRoute(exp)"
+              (providerChange)="onAdminProviderChange($event)"
+              (saveExperience)="onSaveAdminExperience($event)"
+              (cancel)="onCancelAdminEdit()"
+            />
+          </div>
+        </div>
+      } @else if (isRouteDetailMode() && editingExperience(); as exp) {
+        <!-- Modo Ficha de la Experiencia: /experiencias/:slug (Punto intermedio) -->
+        <div class="fiche-page-card">
+          <!-- Contenido de la Ficha (Estilo Web Pública) -->
+          <div class="fiche-body">
+            <!-- 1. HERO CARD: Título, Kicker, Bajada y Badges Oficiales -->
+            <div class="fiche-section-card hero-fiche-card" [class.is-club-card]="isClub(exp)">
+              <div class="fiche-hero-header">
+                <div class="hero-kicker-row">
+                  <span class="hero-kicker">{{ exp.kicker || 'EXPEDICIÓN OFICIAL DEL CLUB' }}</span>
+                  <div class="hero-badges-row">
+                    <a
+                      [href]="getPublicExperienceUrl(exp)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-hero-public-web"
+                      title="Ver cómo se visualiza actualmente en la web pública"
+                    >
+                      <mat-icon class="btn-icon-sm">open_in_new</mat-icon>
+                      <span>Ver en la Web</span>
+                    </a>
+                    @if (exp.status === 'publicada') {
+                      <button
+                        type="button"
+                        class="status-pill is-published is-clickable"
+                        (click)="toggleStatus(exp, 'oculta')"
+                        title="Click para pausar esta experiencia"
+                      >
+                        Publicada
+                      </button>
+                    } @else if (exp.status === 'pendiente') {
+                      <button
+                        type="button"
+                        class="status-pill is-pending is-clickable"
+                        [disabled]="isProposalProcessing(exp.id)"
+                        (click)="approveProposal(exp)"
+                        title="Click para aprobar esta nueva experiencia y publicarla"
+                      >
+                        Postulación
+                      </button>
+                    } @else if (exp.status === 'borrador' || !exp.status) {
+                      <button
+                        type="button"
+                        class="status-pill is-draft is-clickable"
+                        (click)="toggleStatus(exp, 'publicada')"
+                        title="Click para aprobar nueva experiencia y publicarla"
+                      >
+                        Borrador
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="status-pill is-hidden is-clickable"
+                        (click)="toggleStatus(exp, 'publicada')"
+                        title="Click para activar y publicar esta experiencia"
+                      >
+                        {{ exp.status === 'rechazada' ? 'Rechazada' : 'Pausada' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <h1 class="fiche-hero-title">{{ exp.title }}</h1>
+                @if (exp.tagline) {
+                  <p class="fiche-hero-sub">{{ exp.tagline }}</p>
+                }
+                @if (exp.description && exp.description !== exp.tagline) {
+                  <p class="fiche-hero-desc">{{ exp.description }}</p>
+                }
+              </div>
+
+              <!-- Specs Técnicas Rápidas -->
+              <div class="fiche-specs-grid">
+                <div class="spec-tile">
+                  <span class="spec-label">{{ isLodging() ? 'ACCESIBILIDAD / PERFIL' : 'DIFICULTAD' }}</span>
+                  <span class="spec-value">{{ isLodging() ? 'Accesible / Familiar' : exp.difficulty }}</span>
+                </div>
+                <div class="spec-tile">
+                  <span class="spec-label">{{ isLodging() ? 'ESTADÍA MÍNIMA' : 'DURACIÓN' }}</span>
+                  <span class="spec-value">{{ exp.durationLabel }}</span>
+                </div>
+                <div class="spec-tile">
+                  <span class="spec-label">ALTITUD</span>
+                  <span class="spec-value">{{ exp.altitudeMeters > 0 ? (exp.altitudeMeters + ' msnm') : 'N/A' }}</span>
+                </div>
+                <div class="spec-tile">
+                  <span class="spec-label">{{ isLodging() ? 'CAPACIDAD MÁXIMA' : 'CUPO MÁXIMO' }}</span>
+                  <span class="spec-value">{{ exp.maxSpotsPerGroup }} {{ isLodging() ? (exp.maxSpotsPerGroup === 1 ? 'huésped' : 'huéspedes') : 'personas' }}</span>
+                </div>
+                <div class="spec-tile">
+                  <span class="spec-label">REGIÓN</span>
+                  <span class="spec-value">{{ exp.region }}</span>
+                </div>
+                <div class="spec-tile">
+                  <span class="spec-label">TEMPORADA</span>
+                  <span class="spec-value">{{ exp.bestSeason || 'Todo el año' }}</span>
+                </div>
+              </div>
+
+              <!-- Media Principal: Video o Imagen de Portada -->
+              @if (exp.videoUrl) {
+                <div class="fiche-media-player-wrap">
+                  <video
+                    [src]="exp.videoUrl"
+                    controls
+                    playsinline
+                    [poster]="exp.videoPoster || exp.coverImage"
+                    class="fiche-video-element"
+                  >
+                    Tu navegador no soporta reproducción de video.
+                  </video>
+                </div>
+              } @else if (exp.coverImage) {
+                <div class="fiche-cover-img-wrap">
+                  <img [src]="exp.coverImage" [alt]="exp.title" class="fiche-cover-img" />
+                </div>
+              }
+            </div>
+
+            <!-- 2. ARANCEL OFICIAL & SALIDAS PROGRAMADAS -->
+            <div class="fiche-section-card pricing-fiche-card" [class.is-club-card]="isClub(exp)">
+              <div class="pricing-card-flex">
+                <div class="price-data">
+                  <span class="price-title">ARANCEL OFICIAL DE PUBLICACIÓN</span>
+                  <div class="price-figures">
+                    <span class="ars-price">{{ exp.priceArs | ars }}</span>
+                    @if (exp.priceUsd) {
+                      <span class="usd-price">USD {{ exp.priceUsd }}</span>
+                    }
+                  </div>
+                  <span class="price-note">
+                    {{ exp.promosAndPricing || 'Prioridad y aranceles especiales para socios de nuestro Club de Experiencias.' }}
+                  </span>
+                </div>
+              </div>
+
+              @if (upcomingDates().length > 0) {
+                <div class="fiche-dates-section">
+                  <h4 class="fiche-subhead-title">Fechas de Salida Programadas</h4>
+                  <div class="dates-chips-grid">
+                    @for (d of upcomingDates(); track d) {
+                      <div class="date-chip-item">
+                        <span class="date-chip-text">{{ d | fecha: 'larga' }}</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- 3. PRESTADOR ASIGNADO & DATOS DE COBRO (CBU) -->
+            <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+              <div class="section-title-row">
+                <h3 class="fiche-card-title">Prestador Asignado & Datos de Cobro (CBU)</h3>
+                @if (isClub(exp)) {
+                  <span class="club-locked-chip">
+                    Cuenta Oficial del Club
+                  </span>
+                }
+              </div>
+
+              <div class="provider-info-grid">
+                <div class="info-item">
+                  <span class="info-label">PRESTADOR</span>
+                  <strong class="info-value">{{ isClub(exp) ? adminStore.clubProfile().name : (exp.providerName || 'No asignado') }}</strong>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">CONTACTO / TELÉFONO</span>
+                  <span class="info-value">{{ isClub(exp) ? adminStore.clubProfile().phone : (exp.providerPhone || 'N/A') }}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">CBU / CVU O ALIAS</span>
+                  <strong class="info-value text-blue">{{ isClub(exp) ? adminStore.clubProfile().cbuAlias : (exp.providerCbuAlias || 'N/A') }}</strong>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">CUIT / DNI</span>
+                  <span class="info-value">{{ isClub(exp) ? adminStore.clubProfile().cuitDni : (exp.providerCuitDni || 'N/A') }}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">BANCO / ENTIDAD</span>
+                  <span class="info-value">{{ isClub(exp) ? adminStore.clubProfile().bankName : (exp.providerBankName || 'N/A') }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3.1 COBROS CON MERCADO PAGO -->
+            <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+              <div class="section-title-row">
+                <h3 class="fiche-card-title">Cobros con Mercado Pago (Acreditación Instantánea)</h3>
+                @if (getExpMpConnected(exp)) {
+                  <span class="mp-status-pill connected">
+                    Cuenta Vinculada
+                  </span>
+                } @else {
+                  <span class="mp-status-pill disconnected">
+                    No Vinculada
+                  </span>
+                }
+              </div>
+
+              <div class="provider-info-grid">
+                <div class="info-item">
+                  <span class="info-label">ESTADO DE INTEGRACIÓN</span>
+                  <strong class="info-value" [class.text-green]="getExpMpConnected(exp)">
+                    {{ getExpMpConnected(exp) ? 'Habilitada y activa en checkout' : 'Deshabilitada (Solo CBU)' }}
+                  </strong>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">ID DE COBRADOR (COLLECTOR ID)</span>
+                  <span class="info-value">
+                    @if (getExpMpCollectorId(exp)) {
+                      <code class="mp-code-badge">{{ getExpMpCollectorId(exp) }}</code>
+                    } @else {
+                      <span class="text-muted">No asignado</span>
+                    }
+                  </span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">TITULAR REGISTRADO</span>
+                  <span class="info-value">{{ getExpMpNickname(exp) || '—' }}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">DESTINO DE FONDOS</span>
+                  <span class="info-value">{{ getExpMpConnected(exp) ? (isClub(exp) ? 'Acreditación instantánea a la cuenta oficial del Club' : 'Acreditación instantánea a la cuenta del prestador') : 'Transferencia bancaria directa por CBU' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3.2 SOCIOS QUE GUARDARON EN FAVORITOS (ME GUSTA) -->
+            <div id="seccion-favoritos" class="fiche-section-card seccion-favoritos" [class.is-club-card]="isClub(exp)">
+              <div class="section-title-row">
+                <div class="favorites-title-wrap">
+                  <div class="title-with-icon">
+                    <span class="material-icons-outlined card-header-icon" style="color: #ff4081;">favorite</span>
+                    <h3 class="fiche-card-title">Socios que Guardaron en Favoritos</h3>
+                  </div>
+                  <p class="section-subtext">
+                    Nómina de socios activos y registrados que han agregado esta experiencia a sus me gusta en la plataforma.
+                  </p>
+                </div>
+                <div class="favorites-header-actions">
+                  <span class="favorites-count-badge" [class.has-favorites]="detailFavoritedMembers().length > 0">
+                    <span class="material-icons-outlined count-icon">favorite</span>
+                    {{ detailFavoritedMembers().length }} {{ detailFavoritedMembers().length === 1 ? 'me gusta' : 'me gustas' }}
+                  </span>
+                </div>
+              </div>
+
+              @if (isLoadingDetailFavorites()) {
+                <div class="favorites-loading-placeholder">
+                  <span class="loading-spinner-sm"></span>
+                  <span>Consultando registros de favoritos en la base de datos...</span>
+                </div>
+              } @else if (detailFavoritesError()) {
+                <div class="favorites-error-placeholder">
+                  <span class="material-icons-outlined error-fav-icon">error_outline</span>
+                  <div class="error-fav-texts">
+                    <strong>Error al cargar favoritos</strong>
+                    <p>{{ detailFavoritesError() }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-retry-favorites"
+                    (click)="loadExperienceFavorites(editingExperience())"
+                  >
+                    <span class="material-icons-outlined">refresh</span>
+                    Reintentar
+                  </button>
+                </div>
+              } @else if (detailFavoritedMembers().length > 0) {
+                <div class="favorited-members-table-wrap">
+                  <table class="favorited-members-table">
+                    <thead>
+                      <tr>
+                        <th>Socio</th>
+                        <th>N° Socio / Categoría</th>
+                        <th>Contacto</th>
+                        <th>Fecha de Favorito</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (member of detailFavoritedMembers(); track member.id || member.email) {
+                        <tr>
+                          <td class="col-socio">
+                            <div class="socio-profile-cell">
+                              @if (member.avatar) {
+                                <img [src]="member.avatar" alt="Avatar" class="socio-avatar-img" />
+                              } @else {
+                                <div class="socio-avatar-fallback">
+                                  {{ member.name.charAt(0).toUpperCase() }}
+                                </div>
+                              }
+                              <div class="socio-names-wrap">
+                                <span class="socio-display-name">{{ member.name }}</span>
+                                <span class="socio-email-subtext">{{ member.email }}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="col-tier">
+                            <div class="tier-pill-wrap">
+                              <span class="socio-tier-pill" [class]="'tier-' + member.tier.toLowerCase()">
+                                {{ member.tier | uppercase }}
+                              </span>
+                              @if (member.memberNumber) {
+                                <span class="socio-number-tag">#{{ member.memberNumber }}</span>
+                              }
+                            </div>
+                          </td>
+                          <td class="col-contact">
+                            <div class="contact-cell-wrap">
+                              @if (member.phone) {
+                                <a [href]="getWhatsappLink(member.phone, member.name)" target="_blank" rel="noopener noreferrer" class="contact-link whatsapp" title="Escribir por WhatsApp">
+                                  {{ member.phone }}
+                                </a>
+                              } @else {
+                                <span class="text-muted">—</span>
+                              }
+                            </div>
+                          </td>
+                          <td class="col-date">
+                            <span class="favorited-date-text">
+                              {{ member.favoritedAt ? (member.favoritedAt | date:'dd/MM/yyyy HH:mm') : '—' }}
+                            </span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="favorites-empty-placeholder">
+                  <span class="material-icons-outlined empty-fav-icon">favorite_border</span>
+                  <div class="empty-fav-texts">
+                    <strong>Sin me gustas registrados</strong>
+                    <p>Ningún socio ha guardado esta experiencia en favoritos todavía en la base de datos o en su lista de deseos.</p>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- 4. CRONOGRAMA E ITINERARIO DE LA JORNADA -->
+            <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+              <div class="section-title-row">
+                <div>
+                  <h3 class="fiche-card-title">Cronograma e Itinerario de la Jornada</h3>
+                  <p class="section-subtext">
+                    Línea de tiempo paso a paso tal como se renderiza para los exploradores en la web pública.
+                  </p>
+                </div>
+              </div>
+
+              @if (itinerarySteps().length > 0) {
+                <div class="timeline-list">
+                  @for (step of itinerarySteps(); track $index) {
+                    <div class="timeline-step">
+                      <div class="timeline-time">{{ step.time }}</div>
+                      <div class="timeline-body">
+                        <h4>{{ step.title }}</h4>
+                        @if (step.description && step.description !== step.title) {
+                          <p>{{ step.description }}</p>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else if (exp.itinerary) {
+                <div class="raw-itinerary-box">
+                  <p style="white-space: pre-line; margin: 0; color: rgba(255, 255, 255, 0.85); font-size: 0.9rem; line-height: 1.6;">
+                    {{ exp.itinerary }}
+                  </p>
+                </div>
+              } @else {
+                <div class="album-empty-placeholder">
+                  <span>No se ha cargado un itinerario específico aún para esta experiencia.</span>
+                </div>
+              }
+            </div>
+
+            <!-- 5. DETALLES DE LA EXPERIENCIA -->
+            @if ((exp.included && exp.included.length > 0) || (exp.highlights && exp.highlights.length > 0)) {
+              <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+                <h3 class="fiche-card-title">Detalles de la Experiencia</h3>
+                <div class="simple-logistics-grid">
+                  <!-- Servicios Incluidos -->
+                  @if (exp.included && exp.included.length > 0) {
+                    <div class="simple-logistics-col">
+                      <div class="simple-col-title-wrap">
+                        <h4 class="simple-col-title">Servicios e Indumentaria Provista</h4>
+                      </div>
+                      <ul class="simple-check-list">
+                        @for (inc of exp.included; track inc) {
+                          <li>{{ inc }}</li>
+                        }
+                      </ul>
+                    </div>
+                  }
+
+                  <!-- Qué Debes Traer -->
+                  @if (exp.highlights && exp.highlights.length > 0) {
+                    <div class="simple-logistics-col traer-col">
+                      <div class="simple-col-title-wrap">
+                        <h4 class="simple-col-title">Qué Debes Traer</h4>
+                      </div>
+                      <ul class="simple-check-list blue-checks">
+                        @for (item of exp.highlights; track item) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- 6. PUNTO DE ENCUENTRO & UBICACIÓN -->
+            <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+              <h3 class="fiche-card-title">{{ isLodging() ? 'Ubicación & Acceso al Alojamiento' : 'Logística & Punto de Encuentro' }}</h3>
+              <p class="meeting-point-desc">
+                {{ exp.meetingPoint || 'Lugar a coordinar con los exploradores inscriptos' }} ({{ exp.region }})
+              </p>
+
+              @if (exp.meetingPointUrl || exp.meetingPoint) {
+                <div class="location-actions-row">
+                  <a
+                    [href]="getGoogleMapsUrl(exp.meetingPoint, exp.region, exp.meetingPointUrl)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="location-btn maps-btn"
+                  >
+                    <span>Abrir en Google Maps</span>
+                  </a>
+                </div>
+              }
+            </div>
+
+            <!-- 7. ÁLBUM & GALERÍA DE FOTOS -->
+            @if (exp.albumPhotos && exp.albumPhotos.length > 0) {
+              <div class="fiche-section-card" [class.is-club-card]="isClub(exp)">
+                <div class="section-title-row">
+                  <div>
+                    <h3 class="fiche-card-title">Álbum Oficial</h3>
+                    <p class="section-subtext">
+                      {{ exp.albumPhotos.length }} fotos cargadas ({{ detailFeaturedPhotos().length }} destacadas, {{ detailGalleryPhotos().length }} en la galería).
+                    </p>
+                  </div>
+                </div>
+
+                <div class="fiche-album-grid">
+                  @for (photo of exp.albumPhotos; track photo.id) {
+                    <div class="fiche-album-card" [class.is-featured-card]="photo.isFeatured" [class.is-cover-card]="photo.isCover">
+                      <div class="thumb-wrap">
+                        <img [src]="photo.url" [alt]="photo.caption || photo.title || 'Foto de álbum'" class="fiche-album-img" />
+                        <div class="photo-badge-overlay">
+                          @if (photo.isCover) {
+                            <span class="photo-badge badge-cover">Portada</span>
+                          }
+                          @if (photo.isFeatured) {
+                            <span class="photo-badge badge-featured">Destacada</span>
+                          }
+                        </div>
+                      </div>
+                      @if (photo.caption || photo.title) {
+                        <span class="fiche-album-caption">{{ photo.caption || photo.title }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- 8. PIE DE ACCIONES: Volver, Pausar/Activar, Editar -->
+            <div class="fiche-bottom-cta-bar" [class.is-club-card]="isClub(exp)">
+              <div class="cta-bar-left">
+                <span class="cta-exp-title">{{ exp.title }}</span>
+                @if (exp.slug) {
+                  <a
+                    [href]="getPublicExperienceUrl(exp)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="cta-exp-route"
+                    title="Abrir página pública de la experiencia en una nueva pestaña"
+                  >experiencias.club/experiencias/{{ exp.slug }}</a>
+                }
+              </div>
+              <div class="cta-bar-right">
+                @if (exp.status === 'pendiente') {
+                  <button
+                    type="button"
+                    class="btn-approve"
+                    [disabled]="isProposalProcessing(exp.id)"
+                    (click)="approveProposal(exp)"
+                    title="Aprobar nueva experiencia y publicarla en la web"
+                  >
+                    <span>Aprobar nueva experiencia</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-reject"
+                    [disabled]="isProposalProcessing(exp.id)"
+                    (click)="rejectProposal(exp)"
+                    title="Rechazar propuesta"
+                  >
+                    <span>Rechazar</span>
+                  </button>
+                  @if (getExpProviderPhone(exp)) {
+                    <a
+                      [href]="getWhatsappLink(getExpProviderPhone(exp), getExpProviderName(exp))"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-whatsapp btn-contact-provider"
+                      title="Contactar al prestador por WhatsApp"
+                    >
+                      <span>Contactar prestador</span>
+                    </a>
+                  }
+                  <a [routerLink]="getEditRoute(exp)" class="btn-action-edit-orange">
+                    <span>Editar Experiencia</span>
+                  </a>
+                } @else {
+                  <a [routerLink]="getEditRoute(exp)" class="btn-action-edit-orange">
+                    <span>Editar Experiencia</span>
+                  </a>
+                  @if (exp.status === 'publicada') {
+                    <button
+                      type="button"
+                      class="btn-pause-exp-bottom"
+                      (click)="toggleStatus(exp, 'oculta')"
+                      title="Pausar ruta y ocultarla de la web pública"
+                    >
+                      <span>Pausar</span>
+                    </button>
+                  } @else if (exp.status === 'oculta') {
+                    <button
+                      type="button"
+                      class="btn-activate-exp-bottom"
+                      (click)="toggleStatus(exp, 'publicada')"
+                      title="Activar y publicar en la web pública"
+                    >
+                      <span>Activar</span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn-activate-exp-bottom"
+                      (click)="toggleStatus(exp, 'publicada')"
+                      title="Aprobar nueva experiencia y publicarla en la web pública"
+                    >
+                      <span>Aprobar nueva experiencia</span>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn-delete-exp-bottom"
+                    (click)="openDeleteModal(exp)"
+                    title="Eliminar experiencia del catálogo"
+                  >
+                    <span>Borrar</span>
+                  </button>
+                  @if (getExpProviderPhone(exp)) {
+                    <a
+                      [href]="getWhatsappLink(getExpProviderPhone(exp), getExpProviderName(exp))"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-whatsapp btn-contact-provider"
+                      title="Contactar al prestador por WhatsApp"
+                    >
+                      <span>Contactar prestador</span>
+                    </a>
+                  }
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <!-- Encabezado -->
+        <div class="admin-page-header">
+          <div class="header-titles">
+            <span class="section-kicker">GESTIÓN DE CATÁLOGO & RUTAS WEB</span>
+            <div class="title-row">
+              <h1 class="card-heading">Experiencias de la Web</h1>
+              <a [routerLink]="newExperienceRoute()" class="btn-create-exp-yellow">
+                <span>Crear Nueva Experiencia</span>
+              </a>
+            </div>
+            <p class="card-subheading">
+              Administrá y editá toda la información de las rutas públicas de experiencias.club en
+              tiempo real: textos, aranceles, cupos, multimedia, itinerarios y estado de publicación.
+            </p>
+          </div>
+        </div>
+
+      <!-- Tabla / Lista de Experiencias -->
+      <div class="experiences-table-card">
+        <div class="card-table-head">
+          <h3>Rutas de Experiencias Publicadas en el Sitio</h3>
+          <span class="table-count">{{ filteredExperiences().length }} de {{ allCount() }} registradas</span>
+        </div>
+
+        <!-- Barra de herramientas: Búsqueda y Pestañas -->
+        <div class="table-toolbar">
+          <div class="search-box">
+            <mat-icon class="search-icon">search</mat-icon>
+            <input
+              type="text"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Buscar por título, región, prestador o slug..."
+              class="search-input"
+            />
+            @if (searchQuery()) {
+              <button
+                type="button"
+                class="clear-search-btn"
+                (click)="searchQuery.set('')"
+                aria-label="Limpiar búsqueda"
+              >
+                ×
+              </button>
+            }
+          </div>
+
+          <div class="tabs-group">
+            <button
+              type="button"
+              class="filter-tab"
+              [class.is-active]="activeTab() === 'all'"
+              (click)="activeTab.set('all')"
+            >
+              Todas ({{ allCount() }})
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.is-active]="activeTab() === 'publicadas'"
+              (click)="activeTab.set('publicadas')"
+            >
+              Publicadas ({{ publishedCount() }})
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.is-active]="activeTab() === 'postulaciones'"
+              (click)="activeTab.set('postulaciones')"
+            >
+              Postulaciones ({{ pendingCount() }})
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.is-active]="activeTab() === 'ocultas'"
+              (click)="activeTab.set('ocultas')"
+            >
+              Pausadas ({{ pausedCount() }})
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.is-active]="activeTab() === 'borradores'"
+              (click)="activeTab.set('borradores')"
+            >
+              Borradores ({{ draftCount() }})
+            </button>
+          </div>
+        </div>
+
+        @if (isExperiencesLoading() && allCount() === 0) {
+          <div class="empty-box" style="margin: 1.5rem; padding: 3rem 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.85rem;">
+            <div style="width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, 0.12); border-top-color: #ff5f00; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+            <p style="color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; margin: 0;">Cargando catálogo de experiencias...</p>
+          </div>
+        } @else if (filteredExperiences().length === 0) {
+          <div class="empty-box" style="margin: 1.5rem; padding: 2.5rem 1.5rem; text-align: center;">
+            <mat-icon style="font-size: 2.5rem; width: 2.5rem; height: 2.5rem; color: rgba(255, 95, 0, 0.7); margin-bottom: 0.75rem;">explore_off</mat-icon>
+            <h3 style="color: #ffffff; font-size: 1.1rem; margin-bottom: 0.5rem;">No se encontraron experiencias</h3>
+            <p style="color: rgba(255, 255, 255, 0.6); font-size: 0.85rem; max-width: 480px; margin: 0 auto;">
+              No hay experiencias que coincidan con la pestaña seleccionada o el término de búsqueda ingresado.
+            </p>
+          </div>
+        } @else {
+        <div class="table-responsive">
+          <table class="admin-exp-table">
+            <thead>
+              <tr>
+                <th>Experiencia</th>
+                <th>Ruta Web Oficial</th>
+                <th>Región & Dificultad</th>
+                <th>Arancel</th>
+                <th class="col-cupo">Cupo Máx.</th>
+                <th>Estado</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (exp of filteredExperiences(); track exp.id) {
+                <tr [class.is-paused]="exp.status === 'oculta'">
+                  <!-- Columna Experiencia / Portada -->
+                  <td>
+                    <a
+                      [routerLink]="getDetailRoute(exp)"
+                      class="exp-cell-main exp-cell-link"
+                      title="Ver ficha de {{ exp.title }}"
+                    >
+                      <img
+                        [src]="exp.coverImage || '/assets/images/kayak-club-de-experiencias.jpg'"
+                        [alt]="exp.title"
+                        class="exp-table-thumb"
+                      />
+                      <div class="exp-cell-text">
+                        <div class="exp-title-row">
+                          <strong class="exp-table-title">{{ exp.title }}</strong>
+                        </div>
+                        <span class="exp-table-sub">{{ getExpProviderName(exp) }}</span>
+                      </div>
+                    </a>
+                  </td>
+
+                  <!-- Columna Ruta -->
+                  <td>
+                    <div class="route-badge-box">
+                      <a
+                        [href]="getPublicExperienceUrl(exp)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="route-badge-link"
+                        title="Abrir ruta pública"
+                      >
+                        <code>/.../{{ exp.slug }}</code>
+                      </a>
+                    </div>
+                  </td>
+
+                  <!-- Columna Región & Dificultad -->
+                  <td>
+                    <div class="meta-cell">
+                      <strong>{{ exp.region }}</strong>
+                      <span>Dificultad: {{ exp.difficulty }}</span>
+                      <span class="alt-label">{{ exp.altitudeMeters }} msnm</span>
+                    </div>
+                  </td>
+
+                  <!-- Columna Arancel -->
+                  <td>
+                    <div class="price-cell">
+                      <strong class="text-blue">{{ exp.priceArs | ars }}</strong>
+                      <span class="usd-label">o &#36;{{ exp.priceUsd }} USD</span>
+                    </div>
+                  </td>
+
+                  <!-- Columna Cupo -->
+                  <td class="col-cupo">
+                    <span class="cupo-badge">{{ exp.maxSpotsPerGroup }} {{ exp.maxSpotsPerGroup === 1 ? 'socio' : 'socios' }}</span>
+                  </td>
+
+                  <!-- Columna Estado -->
+                  <td>
+                    @if (exp.status === 'publicada') {
+                      <span class="status-pill is-published">PUBLICADA</span>
+                    } @else if (exp.status === 'pendiente') {
+                      <span class="status-pill is-pending">POSTULACIÓN</span>
+                    } @else if (exp.status === 'oculta') {
+                      <span class="status-pill is-hidden">PAUSADA</span>
+                    } @else if (exp.status === 'rechazada') {
+                      <span class="status-pill is-rejected">RECHAZADA</span>
+                    } @else {
+                      <span class="status-pill is-draft">BORRADOR</span>
+                    }
+                  </td>
+
+                  <!-- Columna Acciones -->
+                  <td class="text-right">
+                    <div class="action-buttons-cell">
+                      <!-- Ver Ficha Completa (Punto Intermedio) -->
+                      <a
+                        [routerLink]="getDetailRoute(exp)"
+                        class="btn-view-fiche"
+                        title="Ver la ficha técnica y visual de esta experiencia"
+                      >
+                        <span>VER FICHA</span>
+                      </a>
+
+                      <!-- Editar Información Completa en Subruta -->
+                      <a
+                        [routerLink]="getEditRoute(exp)"
+                        class="btn-edit-exp"
+                        title="Editar toda la información de esta experiencia"
+                      >
+                        <span>EDITAR</span>
+                      </a>
+
+                      <!-- Acciones según estado -->
+                      @if (exp.status === 'pendiente') {
+                        <button
+                          type="button"
+                          class="btn-activate-exp"
+                          [disabled]="isProposalProcessing(exp.id)"
+                          (click)="approveProposal(exp)"
+                          title="Aprobar y publicar experiencia en la web"
+                        >
+                          APROBAR
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-pause-exp"
+                          [disabled]="isProposalProcessing(exp.id)"
+                          (click)="rejectProposal(exp)"
+                          title="Rechazar propuesta"
+                        >
+                          RECHAZAR
+                        </button>
+                      } @else if (exp.status === 'publicada') {
+                        <button
+                          type="button"
+                          class="btn-pause-exp"
+                          (click)="toggleStatus(exp, 'oculta')"
+                          title="Pausar ruta y ocultarla de la web pública"
+                        >
+                          PAUSAR
+                        </button>
+                      } @else if (exp.status === 'oculta') {
+                        <button
+                          type="button"
+                          class="btn-activate-exp"
+                          (click)="toggleStatus(exp, 'publicada')"
+                          title="Volver a publicar ruta en la web pública"
+                        >
+                          ACTIVAR
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn-activate-exp"
+                          (click)="toggleStatus(exp, 'publicada')"
+                          title="Publicar experiencia en la web pública"
+                        >
+                          PUBLICAR
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn-delete-exp-table"
+                        (click)="openDeleteModal(exp)"
+                        title="Eliminar experiencia del catálogo"
+                      >
+                        BORRAR
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        }
+
+        <!-- Acciones al pie de la tabla -->
+        <div class="table-footer-actions">
+          <button
+            type="button"
+            class="btn-footer-action"
+            (click)="refresh()"
+            [disabled]="isRefreshing()"
+          >
+            {{ isRefreshing() ? 'Actualizando...' : 'Refrescar Datos' }}
+          </button>
+
+          <button type="button" class="btn-footer-action" (click)="downloadExperiencesCsv()">
+            Descargar Planilla
+          </button>
+        </div>
+      </div>
+    }
+
+      <!-- MODAL DE CONFIRMACIÓN DE BORRADO -->
+      @if (experienceToDelete()) {
+        <div class="confirm-delete-modal-backdrop" (click)="closeDeleteModal()">
+          <div class="confirm-delete-modal-dialog" (click)="$event.stopPropagation()">
+            <div class="delete-modal-header">
+              <div class="delete-modal-title-col">
+                <h3 class="delete-modal-title">¿Eliminar Experiencia?</h3>
+                <span class="delete-modal-sub">Esta acción dará de baja la experiencia del catálogo y liberará su enlace web</span>
+              </div>
+            </div>
+
+            <div class="delete-modal-body">
+              <div class="delete-target-card">
+                <span class="target-label">EXPERIENCIA SELECCIONADA:</span>
+                <strong class="target-title">{{ experienceToDelete()?.title }}</strong>
+                <span class="target-id">ID: <code>{{ experienceToDelete()?.id }}</code> &bull; Ruta: <code>/experiencias/{{ experienceToDelete()?.slug }}</code></span>
+              </div>
+
+              <div class="delete-consequences-list">
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Baja lógica y persistencia:</strong> La experiencia se conserva en la base de datos (marcada como borrada) para preservar la trazabilidad y el historial de compras de los socios.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Liberación de slug:</strong> El slug <code>{{ experienceToDelete()?.slug }}</code> se libera inmediatamente para poder ser reutilizado en una nueva experiencia.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Remoción del catálogo:</strong> Dejará de mostrarse en la web pública y en las listas operativas de los portales.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="delete-modal-actions">
+              <button
+                type="button"
+                class="btn-cancel-delete"
+                (click)="closeDeleteModal()"
+                [disabled]="isDeletingExp()"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="btn-confirm-delete"
+                (click)="confirmDeleteExperience()"
+                [disabled]="isDeletingExp()"
+              >
+                <span>{{ isDeletingExp() ? 'Dando de baja...' : 'Eliminar Experiencia' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  

@@ -132,7 +132,7 @@ export interface Experience {
   region: string;
   meetingPoint?: string;
   meetingPointUrl?: string;
-  difficulty: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+  difficulty: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
   durationDays: number;
   durationLabel: string;
   altitudeMeters: number;
