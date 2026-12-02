@@ -6,6 +6,7 @@ import {
   extractDatePart,
   extractTimePart,
   getLocalTodayIso,
+  isValidDateKey,
   isValidDateOrDateTimeKey,
   isValidTimeSlot,
 } from './date.util';
@@ -20,8 +21,15 @@ describe('date.util', () => {
     expect(isValidTimeSlot('09:30')).toBe(true);
     expect(isValidTimeSlot('23:59')).toBe(true);
     expect(isValidTimeSlot('24:00')).toBe(false);
+    expect(isValidDateKey('2028-02-29')).toBe(true);
+    expect(isValidDateKey('2026-02-29')).toBe(false);
+    expect(isValidDateKey('2026-02-31')).toBe(false);
+    expect(isValidDateKey('2026-13-01')).toBe(false);
     expect(isValidDateOrDateTimeKey('2026-12-15')).toBe(true);
     expect(isValidDateOrDateTimeKey('2026-12-15 09:00')).toBe(true);
+    expect(isValidDateOrDateTimeKey('2028-02-29 14:30')).toBe(true);
+    expect(isValidDateOrDateTimeKey('2026-02-29 14:30')).toBe(false);
+    expect(isValidDateOrDateTimeKey('2026-04-31 09:00')).toBe(false);
     expect(isValidDateOrDateTimeKey('2026-12-15 25:00')).toBe(false);
     expect(extractDatePart('2026-12-15 16:30')).toBe('2026-12-15');
     expect(extractTimePart('2026-12-15 16:30')).toBe('16:30');

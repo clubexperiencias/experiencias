@@ -407,7 +407,7 @@
   padding: 0 0.85rem;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
   border-radius: 4px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -456,7 +456,7 @@
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.8);
+  color: #ffffff;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
@@ -471,7 +471,7 @@
 .time-preset-pill.is-active {
   background: rgba(255, 204, 0, 0.18);
   border-color: rgba(255, 204, 0, 0.7);
-  color: #ffe27a;
+  color: #ffffff;
 }
 
 .pending-times-chips {
@@ -497,7 +497,7 @@
 .pending-time-remove {
   background: none;
   border: none;
-  color: rgba(224, 242, 254, 0.75);
+  color: #ffffff;
   cursor: pointer;
   font-size: 0.72rem;
   padding: 0;
@@ -511,7 +511,7 @@
 .pending-times-clear {
   background: none;
   border: none;
-  color: rgba(252, 165, 165, 0.85);
+  color: #ffffff;
   font-size: 0.73rem;
   font-weight: 600;
   cursor: pointer;

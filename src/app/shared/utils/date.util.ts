@@ -9,22 +9,36 @@ const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_ONLY_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_OR_DATETIME_REGEX = /^(\d{4}-\d{2}-\d{2})(?: ([01]\d|2[0-3]):[0-5]\d)?$/;
 
+function isRealCalendarDate(datePart: string): boolean {
+  const [y, m, d] = datePart.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const candidate = new Date(Date.UTC(y, m - 1, d));
+  return (
+    candidate.getUTCFullYear() === y &&
+    candidate.getUTCMonth() === m - 1 &&
+    candidate.getUTCDate() === d
+  );
+}
+
 /** Valida un horario en formato 24h `HH:mm`. */
 export function isValidTimeSlot(value?: string | null): boolean {
   if (!value) return false;
   return TIME_ONLY_REGEX.test(value.trim());
 }
 
-/** Valida una fecha calendario `YYYY-MM-DD`. */
+/** Valida una fecha calendario real `YYYY-MM-DD`. */
 export function isValidDateKey(value?: string | null): boolean {
   if (!value) return false;
-  return DATE_ONLY_REGEX.test(value.trim());
+  const trimmed = value.trim();
+  return DATE_ONLY_REGEX.test(trimmed) && isRealCalendarDate(trimmed);
 }
 
-/** Valida una fecha `YYYY-MM-DD` o fecha con horario `YYYY-MM-DD HH:mm`. */
+/** Valida una fecha calendario real `YYYY-MM-DD` o con horario `YYYY-MM-DD HH:mm`. */
 export function isValidDateOrDateTimeKey(value?: string | null): boolean {
   if (!value) return false;
-  return DATE_OR_DATETIME_REGEX.test(value.trim());
+  const trimmed = value.trim();
+  const match = DATE_OR_DATETIME_REGEX.exec(trimmed);
+  return Boolean(match && isRealCalendarDate(match[1]));
 }
 
 /** Extrae la parte de fecha `YYYY-MM-DD` desde `YYYY-MM-DD` o `YYYY-MM-DD HH:mm`. */

@@ -926,62 +926,62 @@
             (statusChanged)="onApplicationStatusChanged($event)"
           />
         }
+      }
 
-        <!-- Modal de Confirmación de Borrado de Prestador -->
-        @if (providerToDelete(); as toDelete) {
-          <div class="confirm-delete-modal-backdrop" (click)="closeDeleteModal()">
-            <div class="confirm-delete-modal-dialog" (click)="$event.stopPropagation()">
-              <div class="delete-modal-header">
-                <div class="delete-modal-title-col">
-                  <h3 class="delete-modal-title">¿Eliminar Prestador del Portal?</h3>
-                  <span class="delete-modal-sub">Esta acción removerá al prestador de la interfaz y liberará su correo</span>
-                </div>
-              </div>
-
-              <div class="delete-modal-body">
-                <div class="delete-target-card">
-                  <span class="target-label">PRESTADOR SELECCIONADO:</span>
-                  <strong class="target-title">{{ toDelete.name || toDelete.agency }}</strong>
-                  <span class="target-id">Email: <code>{{ toDelete.email }}</code> &bull; Estado: <code>DADO DE BAJA</code></span>
-                </div>
-
-                <div class="delete-consequences-list">
-                  <div class="consequence-item">
-                    <span class="bullet">•</span>
-                    <span><strong>Persistencia histórica:</strong> El registro se conserva en la base de datos para preservar la trazabilidad, historial de reservas y registros pasados.</span>
-                  </div>
-                  <div class="consequence-item">
-                    <span class="bullet">•</span>
-                    <span><strong>Remoción de la interfaz:</strong> Dejará de mostrarse en la tabla de prestadores del portal de administración.</span>
-                  </div>
-                  <div class="consequence-item">
-                    <span class="bullet">•</span>
-                    <span><strong>Habilitación de postulación:</strong> El correo electrónico queda liberado para poder volver a postularse como prestador si lo desea en el futuro.</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="delete-modal-actions">
-                <button
-                  type="button"
-                  class="btn-cancel-delete"
-                  (click)="closeDeleteModal()"
-                  [disabled]="isDeletingProvider()"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  class="btn-confirm-delete"
-                  (click)="confirmDeleteProvider()"
-                  [disabled]="isDeletingProvider()"
-                >
-                  <span>{{ isDeletingProvider() ? 'Eliminando...' : 'Eliminar Prestador' }}</span>
-                </button>
+      <!-- Modal de Confirmación de Borrado de Prestador -->
+      @if (providerToDelete(); as toDelete) {
+        <div class="confirm-delete-modal-backdrop" (click)="closeDeleteModal()">
+          <div class="confirm-delete-modal-dialog" (click)="$event.stopPropagation()">
+            <div class="delete-modal-header">
+              <div class="delete-modal-title-col">
+                <h3 class="delete-modal-title">¿Eliminar Prestador del Portal?</h3>
+                <span class="delete-modal-sub">Esta acción removerá al prestador de la interfaz y liberará su correo</span>
               </div>
             </div>
+
+            <div class="delete-modal-body">
+              <div class="delete-target-card">
+                <span class="target-label">PRESTADOR SELECCIONADO:</span>
+                <strong class="target-title">{{ toDelete.name || toDelete.agency }}</strong>
+                <span class="target-id">Email: <code>{{ toDelete.email }}</code> &bull; Estado: <code>DADO DE BAJA</code></span>
+              </div>
+
+              <div class="delete-consequences-list">
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Persistencia histórica:</strong> El registro se conserva en la base de datos para preservar la trazabilidad, historial de reservas y registros pasados.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Remoción de la interfaz:</strong> Dejará de mostrarse en la tabla de prestadores del portal de administración.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Habilitación de postulación:</strong> El correo electrónico queda liberado para poder volver a postularse como prestador si lo desea en el futuro.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="delete-modal-actions">
+              <button
+                type="button"
+                class="btn-cancel-delete"
+                (click)="closeDeleteModal()"
+                [disabled]="isDeletingProvider()"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="btn-confirm-delete"
+                (click)="confirmDeleteProvider()"
+                [disabled]="isDeletingProvider()"
+              >
+                <span>{{ isDeletingProvider() ? 'Eliminando...' : 'Eliminar Prestador' }}</span>
+              </button>
+            </div>
           </div>
-        }
+        </div>
       }
     </div>
   

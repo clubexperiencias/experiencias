@@ -20,7 +20,11 @@ import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SUPABASE_CLIENT, isSupabaseConfigured } from '../../../core/supabase/supabase.client';
 import { FechaPipe } from '../../../shared/pipes/format.pipes';
-import { combineDateAndTime, getLocalTodayIso } from '../../../shared/utils/date.util';
+import {
+  combineDateAndTime,
+  getLocalTodayIso,
+  isValidDateOrDateTimeKey,
+} from '../../../shared/utils/date.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProviderUser } from '../../../core/models/bank-transfer.model';
@@ -933,7 +937,9 @@ export class ProviderExperienceProposalModalComponent {
         const parts = this.reqForm.dates.split(',').map((p: string) => p.trim());
         const hasCoord = parts.some((p: string) => p.toLowerCase().includes('coordinar'));
         this.isDateFlexible.set(hasCoord);
-        const isoDates = parts.filter((p: string) => /^\d{4}-\d{2}-\d{2}$/.test(p));
+        const isoDates = Array.from(
+          new Set(parts.filter((p: string) => isValidDateOrDateTimeKey(p))),
+        ).sort();
         this.scheduledDates.set(isoDates);
       }
       if (data.coverImageDataUrl && typeof data.coverImageDataUrl === 'string') {

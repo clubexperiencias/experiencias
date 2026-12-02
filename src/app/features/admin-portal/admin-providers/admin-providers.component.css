@@ -592,7 +592,7 @@
       .btn-view-fiche:hover {
         background: #ff5f00;
         border-color: #ff5f00;
-        color: #0b0704;
+        color: #ffffff;
       }
 
       .btn-edit-exp {
@@ -606,7 +606,7 @@
         background: rgba(255, 255, 255, 0.06);
         border: 1px solid rgba(255, 255, 255, 0.22);
         border-radius: 3px;
-        color: rgba(255, 255, 255, 0.85);
+        color: #ffffff;
         font-size: 0.75rem;
         font-weight: 700;
         cursor: pointer;
@@ -645,7 +645,7 @@
       .btn-review-app:hover {
         background: #ff5f00;
         border-color: #ff5f00;
-        color: #0b0704;
+        color: #ffffff;
       }
 
       .btn-delete-provider {
@@ -919,7 +919,7 @@
         padding: 0 0.95rem;
         background: rgba(255, 255, 255, 0.06);
         border: 1px solid rgba(255, 255, 255, 0.22);
-        color: rgba(255, 255, 255, 0.9);
+        color: #ffffff;
         font-size: 0.76rem;
         font-weight: 700;
         text-decoration: none;
@@ -955,7 +955,7 @@
       .btn-action-edit-orange:hover {
         background: #ff5f00;
         border-color: #ff5f00;
-        color: #0b0704;
+        color: #ffffff;
       }
 
       .btn-action-resend-welcome {
@@ -968,7 +968,7 @@
         padding: 0 1.35rem;
         background: rgba(128, 179, 255, 0.15);
         border: 1px solid rgba(128, 179, 255, 0.5);
-        color: #80b3ff;
+        color: #ffffff;
         border-radius: 4px;
         font-size: 0.82rem;
         font-weight: 800;
@@ -981,11 +981,12 @@
       .btn-action-resend-welcome:hover:not(:disabled) {
         background: #80b3ff;
         border-color: #80b3ff;
-        color: #050a14;
+        color: #ffffff;
       }
       .btn-action-resend-welcome:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+        color: #ffffff;
       }
       .btn-action-resend-welcome mat-icon {
         font-size: 16px;
@@ -1001,7 +1002,7 @@
         padding: 0 0.75rem;
         background: rgba(128, 179, 255, 0.15);
         border: 1px solid rgba(128, 179, 255, 0.4);
-        color: #80b3ff;
+        color: #ffffff;
         border-radius: 3px;
         font-size: 0.72rem;
         font-weight: 700;
@@ -1012,11 +1013,12 @@
       .btn-resend-mail:hover:not(:disabled) {
         background: #80b3ff;
         border-color: #80b3ff;
-        color: #050a14;
+        color: #ffffff;
       }
       .btn-resend-mail:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+        color: #ffffff;
       }
 
       .btn-icon-sm {
@@ -1314,7 +1316,7 @@
       .btn-action-edit-orange {
         background: #ff5f00 !important;
         border: 1px solid #ff5f00 !important;
-        color: #0b0704 !important;
+        color: #ffffff !important;
         cursor: pointer;
         text-decoration: none;
       }
@@ -1712,7 +1714,7 @@
         padding: 0 1.35rem;
         background: #ff5f00 !important;
         border: 1px solid #ff5f00 !important;
-        color: #0b0704 !important;
+        color: #ffffff !important;
         border-radius: 3px;
         font-size: 0.8rem;
         font-weight: 800;
@@ -1724,8 +1726,12 @@
       .btn-save-primary:hover:not(:disabled) {
         background: #ff7722 !important;
         border-color: #ff7722 !important;
-        color: #0b0704 !important;
+        color: #ffffff !important;
         transform: translateY(-1px);
+      }
+      .btn-save-primary:active,
+      .btn-save-primary:disabled {
+        color: #ffffff !important;
       }
       .btn-save-primary:disabled {
         opacity: 0.5;
@@ -1740,7 +1746,7 @@
         padding: 0 1.25rem;
         background: transparent;
         border: 1px solid rgba(255, 255, 255, 0.22);
-        color: rgba(255, 255, 255, 0.85);
+        color: #ffffff;
         border-radius: 3px;
         font-size: 0.8rem;
         font-weight: 700;

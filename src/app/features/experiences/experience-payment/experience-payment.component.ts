@@ -559,8 +559,8 @@ export class ExperiencePaymentComponent implements OnInit {
       const today = new Date();
       const tomorrow = new Date(today);
       tomorrow.setDate(today.getDate() + 1);
-      const inStr = today.toISOString().split('T')[0];
-      const outStr = tomorrow.toISOString().split('T')[0];
+      const inStr = getLocalTodayIso(today);
+      const outStr = getLocalTodayIso(tomorrow);
       this.checkInDate.set(inStr);
       this.checkOutDate.set(outStr);
       this.form.controls.date.setValue(`${inStr} al ${outStr} (1 noche)`);

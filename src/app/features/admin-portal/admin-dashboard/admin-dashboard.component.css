@@ -830,7 +830,7 @@
 
       .btn-review:hover {
         background: #ff5f00;
-        color: #0b0704;
+        color: #ffffff;
       }
 
       .row-date {
@@ -1094,7 +1094,7 @@
         padding: 0.75rem 1rem;
         background: rgba(239, 68, 68, 0.15);
         border: 1px solid rgba(239, 68, 68, 0.6);
-        color: #fca5a5;
+        color: #ffffff;
         font-weight: 700;
         font-size: 0.88rem;
         border-radius: 2px;
@@ -1781,7 +1781,7 @@
       .btn-reject {
         background: rgba(255, 80, 80, 0.12) !important;
         border: 1px solid rgba(255, 80, 80, 0.38) !important;
-        color: #ff8080 !important;
+        color: #ffffff !important;
         font-weight: 700 !important;
       }
 
@@ -1872,14 +1872,14 @@
       .btn-approve {
         background: transparent !important;
         border: 1px solid #00cc88 !important;
-        color: #00cc88 !important;
+        color: #ffffff !important;
         font-weight: 700 !important;
       }
 
       .btn-approve:hover:not(:disabled) {
         background: rgba(0, 204, 136, 0.15) !important;
         border-color: #33ffaa !important;
-        color: #33ffaa !important;
+        color: #ffffff !important;
       }
 
       .provider-banking-card {
