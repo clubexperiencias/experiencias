@@ -1,0 +1,987 @@
+    <div class="providers-view-container">
+      <!-- Toast Feedback -->
+      @if (feedbackToast()) {
+        <div class="toast-banner">
+          <span>{{ feedbackToast() }}</span>
+        </div>
+      }
+
+      @if (notFound()) {
+        <!-- Modo Error: Prestador no encontrado -->
+        <div class="empty-state-card">
+          <h2 class="card-heading">Prestador no encontrado</h2>
+          <p class="card-subheading">No pudimos encontrar al prestador solicitado en el padrón.</p>
+        </div>
+      } @else if (isRouteEditMode() && selectedProvider(); as prov) {
+        <!-- Modo Edición: /prestadores/:slug/editar -->
+        <div class="edit-page-card">
+          <div class="edit-form-card">
+            <div class="edit-header">
+              <span class="section-kicker">GESTIÓN DE PRESTADORES OFICIALES</span>
+              <h1 class="card-heading">Editar Prestador: {{ editName() || editAgency() }}</h1>
+              <p class="card-subheading">
+                Modificá los datos institucionales, URL pública (slug), información de cobro y estado del prestador en el catálogo.
+              </p>
+            </div>
+
+            <form (ngSubmit)="saveProviderChanges()" class="provider-edit-form">
+              <!-- Datos de Identidad & Agencia -->
+              <div class="form-section">
+                <h3 class="form-section-title">
+                  Identidad y Marca Comercial
+                </h3>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="p-name">Nombre y Apellido del Responsable: <span class="required-star">*</span></label>
+                    <input
+                      id="p-name"
+                      type="text"
+                      class="form-input"
+                      [ngModel]="editName()"
+                      (ngModelChange)="editName.set($event)"
+                      name="name"
+                      placeholder="Ej: Patricio Facundo Diaz Tillar"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-agency">Agencia o Emprendimiento: <span class="required-star">*</span></label>
+                    <input
+                      id="p-agency"
+                      type="text"
+                      class="form-input"
+                      [ngModel]="editAgency()"
+                      (ngModelChange)="editAgency.set($event)"
+                      name="agency"
+                      placeholder="Ej: Catamarca Kayak & Aventura Náutica"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-group full-width">
+                    <label for="p-slug">Slug de la URL Pública (Identificador Único): <span class="required-star">*</span></label>
+                    <div class="slug-input-wrapper">
+                      <span class="slug-prefix">experiencias.club/prestadores/</span>
+                      <input
+                        id="p-slug"
+                        type="text"
+                        class="form-input font-mono slug-input"
+                        [ngModel]="editSlug()"
+                        (ngModelChange)="onSlugChange($event)"
+                        name="slug"
+                        placeholder="catamarca-kayak"
+                        required
+                      />
+                    </div>
+                    <span class="form-hint">
+                      Ruta pública donde se visualizan todas las expediciones y perfil del prestador. Modificarla actualizará los enlaces automáticamente.
+                    </span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-email">Correo Electrónico (Login y Notificaciones): <span class="required-star">*</span></label>
+                    <input
+                      id="p-email"
+                      type="email"
+                      class="form-input font-mono opacity-70 cursor-not-allowed"
+                      [ngModel]="editEmail()"
+                      name="email"
+                      placeholder="prestador@email.com"
+                      disabled
+                      readonly
+                    />
+                    <span class="field-hint">
+                      El correo electrónico está vinculado a la cuenta y autenticación y no puede modificarse.
+                    </span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-phone">Teléfono / WhatsApp de Contacto: <span class="required-star">*</span></label>
+                    <input
+                      id="p-phone"
+                      type="tel"
+                      class="form-input"
+                      [ngModel]="editPhone()"
+                      (ngModelChange)="editPhone.set($event)"
+                      name="phone"
+                      placeholder="+54 9 383 456-7890"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-status">Estado del Prestador: <span class="required-star">*</span></label>
+                    <select
+                      id="p-status"
+                      class="form-input"
+                      [ngModel]="editStatus()"
+                      (ngModelChange)="editStatus.set($event)"
+                      name="status"
+                    >
+                      <option value="aprobado">Aprobado / Oficial Habilitado</option>
+                      <option value="pendiente">Pendiente de Aprobación</option>
+                      <option value="dado_de_baja">Dado de Baja / Deshabilitado</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-website">Sitio Web Oficial:</label>
+                    <input
+                      id="p-website"
+                      type="url"
+                      class="form-input"
+                      [ngModel]="editWebsite()"
+                      (ngModelChange)="editWebsite.set($event)"
+                      name="website"
+                      placeholder="https://catamarcakayak.com.ar"
+                    />
+                  </div>
+
+                  <div class="form-group full-width">
+                    <label for="p-social">Redes Sociales (Instagram / Redes):</label>
+                    <input
+                      id="p-social"
+                      type="text"
+                      class="form-input"
+                      [ngModel]="editSocialMedia()"
+                      (ngModelChange)="editSocialMedia.set($event)"
+                      name="socialMedia"
+                      placeholder="https://instagram.com/catamarca_kayak"
+                    />
+                  </div>
+
+                  <div class="form-group full-width">
+                    <label for="p-bio">Biografía y Trayectoria del Prestador:</label>
+                    <textarea
+                      id="p-bio"
+                      rows="4"
+                      class="form-input"
+                      [ngModel]="editBio()"
+                      (ngModelChange)="editBio.set($event)"
+                      name="bio"
+                      placeholder="Presentación oficial del prestador, experiencia en montaña, habilitaciones y servicios que brinda..."
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Datos Fiscales y de Liquidación Bancaria -->
+              <div class="form-section">
+                <h3 class="form-section-title">
+                  Datos Fiscales y Liquidación Bancaria
+                </h3>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="p-cbu">CBU / CVU o Alias Oficial: <span class="required-star">*</span></label>
+                    <input
+                      id="p-cbu"
+                      type="text"
+                      class="form-input font-mono text-blue"
+                      [ngModel]="editCbuAlias()"
+                      (ngModelChange)="editCbuAlias.set($event)"
+                      name="cbuAlias"
+                      placeholder="KAYAK.CATAMARCA.MP"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-cuit">CUIT / DNI: <span class="required-star">*</span></label>
+                    <input
+                      id="p-cuit"
+                      type="text"
+                      class="form-input font-mono"
+                      [ngModel]="editCuitDni()"
+                      (ngModelChange)="editCuitDni.set($event)"
+                      name="cuitDni"
+                      placeholder="20-33445566-7"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-bank">Banco / Entidad Financiera: <span class="required-star">*</span></label>
+                    <input
+                      id="p-bank"
+                      type="text"
+                      class="form-input"
+                      [ngModel]="editBankName()"
+                      (ngModelChange)="editBankName.set($event)"
+                      name="bankName"
+                      placeholder="Banco Nación / Mercado Pago"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="p-holder">Titular Registrado de la Cuenta: <span class="required-star">*</span></label>
+                    <input
+                      id="p-holder"
+                      type="text"
+                      class="form-input"
+                      [ngModel]="editAccountHolder()"
+                      (ngModelChange)="editAccountHolder.set($event)"
+                      name="accountHolder"
+                      placeholder="Patricio Facundo Diaz Tillar"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Botones de Acción -->
+              <div class="form-actions-bar">
+                <a [routerLink]="getDetailRoute(prov)" class="btn-cancel">
+                  Cancelar
+                </a>
+
+                <button
+                  type="submit"
+                  class="btn-save-primary"
+                  [disabled]="saving()"
+                >
+                  <span>{{ saving() ? 'Guardando cambios...' : 'Guardar prestador' }}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      } @else if (isRouteDetailMode() && selectedProvider(); as prov) {
+        <!-- Modo Ficha: /prestadores/:slug -->
+        <div class="fiche-view-container">
+          <!-- Hero del Prestador -->
+          <div class="fiche-section-card hero-provider-card">
+            <div class="provider-hero-content">
+              <div class="provider-hero-avatar">
+                @if (getProviderAvatar(prov); as avatarUrl) {
+                  <img
+                    [src]="avatarUrl"
+                    [alt]="prov.agency || prov.name"
+                    class="provider-avatar-img"
+                  />
+                } @else {
+                  <span class="provider-avatar-initial">{{ (prov.agency || prov.name).charAt(0).toUpperCase() }}</span>
+                }
+              </div>
+              <div class="provider-hero-text">
+                <div class="hero-kicker-row">
+                  <span class="hero-kicker">PRESTADOR OFICIAL CATAMARCA</span>
+                  <div class="hero-badges-row">
+                    @if (prov.slug) {
+                      <a
+                        [href]="getPublicProviderUrl(prov.slug)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn-hero-public-web"
+                        title="Ver cómo se visualiza actualmente en la web pública"
+                      >
+                        <mat-icon class="btn-icon-sm">open_in_new</mat-icon>
+                        <span>VER EN LA WEB</span>
+                      </a>
+                    }
+                    @if (isProviderBaja(prov)) {
+                      <span class="status-pill is-paused">Dado de baja</span>
+                    } @else {
+                      <span class="status-pill is-published">Aprobado</span>
+                    }
+                  </div>
+                </div>
+                <h1 class="provider-hero-title">{{ prov.agency || prov.name }}</h1>
+                <p class="provider-hero-subtitle">
+                  Responsable: <strong>{{ prov.name }}</strong> ({{ prov.email }})
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grid de Secciones de Información -->
+          <div class="fiche-grid-details">
+            <!-- 1. Contacto & Redes -->
+            <div class="fiche-section-card">
+              <h3 class="fiche-card-title">
+                Información de Contacto
+              </h3>
+              <div class="info-list">
+                <div class="info-row">
+                  <span class="info-label">Email Oficial:</span>
+                  <strong class="info-val font-mono">{{ prov.email }}</strong>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Teléfono / WhatsApp:</span>
+                  @if (prov.phone && prov.phone !== '—') {
+                    <a
+                      [href]="getWhatsappLink(prov.phone, prov.name)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="contact-whatsapp font-mono"
+                    >
+                      {{ prov.phone }}
+                    </a>
+                  } @else {
+                    <span class="text-muted">Sin teléfono cargado</span>
+                  }
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Sitio Web:</span>
+                  @if (prov.website) {
+                    <a [href]="prov.website" target="_blank" rel="noopener noreferrer" class="link-orange">
+                      {{ prov.website }}
+                    </a>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Redes Sociales:</span>
+                  @if (prov.socialMedia) {
+                    <a [href]="prov.socialMedia" target="_blank" rel="noopener noreferrer" class="link-orange">
+                      {{ prov.socialMedia }}
+                    </a>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Datos Bancarios y Cobro -->
+            <div class="fiche-section-card">
+              <h3 class="fiche-card-title">
+                Datos de Cobro y Liquidación
+              </h3>
+              <div class="info-list">
+                <div class="info-row">
+                  <span class="info-label">CBU / CVU o Alias:</span>
+                  <strong class="info-val font-mono text-blue">{{ prov.cbuAlias || '—' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">CUIT / DNI:</span>
+                  <strong class="info-val font-mono">{{ prov.cuitDni || '—' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Banco / Entidad:</span>
+                  <strong class="info-val">{{ prov.bankName || '—' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span class="info-label">Titular Registrado:</span>
+                  <strong class="info-val">{{ prov.accountHolder || prov.name || '—' }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Biografía y Presentación -->
+            <div class="fiche-section-card full-width">
+              <h3 class="fiche-card-title">
+                Presentación y Trayectoria Oficial
+              </h3>
+              <p class="bio-text">
+                {{ prov.bio || 'El prestador aún no ha ingresado una descripción o biografía oficial.' }}
+              </p>
+            </div>
+
+            <!-- 4. Experiencias del Prestador -->
+            <div class="fiche-section-card full-width">
+              <div class="section-title-row">
+                <h3 class="fiche-card-title">
+                  Experiencias a Cargo en Catálogo ({{ providerExperiencesList().length }})
+                </h3>
+              </div>
+
+              @if (providerExperiencesList().length === 0) {
+                <div class="empty-exp-box">
+                  <p>Este prestador no cuenta aún con experiencias cargadas o publicadas en el catálogo.</p>
+                </div>
+              } @else {
+                <div class="table-responsive">
+                  <table class="providers-table">
+                    <thead>
+                      <tr>
+                        <th>Experiencia</th>
+                        <th>Región / Dificultad</th>
+                        <th>Arancel ARS</th>
+                        <th>Estado</th>
+                        <th class="text-right">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (e of providerExperiencesList(); track e.id) {
+                        <tr>
+                          <td>
+                            <strong>{{ e.title }}</strong>
+                          </td>
+                          <td>
+                            <div class="meta-cell">
+                              <span>{{ e.region }}</span>
+                              <span class="text-muted">{{ e.difficulty }}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <strong class="text-blue">{{ e.priceArs | ars }}</strong>
+                          </td>
+                          <td>
+                            <span class="status-pill is-published">Publicada</span>
+                          </td>
+                          <td class="text-right">
+                            <a
+                              [routerLink]="getExperienceFicheRoute(e.slug)"
+                              class="btn-view-fiche"
+                              title="Ver ficha de la experiencia"
+                            >
+                              <span>VER FICHA</span>
+                            </a>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+
+            <!-- 5. Calificaciones y Votos de Socios -->
+            <div class="fiche-section-card full-width provider-votes-card">
+              <div class="section-title-row votes-header-row">
+                <h3 class="fiche-card-title">
+                  Votación y Calificaciones de Socios ({{ providerRatingData()?.count || 0 }})
+                </h3>
+                <div class="votes-score-badge">
+                  <span class="star-gold">★</span>
+                  <strong>{{ (providerRatingData()?.score || 5.0).toFixed(1) }}</strong>
+                </div>
+              </div>
+
+              @if (isLoadingVotes()) {
+                <div class="loading-votes-box">
+                  <p class="empty-text">Cargando valoraciones de socios...</p>
+                </div>
+              } @else if (votesError()) {
+                <div class="error-votes-box">
+                  <p class="error-votes-text">{{ votesError() }}</p>
+                  <button type="button" class="btn-retry-votes" (click)="retryLoadVotes()">
+                    Reintentar
+                  </button>
+                </div>
+              } @else if (providerVotes().length === 0) {
+                <div class="empty-votes-box">
+                  <p class="empty-text">Aún no hay votos registrados de socios para este prestador.</p>
+                </div>
+              } @else {
+                @if (votesStatus() === 'partial') {
+                  <div class="partial-votes-notice">
+                    <span>Aviso: Mostrando valoraciones almacenadas localmente. No se pudo sincronizar con el servidor.</span>
+                    <button type="button" class="btn-retry-votes-inline" (click)="retryLoadVotes()">Reintentar</button>
+                  </div>
+                }
+                <div class="table-responsive">
+                  <table class="providers-table votes-table">
+                    <thead>
+                      <tr>
+                        <th>Socio</th>
+                        <th>Nivel de Socio</th>
+                        <th>Votación</th>
+                        <th>Comentario / Reseña</th>
+                        <th class="text-right">Fecha</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (v of providerVotes(); track v.socioEmail + (v.createdAt || '')) {
+                        <tr>
+                          <!-- Socio -->
+                          <td>
+                            <div class="provider-identity">
+                              <div class="provider-avatar socio-avatar">
+                                @if (v.socioAvatar) {
+                                  <img [src]="v.socioAvatar" [alt]="v.socioName" class="provider-table-avatar-img" />
+                                } @else {
+                                  <span>{{ (v.socioName || v.socioEmail).charAt(0).toUpperCase() }}</span>
+                                }
+                              </div>
+                              <div class="identity-text">
+                                <strong class="provider-name">{{ v.socioName }}</strong>
+                                <span class="provider-email font-mono">{{ v.socioEmail }}</span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <!-- Nivel de Socio -->
+                          <td>
+                            <span class="socio-tier-badge" [attr.data-tier]="v.socioTier">
+                              {{ getSocioTierLabel(v.socioTier, v.socioPosition) }}
+                            </span>
+                          </td>
+
+                          <!-- Votación -->
+                          <td>
+                            <div class="vote-stars-pill">
+                              <span class="vote-stars-display">{{ getStarsDisplay(v.score) }}</span>
+                              <strong class="vote-score-num">{{ v.score }} ★</strong>
+                            </div>
+                          </td>
+
+                          <!-- Comentario -->
+                          <td>
+                            <span class="vote-comment-text">{{ v.comment || '—' }}</span>
+                          </td>
+
+                          <!-- Fecha -->
+                          <td class="text-right">
+                            <span class="date-cell font-mono">{{ v.createdAt ? (v.createdAt | fecha: 'corta') : '—' }}</span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Pie de acciones del Prestador -->
+          <div class="fiche-bottom-cta-bar">
+            <div class="cta-bar-left">
+              <span class="cta-prov-name">{{ prov.agency || prov.name }}</span>
+              @if (prov.slug) {
+                <a
+                  [href]="getPublicProviderUrl(prov.slug)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cta-prov-route"
+                  title="Abrir perfil público del prestador en una nueva pestaña"
+                >experiencias.club/prestadores/{{ prov.slug }}</a>
+              }
+            </div>
+            <div class="cta-bar-right">
+              @if (!isClubProvider(prov)) {
+                @if (isProviderBaja(prov)) {
+                  <button
+                    type="button"
+                    class="btn-activate-exp-bottom"
+                    [disabled]="saving() || isDeletingProvider()"
+                    (click)="toggleProviderBajaStatus(prov)"
+                    title="Habilitar prestador y reactivar sus experiencias que fueron pausadas"
+                  >
+                    <span>Habilitar</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-delete-provider-bottom"
+                    [disabled]="saving() || isDeletingProvider()"
+                    (click)="openDeleteProviderModal(prov)"
+                    title="Eliminar prestador de la interfaz y liberar su correo"
+                  >
+                    <span>Borrar</span>
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-pause-exp-bottom"
+                    [disabled]="saving()"
+                    (click)="toggleProviderBajaStatus(prov)"
+                    title="Dar de baja prestador y pausar sus experiencias publicadas"
+                  >
+                    <span>Dar de baja</span>
+                  </button>
+                }
+              }
+              @if (hasProviderRecord(prov)) {
+                @if (prov.status === 'aprobado') {
+                  <button
+                    type="button"
+                    class="btn-action-resend-welcome"
+                    [disabled]="saving() || sendingWelcomeEmails().has(prov.email)"
+                    (click)="resendWelcomeEmail(prov)"
+                    title="Enviar o reenviar correo de bienvenida con instrucciones de acceso al portal"
+                  >
+                    <span>{{ sendingWelcomeEmails().has(prov.email) ? 'Enviando...' : 'Reenviar bienvenida' }}</span>
+                  </button>
+                }
+                <a [routerLink]="getEditRoute(prov)" class="btn-action-edit-orange">
+                  <span>Editar Prestador</span>
+                </a>
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
+        <!-- Modo Lista: /prestadores -->
+        <!-- Encabezado de la Sección (Sin botón Volver al Panel) -->
+        <div class="view-header">
+          <div>
+            <span class="section-kicker">COMUNIDAD DE PRESTADORES Y GUÍAS LOCALES</span>
+            <h1 class="card-heading">Prestadores y Nuevas Postulaciones</h1>
+            <p class="card-subheading">
+              Padrón consolidado de prestadores oficiales habilitados en la plataforma y postulaciones de nuevos guías pendientes de evaluación.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tarjetas de Métricas Rápidas (Estilo Dark Orange Glass, 5 cards) -->
+        <div class="summary-strip">
+          <div class="summary-item">
+            <span class="sum-label">Prestadores Oficiales</span>
+            <strong class="sum-value">{{ officialProvidersCount() }}</strong>
+            <span class="sum-sub">Habilitados en catálogo</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Experiencias a Cargo</span>
+            <strong class="sum-value">{{ totalExperiencesCount() }}</strong>
+            <span class="sum-sub">En catálogo activo</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Pendientes</span>
+            <strong class="sum-value">{{ pendingApplicationsCount() }}</strong>
+            <span class="sum-sub">Por evaluar y aprobar</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Cupos vendidos</span>
+            <strong class="sum-value">{{ totalEnrolled() }}</strong>
+            <span class="sum-sub">Reservas confirmadas</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Dinero generado</span>
+            <strong class="sum-value text-green">{{ confirmedRevenue() | ars }}</strong>
+            <span class="sum-sub">Total recaudado</span>
+          </div>
+        </div>
+
+        <!-- Barra de Filtros y Búsqueda -->
+        <div class="filters-bar">
+          <div class="filters-primary-row">
+            <div class="search-box">
+              <mat-icon class="search-icon">search</mat-icon>
+              <input
+                type="text"
+                placeholder="Buscar por prestador, agencia, email o teléfono..."
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQuery.set($event)"
+                class="search-input"
+              />
+              @if (searchQuery()) {
+                <button
+                  type="button"
+                  class="clear-search-btn"
+                  (click)="searchQuery.set('')"
+                  aria-label="Limpiar búsqueda"
+                >
+                  ×
+                </button>
+              }
+            </div>
+
+            <div class="tabs-group">
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'todos'"
+                (click)="activeTab.set('todos')"
+              >
+                Todos ({{ allProviders().length }})
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'aprobados'"
+                (click)="activeTab.set('aprobados')"
+              >
+                Aprobados ({{ approvedProvidersCount() }})
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'baja'"
+                (click)="activeTab.set('baja')"
+              >
+                De baja ({{ bajaProvidersCount() }})
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'rechazados'"
+                (click)="activeTab.set('rechazados')"
+              >
+                Rechazados ({{ rejectedProvidersCount() }})
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'postulantes'"
+                (click)="activeTab.set('postulantes')"
+              >
+                Postulantes ({{ applicantsCount() }})
+              </button>
+            </div>
+          </div>
+
+          <div class="filters-secondary-row">
+            <!-- Filtro por Rubro -->
+            <div class="filter-select-group">
+              <label class="filter-group-lbl">RUBRO / ACTIVIDAD:</label>
+              <select
+                class="filter-select-input"
+                [ngModel]="selectedRubroFilter()"
+                (ngModelChange)="selectedRubroFilter.set($event)"
+              >
+                <option value="todos">Todos los rubros ({{ allProviders().length }})</option>
+                @for (r of availableRubros(); track r.name) {
+                  <option [value]="r.name">{{ r.name }} ({{ r.count }})</option>
+                }
+              </select>
+            </div>
+
+            <!-- Ordenar por -->
+            <div class="filter-select-group">
+              <label class="filter-group-lbl">ORDENAR POR:</label>
+              <select
+                class="filter-select-input"
+                [ngModel]="selectedSortOrder()"
+                (ngModelChange)="selectedSortOrder.set($event)"
+              >
+                <option value="ranking">Ranking / Puntaje (Mayor puntuación)</option>
+                <option value="votos">Más Votados (Cantidad de votos)</option>
+                <option value="recientes">Antigüedad (Más recientes primero)</option>
+                <option value="antiguos">Antigüedad (Más antiguos primero)</option>
+                <option value="nombre">Nombre (A - Z)</option>
+              </select>
+            </div>
+
+            @if (selectedRubroFilter() !== 'todos' || selectedSortOrder() !== 'ranking' || searchQuery() || activeTab() !== 'todos') {
+              <button
+                type="button"
+                class="btn-reset-filters"
+                (click)="resetFilters()"
+                title="Restablecer todos los filtros"
+              >
+                <mat-icon class="btn-icon-xs">filter_alt_off</mat-icon>
+                <span>Restablecer Filtros</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Tabla Principal de Prestadores y Postulaciones -->
+        @if (filteredProviders().length === 0) {
+          <div class="empty-box">
+            <mat-icon>person_search</mat-icon>
+            <h3>No se encontraron prestadores ni postulaciones</h3>
+            <p>Probá cambiando la búsqueda o seleccionando otra pestaña.</p>
+          </div>
+        } @else {
+          <div class="table-card">
+            <div class="table-responsive">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>Prestador / Guía</th>
+                    <th>Agencia / Emprendimiento</th>
+                    <th>Rubro</th>
+                    <th>Puntaje</th>
+                    <th>Contacto</th>
+                    <th>Estado</th>
+                    <th>Fecha Alta</th>
+                    <th class="text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of filteredProviders(); track item.id) {
+                    <tr>
+                      <!-- Prestador / Guía -->
+                      <td>
+                        <div class="provider-identity">
+                          <div class="provider-avatar">
+                            @if (getProviderAvatar(item); as avatarUrl) {
+                              <img [src]="avatarUrl" [alt]="item.name" class="provider-table-avatar-img" />
+                            } @else {
+                              <span>{{ item.name.charAt(0).toUpperCase() }}</span>
+                            }
+                          </div>
+                          <div class="identity-text">
+                            <strong class="provider-name">{{ item.name }}</strong>
+                            <span class="provider-email font-mono">{{ item.email }}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      <!-- Agencia / Emprendimiento -->
+                      <td>
+                        <div class="cell-stack">
+                          <strong class="agency-name">{{ item.agency }}</strong>
+                          @if (item.categoryOrBio && item.categoryOrBio !== item.agency && item.categoryOrBio !== item.rubro) {
+                            <span class="agency-sub">{{ item.categoryOrBio }}</span>
+                          }
+                        </div>
+                      </td>
+
+                      <!-- Rubro -->
+                      <td>
+                        <span class="agency-rubro-pill">{{ item.rubro || '—' }}</span>
+                      </td>
+
+                      <!-- Puntaje -->
+                      <td>
+                        <div class="rating-cell">
+                          <span class="rating-stars-pill">
+                            <span class="star-icon">★</span>
+                            <strong class="rating-val">{{ (item.ratingScore ?? 5.0).toFixed(1) }}</strong>
+                          </span>
+                        </div>
+                      </td>
+
+                      <!-- Contacto (Sin icono de chat) -->
+                      <td>
+                        <div class="contact-stack">
+                          @if (item.phone && item.phone !== '—') {
+                            <a
+                              [href]="getWhatsappLink(item.phone, item.name)"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="contact-whatsapp"
+                              title="Contactar vía WhatsApp"
+                            >
+                              <span>{{ item.phone }}</span>
+                            </a>
+                          } @else {
+                            <span class="phone-muted">Sin teléfono</span>
+                          }
+                        </div>
+                      </td>
+
+                      <!-- Estado -->
+                      <td>
+                        <span class="status-pill" [attr.data-status]="item.status">
+                          @switch (item.status) {
+                            @case ('aprobado') {
+                              APROBADO
+                            }
+                            @case ('rechazado') {
+                              RECHAZADO
+                            }
+                            @case ('dado_de_baja') {
+                              DADO DE BAJA
+                            }
+                            @default {
+                              PENDIENTE
+                            }
+                          }
+                        </span>
+                      </td>
+
+                      <!-- Fecha -->
+                      <td>
+                        <span class="date-cell font-mono">{{ item.createdAt | fecha: 'corta' }}</span>
+                      </td>
+
+                      <!-- Acciones -->
+                      <td class="text-right">
+                        <div class="actions-row">
+                          @if (item.origin === 'official' || item.status === 'aprobado') {
+                            <a
+                              [routerLink]="getDetailRoute(item)"
+                              class="btn-view-fiche"
+                              title="Ver ficha técnica del prestador"
+                            >
+                              <span>VER FICHA</span>
+                            </a>
+
+                            <a
+                              [routerLink]="getEditRoute(item)"
+                              class="btn-edit-exp"
+                              title="Editar datos del prestador"
+                            >
+                              <span>EDITAR</span>
+                            </a>
+                          }
+
+                          @if (item.origin === 'application' && item.rawApp && item.status !== 'aprobado' && item.status !== 'dado_de_baja') {
+                            <button
+                              type="button"
+                              class="btn-review-app"
+                              (click)="openApplication(item.rawApp)"
+                              title="Revisar postulación"
+                            >
+                              <span>REVISAR</span>
+                            </button>
+                          }
+
+                          @if (item.status === 'dado_de_baja') {
+                            <button
+                              type="button"
+                              class="btn-delete-provider"
+                              (click)="openDeleteProviderModal(item)"
+                              title="Eliminar prestador de la interfaz y liberar su correo"
+                            >
+                              <span>BORRAR</span>
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- Modal Rápido de Revisión de Postulación (Idéntico a Dashboard) -->
+        @if (selectedApplication(); as app) {
+          <app-admin-application-modal
+            [application]="app"
+            (closed)="closeApplication()"
+            (statusChanged)="onApplicationStatusChanged($event)"
+          />
+        }
+      }
+
+      <!-- Modal de Confirmación de Borrado de Prestador -->
+      @if (providerToDelete(); as toDelete) {
+        <div class="confirm-delete-modal-backdrop" (click)="closeDeleteModal()">
+          <div class="confirm-delete-modal-dialog" (click)="$event.stopPropagation()">
+            <div class="delete-modal-header">
+              <div class="delete-modal-title-col">
+                <h3 class="delete-modal-title">¿Eliminar Prestador del Portal?</h3>
+                <span class="delete-modal-sub">Esta acción removerá al prestador de la interfaz y liberará su correo</span>
+              </div>
+            </div>
+
+            <div class="delete-modal-body">
+              <div class="delete-target-card">
+                <span class="target-label">PRESTADOR SELECCIONADO:</span>
+                <strong class="target-title">{{ toDelete.name || toDelete.agency }}</strong>
+                <span class="target-id">Email: <code>{{ toDelete.email }}</code> &bull; Estado: <code>DADO DE BAJA</code></span>
+              </div>
+
+              <div class="delete-consequences-list">
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Persistencia histórica:</strong> El registro se conserva en la base de datos para preservar la trazabilidad, historial de reservas y registros pasados.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Remoción de la interfaz:</strong> Dejará de mostrarse en la tabla de prestadores del portal de administración.</span>
+                </div>
+                <div class="consequence-item">
+                  <span class="bullet">•</span>
+                  <span><strong>Habilitación de postulación:</strong> El correo electrónico queda liberado para poder volver a postularse como prestador si lo desea en el futuro.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="delete-modal-actions">
+              <button
+                type="button"
+                class="btn-cancel-delete"
+                (click)="closeDeleteModal()"
+                [disabled]="isDeletingProvider()"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="btn-confirm-delete"
+                (click)="confirmDeleteProvider()"
+                [disabled]="isDeletingProvider()"
+              >
+                <span>{{ isDeletingProvider() ? 'Eliminando...' : 'Eliminar Prestador' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  

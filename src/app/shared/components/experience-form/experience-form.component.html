@@ -283,7 +283,21 @@
               [disabled]="saving" (input)="newDate.set($any($event.target).value)"
               (change)="onDatePicked($any($event.target).value)" />
           </div>
-          <button type="button" class="add-date-btn" (click)="onAddDateClick(datePickerInput)" [disabled]="saving">Agregar fecha</button>
+          @if (!isLodging()) {
+            <div class="time-picker-box">
+              <input id="newTimeInput" type="time" class="form-input datepicker-input timepicker-input"
+                [value]="newTime()" [disabled]="saving"
+                aria-label="Horario opcional de salida"
+                (input)="newTime.set($any($event.target).value)" />
+              <button type="button" class="add-time-btn" (click)="addPendingTime()"
+                [disabled]="saving || !newTime()" title="Sumar este horario para agregar múltiples turnos a la fecha">
+                + Horario
+              </button>
+            </div>
+          }
+          <button type="button" class="add-date-btn" (click)="onAddDateClick(datePickerInput)" [disabled]="saving">
+            {{ !isLodging() && pendingTimes().length > 1 ? 'Agregar fecha (' + pendingTimes().length + ' horarios)' : 'Agregar fecha' }}
+          </button>
 
           <button
             type="button"
@@ -319,6 +333,36 @@
             </button>
           }
         </div>
+
+        @if (!isLodging()) {
+        <div class="date-times-bar">
+          <span class="date-times-label">Horarios rápidos (opcional):</span>
+          <div class="date-times-presets">
+            @for (preset of quickTimePresets; track preset) {
+              <button
+                type="button"
+                class="time-preset-pill"
+                [class.is-active]="pendingTimes().includes(preset)"
+                [disabled]="saving"
+                (click)="togglePendingTimePreset(preset)"
+              >
+                {{ preset }} hs
+              </button>
+            }
+          </div>
+          @if (pendingTimes().length > 0) {
+            <div class="pending-times-chips">
+              @for (t of pendingTimes(); track t) {
+                <span class="pending-time-chip">
+                  {{ t }} hs
+                  <button type="button" class="pending-time-remove" [disabled]="saving" (click)="removePendingTime(t)" aria-label="Quitar horario">✕</button>
+                </span>
+              }
+              <button type="button" class="pending-times-clear" [disabled]="saving" (click)="clearPendingTimes()">Limpiar horarios</button>
+            </div>
+          }
+        </div>
+        }
 
         @if (showRecurringGenerator()) {
         <div class="recurring-generator-card">
@@ -425,6 +469,58 @@
             </div>
           </div>
 
+          @if (!isLodging()) {
+          <!-- Paso 3: Horarios opcionales por salida -->
+          <div class="recurring-step-box">
+            <div class="recurring-step-head">
+              <span class="step-badge">Paso 3</span>
+              <span class="step-title">Horarios por salida (opcional):</span>
+              <div class="step-presets">
+                @for (preset of quickTimePresets; track preset) {
+                  <button
+                    type="button"
+                    class="preset-pill-btn"
+                    [class.is-active]="recurringTimes().includes(preset)"
+                    (click)="toggleRecurringTimePreset(preset)"
+                  >
+                    {{ preset }} hs
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="recurring-times-row">
+              <input
+                id="recTimeInput"
+                type="time"
+                class="form-input datepicker-input timepicker-input"
+                [value]="recurringTimeInput()"
+                aria-label="Agregar horario personalizado para salidas recurrentes"
+                (input)="recurringTimeInput.set($any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="add-time-btn"
+                [disabled]="!recurringTimeInput()"
+                (click)="addRecurringTime()"
+              >
+                + Sumar horario
+              </button>
+              @if (recurringTimes().length > 0) {
+                <div class="pending-times-chips">
+                  @for (t of recurringTimes(); track t) {
+                    <span class="pending-time-chip">
+                      {{ t }} hs
+                      <button type="button" class="pending-time-remove" (click)="removeRecurringTime(t)" aria-label="Quitar horario">✕</button>
+                    </span>
+                  }
+                </div>
+              } @else {
+                <span class="recurring-times-hint">Sin horarios seleccionados: se genera 1 salida por día sin hora fija.</span>
+              }
+            </div>
+          </div>
+          }
+
           <!-- Acciones de aplicación y cancelar -->
           <div class="recurring-card-footer">
             <button
@@ -461,9 +557,9 @@
           } @else {
           <div class="chips-list">
             @for (date of visibleDates(); track date) {
-            <div class="date-chip" [class.is-past-date]="date < todayIso">
+            <div class="date-chip" [class.is-past-date]="date.slice(0, 10) < todayIso">
               <span>{{ date | fecha }}</span>
-              @if (date < todayIso) {
+              @if (date.slice(0, 10) < todayIso) {
                 <span class="chip-past-tag">Pasada</span>
               }
               <button type="button" class="chip-remove" [disabled]="saving" (click)="removeDate(date)"

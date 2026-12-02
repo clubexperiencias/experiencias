@@ -73,7 +73,7 @@ export interface ProviderExperience {
   description: string;
   region: string;
   meetingPoint: string;
-  difficulty: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+  difficulty: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
   durationLabel: string;
   altitudeMeters?: number;
   category?: 'expediciones' | 'hospedajes' | string;

@@ -5,6 +5,11 @@ import {
   PRICING_WEEKDAY_OPTIONS,
 } from '../../../core/models/experience.model';
 import { ArsPipe } from '../../pipes/format.pipes';
+import {
+  advanceVisibleWeeks,
+  computeWeekCutoffIso,
+  getLocalTodayIso,
+} from '../../utils/date.util';
 
 @Component({
   selector: 'app-experience-pricing-packs-editor',
@@ -528,16 +533,8 @@ export class ExperiencePricingPacksEditorComponent {
   readonly disabled = input<boolean>(false);
   readonly packsChange = output<ExperiencePricingPack[]>();
 
-  readonly todayIso = this.getLocalTodayIso();
+  readonly todayIso = getLocalTodayIso();
   readonly weekdayOptions = PRICING_WEEKDAY_OPTIONS;
-
-  private getLocalTodayIso(): string {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
 
   readonly visibleWeeksByPack = signal<Record<string, number>>({});
 
@@ -545,42 +542,14 @@ export class ExperiencePricingPacksEditorComponent {
     return this.visibleWeeksByPack()[packId] ?? 1;
   }
 
-  private computeCutoffIso(startDateStr: string, weeks: number): string {
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + weeks * 7)).toISOString().slice(0, 10);
-  }
-
-  private computeMaxWeeks(firstDateStr: string, lastDateStr: string): number {
-    const [y1, m1, d1] = firstDateStr.split('-').map(Number);
-    const [y2, m2, d2] = lastDateStr.split('-').map(Number);
-    const t1 = Date.UTC(y1, m1 - 1, d1);
-    const t2 = Date.UTC(y2, m2 - 1, d2);
-    return Math.ceil((t2 - t1) / (7 * 24 * 60 * 60 * 1000)) + 1;
-  }
-
   loadMoreDates(packId: string): void {
     const all = this.sanitizedAvailableDates();
     if (all.length === 0) return;
-    const firstDateStr = all[0];
-    const lastDateStr = all[all.length - 1];
-    const maxWeeks = this.computeMaxWeeks(firstDateStr, lastDateStr);
-
-    let currentWeeks = this.getVisibleWeeks(packId);
-    const prevCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-    const prevCount = all.filter((d) => d < prevCutoff).length;
-
-    while (currentWeeks < maxWeeks) {
-      currentWeeks++;
-      const nextCutoff = this.computeCutoffIso(firstDateStr, currentWeeks);
-      const nextCount = all.filter((d) => d < nextCutoff).length;
-      if (nextCount > prevCount || nextCount >= all.length) {
-        break;
-      }
-    }
+    const nextWeeks = advanceVisibleWeeks(all, this.getVisibleWeeks(packId));
 
     this.visibleWeeksByPack.update((prev) => ({
       ...prev,
-      [packId]: currentWeeks,
+      [packId]: nextWeeks,
     }));
   }
 
@@ -590,7 +559,7 @@ export class ExperiencePricingPacksEditorComponent {
 
     const firstDateStr = all[0];
     const weeks = this.getVisibleWeeks(pack.id);
-    const cutoffIso = this.computeCutoffIso(firstDateStr, weeks);
+    const cutoffIso = computeWeekCutoffIso(firstDateStr, weeks);
 
     const selectedDates = pack.validDates || [];
     return all.filter((d) => d < cutoffIso || selectedDates.includes(d));

@@ -343,6 +343,14 @@
   text-transform: capitalize;
 }
 
+.pay-date-time {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
 .pay-date-seats {
   font-size: 0.78rem;
   color: var(--color-text-muted);

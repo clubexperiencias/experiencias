@@ -68,7 +68,7 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         description: 'Una expedición increíble por los valles y montañas de Catamarca.',
         category: 'expediciones',
         region: 'Fiambalá y Tinogasta',
-        difficulty: 'Exigente',
+        difficulty: 'Alta Montaña',
         durationLabel: '2 días',
         altitudeMeters: 3200,
         meetingPoint: 'Plaza principal',

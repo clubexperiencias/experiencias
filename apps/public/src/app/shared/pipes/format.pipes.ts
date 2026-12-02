@@ -1,4 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
+import { extractDatePart, extractTimePart } from '../utils/date.util';
 
 const arsFormatter = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -35,7 +36,7 @@ export class ArsPipe implements PipeTransform {
   }
 }
 
-/** Formats `YYYY-MM-DD` calendar dates (no timezone shift) or ISO timestamps. */
+/** Formats `YYYY-MM-DD` or `YYYY-MM-DD HH:mm` calendar dates (no timezone shift) or ISO timestamps. */
 @Pipe({ name: 'fecha', standalone: true })
 export class FechaPipe implements PipeTransform {
   transform(value: string | null | undefined, style: 'corta' | 'larga' | 'hora' = 'corta'): string {
@@ -45,10 +46,12 @@ export class FechaPipe implements PipeTransform {
         const d = new Date(value);
         return isNaN(d.getTime()) ? value : dateTimeFormatter.format(d);
       }
-      const rawIso = `${value.slice(0, 10)}T00:00:00Z`;
+      const timePart = extractTimePart(value);
+      const rawIso = `${extractDatePart(value)}T00:00:00Z`;
       const date = new Date(rawIso);
       if (isNaN(date.getTime())) return value;
-      return style === 'larga' ? longDayFormatter.format(date) : dayFormatter.format(date);
+      const formatted = style === 'larga' ? longDayFormatter.format(date) : dayFormatter.format(date);
+      return timePart ? `${formatted} · ${timePart} hs` : formatted;
     } catch {
       return value || '';
     }

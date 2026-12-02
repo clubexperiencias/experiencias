@@ -37,10 +37,19 @@ export function isPricingPackValidForDate(
   const hasDates = Array.isArray(pack.validDates) && pack.validDates.length > 0;
   const hasWeekdays = Array.isArray(pack.validWeekdays) && pack.validWeekdays.length > 0;
   if (!hasDates && !hasWeekdays) return true;
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
-  if (hasDates && pack.validDates!.includes(isoDate)) return true;
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}(?: ([01]\d|2[0-3]):[0-5]\d)?$/.test(isoDate.trim())) {
+    return false;
+  }
+  const cleanDate = isoDate.trim();
+  const baseDate = cleanDate.slice(0, 10);
+  if (
+    hasDates &&
+    (pack.validDates!.includes(cleanDate) || pack.validDates!.includes(baseDate))
+  ) {
+    return true;
+  }
   if (hasWeekdays) {
-    const [y, m, d] = isoDate.split('-').map(Number);
+    const [y, m, d] = baseDate.split('-').map(Number);
     const weekday = new Date(y, m - 1, d).getDay();
     if (pack.validWeekdays!.includes(weekday)) return true;
   }
@@ -132,7 +141,7 @@ export interface Experience {
   region: string;
   meetingPoint?: string;
   meetingPointUrl?: string;
-  difficulty: 'Baja' | 'Moderada' | 'Exigente' | 'Alta Montaña' | 'Ninguna';
+  difficulty: 'Baja' | 'Moderada' | 'Alta Montaña' | 'Ninguna';
   durationDays: number;
   durationLabel: string;
   altitudeMeters: number;

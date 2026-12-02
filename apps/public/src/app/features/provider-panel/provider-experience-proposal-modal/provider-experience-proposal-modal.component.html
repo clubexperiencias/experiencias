@@ -1,0 +1,1052 @@
+    @if (isOpen()) {
+      <div class="proposal-page-wrapper">
+        <div
+          #modalDialog
+          tabindex="-1"
+          class="exp-request-card"
+          role="region"
+          aria-labelledby="req-modal-title"
+        >
+          <div class="exp-request-header">
+            <div class="modal-top-progress-stripe" [style.width.%]="getFormProgress()"></div>
+            <div class="exp-request-header-content">
+              <span class="exp-request-kicker">NUEVA EXPERIENCIA</span>
+              <h2 id="req-modal-title" class="exp-request-title">
+                Cargar Propuesta de Experiencia
+              </h2>
+              <p class="exp-request-sub">
+                Completá los detalles técnicos, fotos y tarifas de tu salida para que el equipo de
+                administración la revise y publique en el catálogo.
+              </p>
+
+              <!-- Barra de Progreso Arriba -->
+              <div class="header-progress-wrap">
+                <div class="header-progress-bar-bg">
+                  <div
+                    class="header-progress-bar-fill"
+                    [class.is-100]="getFormProgress() === 100"
+                    [style.width.%]="getFormProgress()"
+                  ></div>
+                </div>
+                <div class="header-progress-info">
+                  <span class="progress-hint">Completitud de la propuesta</span>
+                  <span class="progress-badge" [class.is-complete]="getFormProgress() === 100">
+                    {{ getFormProgress() }}%
+                    {{ getFormProgress() === 100 ? '¡Completo!' : 'completado' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="exp-request-body">
+            @if (requestSuccess()) {
+              <div class="request-success-view">
+                <div class="request-success-badge">SOLICITUD ENVIADA</div>
+                <h3 class="request-success-title">¡Propuesta enviada con éxito!</h3>
+                <p class="request-success-desc">
+                  Los administradores recibieron los datos, archivos multimedia y especificaciones
+                  técnicas de
+                  <strong>"{{ reqForm.title || 'tu propuesta' }}"</strong>. Revisarán el itinerario,
+                  logística y tarifas para darla de alta en el catálogo oficial de Experiencias.
+                </p>
+                <div class="request-success-actions">
+                  <a [routerLink]="dashboardLink()" class="modal-btn-dashboard">
+                    Volver al Panel
+                  </a>
+                  <a
+                    [routerLink]="backLink()"
+                    [queryParams]="{ tab: 'solicitudes' }"
+                    class="modal-btn-dashboard"
+                  >
+                    Ver mis solicitudes
+                  </a>
+                </div>
+              </div>
+            } @else {
+              @if (hasDraft()) {
+                <div class="draft-notice-banner" role="status">
+                  <div class="draft-notice-info">
+                    <mat-icon class="draft-notice-icon">save</mat-icon>
+                    <span>Borrador guardado en este navegador. Se conservará hasta que envíes la propuesta.</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="draft-notice-discard-btn"
+                    (click)="discardDraft()"
+                    title="Borrar borrador y reiniciar formulario"
+                  >
+                    Descartar borrador
+                  </button>
+                </div>
+              }
+              <form #proposalForm="ngForm" class="exp-modal-form" (ngSubmit)="submitRequestForm(proposalForm)" (input)="saveDraft()" (change)="saveDraft()">
+                <!-- 1. Cabecera y Resumen de la Experiencia -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">1</span>
+                    <h4 class="form-section-title">Cabecera y Resumen</h4>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-title"
+                          >Título Principal de la Experiencia *</label
+                        >
+                        <span class="char-counter">
+                          {{ (reqForm.title || '').length }}/70
+                        </span>
+                      </div>
+                      <input
+                        id="req-title"
+                        type="text"
+                        maxlength="70"
+                        class="form-input"
+                        placeholder="Ej: Travesía en Kayak & Sunset..."
+                        [(ngModel)]="reqForm.title"
+                        name="title"
+                        required
+                      />
+                    </div>
+
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-region"
+                          >Región Turística de Catamarca *</label
+                        >
+                        <span class="char-counter">
+                          {{ (reqForm.region || '').length }}/40
+                        </span>
+                      </div>
+                      <input
+                        id="req-region"
+                        type="text"
+                        maxlength="40"
+                        class="form-input"
+                        placeholder="Ej: Valle Central, Fiambalá, etc."
+                        [(ngModel)]="reqForm.region"
+                        name="region"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="req-category">Ubicación en la Web (Sección) *</label>
+                    <select
+                      id="req-category"
+                      class="form-input form-select"
+                      [(ngModel)]="reqForm.category"
+                      name="category"
+                    >
+                      @if (isCustomCategory(reqForm.category)) {
+                        <option [value]="reqForm.category">{{ reqForm.category }} (Personalizado)</option>
+                      }
+                      @for (cat of categoryOptions; track cat.value) {
+                        <option [value]="cat.value">{{ cat.label }}</option>
+                      }
+                    </select>
+                    <span class="field-hint">Define en qué sección del switch principal de la web se ubicará la experiencia.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <div class="label-with-counter">
+                      <label class="form-label" for="req-subheading"
+                        >Subtítulo / Bajada destacada (Tagline) *</label
+                      >
+                      <span class="char-counter">
+                        {{ (reqForm.subheading || '').length }}/500
+                      </span>
+                    </div>
+                    <textarea
+                      id="req-subheading"
+                      rows="3"
+                      maxlength="500"
+                      class="form-input form-textarea"
+                      placeholder="Ej: Remada guiada en kayak en aguas calmas al atardecer..."
+                      [(ngModel)]="reqForm.subheading"
+                      name="subheading"
+                      required
+                    ></textarea>
+                    <span class="field-hint">Máximo 2 párrafos descriptivos (hasta 500 caracteres).</span>
+                  </div>
+                </div>
+
+                <!-- 2. Multimedia de Portada -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">2</span>
+                    <h4 class="form-section-title">Multimedia de Portada</h4>
+                  </div>
+
+                  <div class="media-upload-row">
+                    <!-- Foto de Portada (Obligatoria) -->
+                    <div class="form-group media-upload-group">
+                      <label class="form-label" for="req-cover-image">
+                        Foto de Portada <span class="badge-required">* Obligatoria</span>
+                      </label>
+
+                      @if (coverImagePreview()) {
+                        <div class="media-preview-card">
+                          <div class="media-preview-visual">
+                            <img
+                              [src]="coverImagePreview()"
+                              alt="Foto de portada"
+                              class="media-img-preview"
+                            />
+                          </div>
+                          <div class="media-preview-meta">
+                            <span class="media-file-name" [title]="coverImageFile()?.name">{{
+                              coverImageFile()?.name
+                            }}</span>
+                            <span class="media-file-size">{{
+                              formatFileSize(coverImageFile()?.size)
+                            }}</span>
+                          </div>
+                          <button
+                            type="button"
+                            class="media-action-btn"
+                            (click)="removeCoverImage()"
+                            aria-label="Cambiar foto de portada"
+                          >
+                            Cambiar foto
+                          </button>
+                        </div>
+                      } @else {
+                        <label
+                          class="media-dropzone"
+                          [class.dropzone-error]="coverImageError()"
+                          (dragover)="$event.preventDefault()"
+                          (drop)="onCoverImageDrop($event)"
+                        >
+                          <input
+                            id="req-cover-image"
+                            type="file"
+                            class="sr-only"
+                            accept="image/*"
+                            (change)="onCoverImageSelected($event)"
+                          />
+                          <div class="dropzone-content">
+                            <svg
+                              class="dropzone-icon"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                            >
+                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                              <circle cx="8.5" cy="8.5" r="1.5" />
+                              <polyline points="21 15 16 10 5 21" />
+                            </svg>
+                            <span class="dropzone-main-text">Subir foto de portada *</span>
+                            <span class="dropzone-sub-text"
+                              >Hacé click o arrastrá tu imagen (JPG, PNG, WEBP)</span
+                            >
+                          </div>
+                        </label>
+                      }
+                      @if (coverImageError()) {
+                        <span class="field-error-text">{{ coverImageError() }}</span>
+                      }
+                    </div>
+
+                    <!-- Video de Portada (Opcional) -->
+                    <div class="form-group media-upload-group">
+                      <label class="form-label" for="req-cover-video">
+                        Video de Portada <span class="badge-optional">(Opcional)</span>
+                      </label>
+
+                      @if (coverVideoPreview()) {
+                        <div class="media-preview-card">
+                          <div class="media-preview-visual">
+                            <video
+                              [src]="coverVideoPreview()"
+                              class="media-video-preview"
+                              controls
+                              muted
+                              playsinline
+                            ></video>
+                          </div>
+                          <div class="media-preview-meta">
+                            <span class="media-file-name" [title]="coverVideoFile()?.name">{{
+                              coverVideoFile()?.name
+                            }}</span>
+                            <span class="media-file-size">{{
+                              formatFileSize(coverVideoFile()?.size)
+                            }}</span>
+                          </div>
+                          <button
+                            type="button"
+                            class="media-action-btn"
+                            (click)="removeCoverVideo()"
+                            aria-label="Cambiar video de portada"
+                          >
+                            Cambiar video
+                          </button>
+                        </div>
+                      } @else {
+                        <label
+                          class="media-dropzone"
+                          [class.dropzone-error]="coverVideoError()"
+                          (dragover)="$event.preventDefault()"
+                          (drop)="onCoverVideoDrop($event)"
+                        >
+                          <input
+                            id="req-cover-video"
+                            type="file"
+                            class="sr-only"
+                            accept="video/*"
+                            (change)="onCoverVideoSelected($event)"
+                          />
+                          <div class="dropzone-content">
+                            <svg
+                              class="dropzone-icon"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                            >
+                              <polygon points="23 7 16 12 23 17 23 7" />
+                              <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                            </svg>
+                            <span class="dropzone-main-text">Subir video de portada</span>
+                            <span class="dropzone-sub-text"
+                              >Hacé click o arrastrá un video de hasta 50 MB (MP4, MOV, WEBM)</span
+                            >
+                          </div>
+                        </label>
+                      }
+                      @if (coverVideoError()) {
+                        <span class="field-error-text">{{ coverVideoError() }}</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. Álbum de Fotos de la Experiencia (Opcional) -->
+                <div class="form-section album-form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">3</span>
+                    <div class="section-title-wrap">
+                      <h4 class="form-section-title">
+                        Álbum de Fotos de la Experiencia <span class="badge-optional">(Opcional)</span>
+                      </h4>
+                      <p class="form-section-desc">
+                        La foto de portada general se usa automáticamente como portada del álbum. La primera foto destacada se mostrará como vista previa en la ficha de la experiencia.
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Resumen visual de estado -->
+                  <div class="album-counters-bar">
+                    <div class="counter-badge" [class.is-valid]="featuredCount() === 2">
+                      <span>Destacadas: <strong>{{ featuredCount() }} / 2</strong></span>
+                    </div>
+                    <div class="counter-badge" [class.is-valid]="galleryPhotos().length > 0">
+                      <span>Galería común: <strong>{{ galleryPhotos().length }} / 9</strong></span>
+                    </div>
+                  </div>
+
+                  <!-- Bloque 1: Dos Fotos Destacadas -->
+                  <div class="album-slot-block">
+                    <div class="slot-block-header">
+                      <span class="slot-role-tag role-featured">FOTOS DESTACADAS (2 FOTOS)</span>
+                      <span class="slot-hint">Dos imágenes principales que encabezan la galería. La primera se usa como vista previa del álbum.</span>
+                    </div>
+
+                    <div class="featured-slots-grid">
+                      <!-- Destacada 1 -->
+                      <div class="featured-slot-item">
+                        @if (featuredPhoto1Preview()) {
+                          <div class="album-photo-card is-featured-card">
+                            <div class="card-thumb-wrap">
+                              <img [src]="featuredPhoto1Preview()" alt="Foto destacada 1" class="card-thumb-img" />
+                            </div>
+                            <div class="card-info-col">
+                              <span class="card-file-name" [title]="featuredPhoto1File()?.name || 'Foto destacada 1'">
+                                {{ featuredPhoto1File()?.name || 'foto-destacada-1.jpg' }}
+                              </span>
+                              <div class="card-actions">
+                                <label class="btn-card-action">
+                                  <span>Cambiar</span>
+                                  <input
+                                    type="file"
+                                    class="sr-only"
+                                    accept="image/*"
+                                    (change)="onFeaturedPhotoSelected($event, 1)"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  class="btn-card-action btn-danger"
+                                  (click)="removeFeaturedPhoto(1)"
+                                >
+                                  Quitar
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        } @else {
+                          <label
+                            class="album-dropzone dropzone-sm"
+                            (dragover)="$event.preventDefault()"
+                            (drop)="onFeaturedPhotoDrop($event, 1)"
+                          >
+                            <input
+                              type="file"
+                              class="sr-only"
+                              accept="image/*"
+                              (change)="onFeaturedPhotoSelected($event, 1)"
+                            />
+                            <div class="dropzone-body">
+                              <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                              </svg>
+                              <span class="dropzone-text-main">Subir foto destacada 1</span>
+                              <span class="dropzone-text-sub">Vista previa del álbum · JPG, PNG, WEBP</span>
+                            </div>
+                          </label>
+                        }
+                      </div>
+
+                      <!-- Destacada 2 -->
+                      <div class="featured-slot-item">
+                        @if (featuredPhoto2Preview()) {
+                          <div class="album-photo-card is-featured-card">
+                            <div class="card-thumb-wrap">
+                              <img [src]="featuredPhoto2Preview()" alt="Foto destacada 2" class="card-thumb-img" />
+                            </div>
+                            <div class="card-info-col">
+                              <span class="card-file-name" [title]="featuredPhoto2File()?.name || 'Foto destacada 2'">
+                                {{ featuredPhoto2File()?.name || 'foto-destacada-2.jpg' }}
+                              </span>
+                              <div class="card-actions">
+                                <label class="btn-card-action">
+                                  <span>Cambiar</span>
+                                  <input
+                                    type="file"
+                                    class="sr-only"
+                                    accept="image/*"
+                                    (change)="onFeaturedPhotoSelected($event, 2)"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  class="btn-card-action btn-danger"
+                                  (click)="removeFeaturedPhoto(2)"
+                                >
+                                  Quitar
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        } @else {
+                          <label
+                            class="album-dropzone dropzone-sm"
+                            (dragover)="$event.preventDefault()"
+                            (drop)="onFeaturedPhotoDrop($event, 2)"
+                          >
+                            <input
+                              type="file"
+                              class="sr-only"
+                              accept="image/*"
+                              (change)="onFeaturedPhotoSelected($event, 2)"
+                            />
+                            <div class="dropzone-body">
+                              <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                              </svg>
+                              <span class="dropzone-text-main">Subir foto destacada 2</span>
+                              <span class="dropzone-text-sub">JPG, PNG, WEBP</span>
+                            </div>
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Bloque 2: Galería Común (Hasta 9 Fotos) -->
+                  <div class="album-slot-block">
+                    <div class="slot-block-header">
+                      <span class="slot-role-tag role-gallery">FOTOS DE GALERÍA COMÚN (HASTA 9)</span>
+                      <span class="slot-hint">Imágenes del entorno o participantes (quedan {{ 9 - galleryPhotos().length }} lugares).</span>
+                    </div>
+
+                    @if (galleryPhotos().length < 9) {
+                      <label
+                        class="album-dropzone dropzone-gallery"
+                        (dragover)="$event.preventDefault()"
+                        (drop)="onGalleryPhotosDrop($event)"
+                      >
+                        <input
+                          type="file"
+                          class="sr-only"
+                          accept="image/*"
+                          multiple
+                          (change)="onGalleryPhotosSelected($event)"
+                        />
+                        <div class="dropzone-body">
+                          <span class="dropzone-text-main">Agregar Fotos a la Galería ({{ galleryPhotos().length }} / 9)</span>
+                          <span class="dropzone-text-sub">
+                            Podés seleccionar o arrastrar múltiples fotos a la vez
+                          </span>
+                        </div>
+                      </label>
+                    }
+
+                    @if (galleryPhotoError()) {
+                      <span class="field-error-text">{{ galleryPhotoError() }}</span>
+                    }
+
+                    @if (galleryPhotos().length > 0) {
+                      <div class="gallery-thumbs-grid">
+                        @for (item of galleryPhotos(); track item.id; let idx = $index) {
+                          <div class="gallery-thumb-item">
+                            <img [src]="item.previewUrl" [alt]="item.name" class="gallery-thumb-img" />
+                            <span class="thumb-index-pill">#{{ idx + 1 }}</span>
+                            <button
+                              type="button"
+                              class="btn-thumb-remove"
+                              (click)="removeGalleryPhoto(item.id)"
+                              title="Quitar foto de galería"
+                              aria-label="Quitar foto"
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                              </svg>
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <!-- 4. Especificaciones Técnicas (Specs Rápidas) -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">4</span>
+                    <h4 class="form-section-title">Especificaciones Técnicas</h4>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="req-difficulty">Dificultad Técnica *</label>
+                      <select
+                        id="req-difficulty"
+                        class="form-input form-select"
+                        [(ngModel)]="reqForm.difficulty"
+                        name="difficulty"
+                      >
+                        <option value="Ninguna">Ninguna</option>
+                        <option value="Baja">
+                          Baja (Sin experiencia previa)
+                        </option>
+                        <option value="Moderada">Moderada</option>
+                        <option value="Alta Montaña">Alta Montaña</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="req-duration">Duración Aproximada *</label>
+                      <select
+                        id="req-duration"
+                        class="form-input form-select"
+                        [(ngModel)]="reqForm.duration"
+                        name="duration"
+                        required
+                      >
+                        @if (isCustomDuration(reqForm.duration)) {
+                          <option [value]="reqForm.duration">{{ reqForm.duration }}</option>
+                        }
+                        @for (d of durationOptions; track d) {
+                          <option [value]="d">{{ d }}</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="req-altitude">Altitud (msnm)</label>
+                      <select
+                        id="req-altitude"
+                        class="form-input form-select"
+                        [(ngModel)]="reqForm.altitude"
+                        name="altitude"
+                      >
+                        <option value="">Seleccioná la altitud de la experiencia</option>
+                        @if (isCustomAltitude(reqForm.altitude)) {
+                          <option [value]="reqForm.altitude">{{ reqForm.altitude }} msnm (Personalizado)</option>
+                        }
+                        @for (opt of altitudeOptions; track opt.value) {
+                          <option [value]="opt.value">{{ opt.label }}</option>
+                        }
+                      </select>
+                      <span class="field-hint">Cota máxima de altitud alcanzada en la travesía.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="req-capacity">Cupo Máximo por Salida *</label>
+                      <input
+                        id="req-capacity"
+                        type="number"
+                        min="1"
+                        max="999"
+                        maxlength="3"
+                        class="form-input"
+                        placeholder="Ej: 12"
+                        [(ngModel)]="reqForm.capacity"
+                        (input)="onCapacityInput($event)"
+                        name="capacity"
+                        required
+                      />
+                      <span class="field-hint">Cantidad máxima de participantes por fecha o grupo.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4. Arancel & Tarifas -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">5</span>
+                    <h4 class="form-section-title">Arancel por Persona</h4>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="req-price-ars"
+                      >Arancel en Pesos ($ ARS) *</label
+                    >
+                    <input
+                      id="req-price-ars"
+                      type="number"
+                      class="form-input"
+                      placeholder="Ej: 65000"
+                      [(ngModel)]="reqForm.priceArs"
+                      (ngModelChange)="onPriceArsChange($event)"
+                      name="priceArs"
+                      min="1000"
+                      step="500"
+                      required
+                    />
+
+                    <!-- Control flexible de Tarifa USD y Cotización Referencial -->
+                    <div class="usd-box-wrapper">
+                      <div class="usd-header-row">
+                        <label class="usd-box-label" for="req-price-usd">Referencia en Dólares (USD)</label>
+                        <div class="usd-rate-control" title="Cotización oficial fijada por la administración del Club">
+                          <span class="rate-label">Cotización referencial:</span>
+                          <span class="rate-prefix">&#36;</span>
+                          <strong class="rate-val">{{ usdExchangeRate() | number:'1.0-0' }}</strong>
+                          <span class="rate-suffix">ARS / USD</span>
+                        </div>
+                      </div>
+
+                      <div class="usd-input-wrapper">
+                        <span class="usd-currency-prefix">USD</span>
+                        <input
+                          id="req-price-usd"
+                          type="number"
+                          class="form-input usd-input"
+                          placeholder="Ej: 45"
+                          [(ngModel)]="reqForm.priceUsd"
+                          name="priceUsd"
+                          min="1"
+                          readonly
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 5. Cronograma & Itinerario -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">6</span>
+                    <h4 class="form-section-title">Cronograma e Itinerario</h4>
+                  </div>
+
+                  <div class="form-group">
+                    <div class="label-with-counter">
+                      <label class="form-label" for="req-itinerary">Itinerario de la Jornada *</label>
+                      <span class="char-counter">
+                        {{ (reqForm.itinerary || '').length }}/1500
+                      </span>
+                    </div>
+                    <textarea
+                      id="req-itinerary"
+                      rows="4"
+                      maxlength="1500"
+                      class="form-input form-textarea"
+                      placeholder="Ej: 15:30 hs Recepción, 16:15 hs Zarpada, 18:15 hs Sunset..."
+                      [(ngModel)]="reqForm.itinerary"
+                      name="itinerary"
+                      required
+                    ></textarea>
+                  </div>
+
+                  <div class="form-group dates-picker-group">
+                    <label class="form-label" for="scheduled-date-picker">Fechas Programadas o Disponibilidad</label>
+
+                    <!-- Selector visual de fechas fijas -->
+                    <div class="dates-add-controls">
+                      <div class="dates-input-row">
+                        <input
+                          id="scheduled-date-picker"
+                          type="date"
+                          [min]="todayIso"
+                          [ngModel]="newScheduledDate()"
+                          (ngModelChange)="newScheduledDate.set($event)"
+                          (change)="onScheduledDatePicked($any($event.target).value)"
+                          name="newScheduledDate"
+                          class="form-input datepicker-input"
+                        />
+                        <input
+                          id="scheduled-time-picker"
+                          type="time"
+                          [ngModel]="newScheduledTime()"
+                          (ngModelChange)="newScheduledTime.set($event)"
+                          name="newScheduledTime"
+                          class="form-input datepicker-input"
+                          aria-label="Horario opcional"
+                          title="Horario opcional (ej. 09:00)"
+                        />
+                        <button
+                          type="button"
+                          class="btn-add-date-chip"
+                          (click)="addScheduledDate()"
+                          [disabled]="!newScheduledDate()"
+                        >
+                          Agregar Fecha
+                        </button>
+                      </div>
+                      @if (scheduledDateError()) {
+                        <span class="field-error">{{ scheduledDateError() }}</span>
+                      }
+                    </div>
+
+                    <!-- Lista de Chips Interactivos de Fechas -->
+                    @if (scheduledDates().length > 0) {
+                      <div class="scheduled-chips-container">
+                        <span class="chips-title">Fechas fijas programadas ({{ scheduledDates().length }}):</span>
+                        <div class="chips-list">
+                          @for (date of scheduledDates(); track date) {
+                            <div class="date-chip">
+                              <span>{{ date | fecha }}</span>
+                              <button
+                                type="button"
+                                class="chip-remove"
+                                (click)="removeScheduledDate(date)"
+                                title="Quitar fecha"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <span class="field-hint">
+                      @if (scheduledDates().length === 0) {
+                        Sin fechas fijas programadas (Salidas a coordinar / Todo el año).
+                      } @else {
+                        Resumen guardado: <strong>{{ reqForm.dates }}</strong>
+                      }
+                    </span>
+                  </div>
+                </div>
+
+                <!-- 6. Equipamiento, Seguridad & Logística -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">7</span>
+                    <h4 class="form-section-title">Equipamiento, Seguridad & Punto de Encuentro</h4>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-meeting"
+                          >Punto de Encuentro *</label
+                        >
+                        <span class="char-counter">
+                          {{ (reqForm.meetingPoint || '').length }}/40
+                        </span>
+                      </div>
+                      <input
+                        id="req-meeting"
+                        type="text"
+                        maxlength="40"
+                        class="form-input"
+                        placeholder="Ej: Club Náutico El Jumeal"
+                        [(ngModel)]="reqForm.meetingPoint"
+                        name="meetingPoint"
+                        required
+                      />
+                      <span class="field-hint">
+                        Nombre breve del lugar de encuentro. Se muestra en la ficha de la experiencia.
+                      </span>
+                    </div>
+
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-meeting-url"
+                          >Ubicación (Link de Google Maps) *</label
+                        >
+                        <a
+                          [href]="isValidGoogleMapsUrl(reqForm.meetingPointUrl) ? reqForm.meetingPointUrl : 'https://www.google.com/maps'"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="maps-helper-link"
+                          title="Abrir Google Maps en otra pestaña"
+                        >
+                          Ir a Google Maps ↗
+                        </a>
+                      </div>
+                      <input
+                        id="req-meeting-url"
+                        type="url"
+                        maxlength="300"
+                        class="form-input"
+                        [class.input-error]="meetingPointError()"
+                        placeholder="Ej: https://maps.app.goo.gl/... o https://www.google.com/maps/..."
+                        [(ngModel)]="reqForm.meetingPointUrl"
+                        (ngModelChange)="onMeetingPointChange($event)"
+                        name="meetingPointUrl"
+                        required
+                      />
+                      @if (meetingPointError()) {
+                        <span class="field-error-text">{{ meetingPointError() }}</span>
+                      } @else {
+                        <span class="field-hint">
+                          Ingresá el enlace de Google Maps para que el botón de Maps abra la ubicación exacta directamente.
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-included"
+                          >Servicios e Indumentaria Provista <span class="badge-optional">(Opcional)</span></label
+                        >
+                        <span class="char-counter">
+                          {{ (reqForm.includedServices || '').length }}/1000
+                        </span>
+                      </div>
+                      <textarea
+                        id="req-included"
+                        rows="3"
+                        maxlength="1000"
+                        class="form-input form-textarea"
+                        placeholder="Ej: Kayaks de travesía, chalecos salvavidas, seguro..."
+                        [(ngModel)]="reqForm.includedServices"
+                        name="includedServices"
+                      ></textarea>
+                    </div>
+
+                    <div class="form-group">
+                      <div class="label-with-counter">
+                        <label class="form-label" for="req-requirements"
+                          >Qué Debes Traer <span class="badge-optional">(Opcional)</span></label
+                        >
+                        <span class="char-counter">
+                          {{ (reqForm.participantRequirements || '').length }}/1000
+                        </span>
+                      </div>
+                      <textarea
+                        id="req-requirements"
+                        rows="3"
+                        maxlength="1000"
+                        class="form-input form-textarea"
+                        placeholder="Ej: Ropa de agua, toalla personal, protección solar..."
+                        [(ngModel)]="reqForm.participantRequirements"
+                        name="participantRequirements"
+                      ></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 8. Datos Bancarios para Liquidación de Pagos -->
+                <div class="form-section">
+                  <div class="form-section-header">
+                    <span class="form-section-num">8</span>
+                    <div class="section-title-wrap">
+                      <h4 class="form-section-title">Datos Bancarios para Liquidación de Pagos</h4>
+                      <p class="form-section-desc">
+                        Cuenta bancaria o virtual donde se liquidan las recaudaciones de esta experiencia. Vinculada a tu perfil de prestador.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="req-cbu-alias">
+                        CBU o Alias de Destino <span class="req-star">*</span>
+                      </label>
+                      <input
+                        id="req-cbu-alias"
+                        type="text"
+                        maxlength="22"
+                        class="form-input text-mono"
+                        placeholder="Ej. EXPERIENCIAS.CLUB.MP o 22 dígitos"
+                        [(ngModel)]="reqForm.cbuAlias"
+                        name="cbuAlias"
+                        required
+                      />
+                      <span class="field-hint">Alias o CBU de 22 dígitos exactos</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="req-bank-name">
+                        Entidad Bancaria o Billetera <span class="req-star">*</span>
+                      </label>
+                      <input
+                        id="req-bank-name"
+                        type="text"
+                        maxlength="60"
+                        class="form-input"
+                        placeholder="Ej. Banco Nación / Mercado Pago"
+                        [(ngModel)]="reqForm.bankName"
+                        name="bankName"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="req-account-holder">
+                        Nombre / Titular de la Cuenta <span class="req-star">*</span>
+                      </label>
+                      <input
+                        id="req-account-holder"
+                        type="text"
+                        maxlength="70"
+                        class="form-input"
+                        placeholder="Nombre y Apellido del Titular"
+                        [(ngModel)]="reqForm.accountHolder"
+                        name="accountHolder"
+                        required
+                      />
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="req-cuit-dni">
+                        CUIT o CUIL <span class="req-star">*</span>
+                      </label>
+                      <input
+                        id="req-cuit-dni"
+                        type="text"
+                        maxlength="13"
+                        class="form-input text-mono"
+                        placeholder="Ej. 20-12345678-9"
+                        [(ngModel)]="reqForm.cuitDni"
+                        name="cuitDni"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Integración con Mercado Pago -->
+                  <div class="mp-proposal-card">
+                    <div class="mp-proposal-header">
+                      <div class="mp-proposal-title-row">
+                        <strong class="mp-proposal-title">Cobros con Mercado Pago (Acreditación Instantánea)</strong>
+                        @if (isMpConnected()) {
+                          <span class="mp-status-pill connected">
+                            Cuenta Vinculada
+                          </span>
+                        } @else {
+                          <span class="mp-status-pill disconnected">
+                            No Vinculada
+                          </span>
+                        }
+                      </div>
+                      <p class="mp-proposal-desc">
+                        Permití que los socios abonen esta y todas tus experiencias en el checkout con tarjetas de débito, crédito o saldo en cuenta de Mercado Pago con acreditación automática. Las transferencias directas a tu CBU seguirán siempre habilitadas por defecto.
+                      </p>
+                    </div>
+
+                    @if (mpToast()) {
+                      <div class="mp-proposal-toast success">
+                        <mat-icon>check_circle</mat-icon>
+                        <span>{{ mpToast() }}</span>
+                      </div>
+                    }
+
+                    @if (mpError()) {
+                      <div class="mp-proposal-toast error">
+                        <mat-icon>error_outline</mat-icon>
+                        <span>{{ mpError() }}</span>
+                      </div>
+                    }
+
+                    @if (isMpConnected()) {
+                      <div class="mp-proposal-connected-info">
+                        <div class="mp-connected-item">
+                          <div class="mp-connected-text">
+                            <span class="mp-connected-lbl">Estado de integración:</span>
+                            <strong class="mp-connected-val">Habilitada y activa para tus experiencias</strong>
+                            @if (mpCollectorId()) {
+                              <span class="mp-collector-sub">ID de Cobrador: <code>{{ mpCollectorId() }}</code></span>
+                            }
+                          </div>
+                          <button
+                            type="button"
+                            class="btn-disconnect-mp"
+                            (click)="disconnectMercadoPago()"
+                            [disabled]="isDisconnectingMp()"
+                            title="Desvincular cuenta de Mercado Pago"
+                          >
+                            <span>{{ isDisconnectingMp() ? 'Desvinculando...' : 'Desvincular' }}</span>
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="mp-proposal-action-row">
+                        <button
+                          type="button"
+                          class="btn-connect-mp"
+                          (click)="connectMercadoPago()"
+                          [disabled]="isConnectingMp()"
+                          title="Vincular cuenta con Mercado Pago"
+                        >
+                          <span>{{ isConnectingMp() ? 'Iniciando autorización...' : 'Vincular mi cuenta de Mercado Pago' }}</span>
+                        </button>
+                        <span class="mp-connect-note">Podés desvincularla en cualquier momento desde tu perfil.</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                @if (formValidationError()) {
+                  <div class="form-validation-alert" role="alert">
+                    <mat-icon class="alert-icon">error_outline</mat-icon>
+                    <span>{{ formValidationError() }}</span>
+                  </div>
+                }
+
+                <div class="modal-form-actions">
+                  <a [routerLink]="backLink()" class="modal-btn-cancel">
+                    Cancelar
+                  </a>
+                  <button type="submit" class="modal-btn-submit" [disabled]="submittingRequest()" style="color: #ffffff !important;">
+                    @if (submittingRequest()) {
+                      <span style="color: #ffffff !important;">Enviando...</span>
+                    } @else {
+                      <span style="color: #ffffff !important;">Enviar Propuesta a Administradores</span>
+                    }
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  

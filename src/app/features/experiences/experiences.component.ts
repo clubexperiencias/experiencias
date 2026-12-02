@@ -196,14 +196,23 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
   readonly searchTerm = signal('');
   readonly filterDifficulty = signal('todas');
   readonly filterDuration = signal('todas');
-  readonly filterAltitude = signal('todas');
   readonly filterRegion = signal('todas');
+  readonly sortAltitude = signal<'todos' | 'asc' | 'desc'>('todos');
   readonly sortPrice = signal<'todos' | 'asc' | 'desc'>('todos');
   readonly sortAge = signal<'todos' | 'recientes' | 'antiguas'>('todos');
+
+  onSortAltitudeChange(val: 'todos' | 'asc' | 'desc'): void {
+    this.sortAltitude.set(val);
+    if (val !== 'todos') {
+      this.sortPrice.set('todos');
+      this.sortAge.set('todos');
+    }
+  }
 
   onSortPriceChange(val: 'todos' | 'asc' | 'desc'): void {
     this.sortPrice.set(val);
     if (val !== 'todos') {
+      this.sortAltitude.set('todos');
       this.sortAge.set('todos');
     }
   }
@@ -211,6 +220,7 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
   onSortAgeChange(val: 'todos' | 'recientes' | 'antiguas'): void {
     this.sortAge.set(val);
     if (val !== 'todos') {
+      this.sortAltitude.set('todos');
       this.sortPrice.set('todos');
     }
   }
@@ -267,7 +277,6 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     const query = this.normalizeText(this.searchTerm());
     const diff = this.filterDifficulty();
     const dur = this.filterDuration();
-    const alt = this.filterAltitude();
     const reg = this.filterRegion();
 
     const filtered = list.filter((exp) => {
@@ -326,15 +335,7 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
         }
       }
 
-      // 4. ALTITUD
-      if (alt !== 'todas') {
-        const meters = exp.altitudeMeters || 0;
-        if (alt === 'baja' && meters > 1500) return false;
-        if (alt === 'media' && (meters <= 1500 || meters > 3000)) return false;
-        if (alt === 'alta' && meters <= 3000) return false;
-      }
-
-      // 5. REGIÓN
+      // 4. REGIÓN
       if (reg !== 'todas') {
         if (this.normalizeText(exp.region) !== this.normalizeText(reg)) {
           return false;
@@ -344,9 +345,16 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
       return true;
     });
 
+    const altitudeSort = this.sortAltitude();
     const priceSort = this.sortPrice();
     const ageSort = this.sortAge();
 
+    if (altitudeSort === 'asc') {
+      return [...filtered].sort((a, b) => (a.altitudeMeters || 0) - (b.altitudeMeters || 0));
+    }
+    if (altitudeSort === 'desc') {
+      return [...filtered].sort((a, b) => (b.altitudeMeters || 0) - (a.altitudeMeters || 0));
+    }
     if (priceSort === 'asc') {
       return [...filtered].sort((a, b) => (a.priceArs || 0) - (b.priceArs || 0));
     }
@@ -368,8 +376,8 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
       Boolean(this.searchTerm().trim()) ||
       this.filterDifficulty() !== 'todas' ||
       this.filterDuration() !== 'todas' ||
-      this.filterAltitude() !== 'todas' ||
       this.filterRegion() !== 'todas' ||
+      this.sortAltitude() !== 'todos' ||
       this.sortPrice() !== 'todos' ||
       this.sortAge() !== 'todos'
     );
@@ -387,8 +395,8 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     this.searchTerm.set('');
     this.filterDifficulty.set('todas');
     this.filterDuration.set('todas');
-    this.filterAltitude.set('todas');
     this.filterRegion.set('todas');
+    this.sortAltitude.set('todos');
     this.sortPrice.set('todos');
     this.sortAge.set('todos');
   }

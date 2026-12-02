@@ -777,6 +777,53 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.visibleDates()).toEqual(['2026-01-01', '2028-06-01']);
       expect(component.hasMoreFormDates()).toBe(false);
     });
+
+    it('should add multiple time slots to the same date via pendingTimes and newTime', () => {
+      component.dates.set([]);
+      component.addPendingTime('09:00');
+      component.addPendingTime('16:30');
+      component.newDate.set('2099-12-20');
+      component.addDate();
+
+      expect(component.dates()).toEqual(['2099-12-20 09:00', '2099-12-20 16:30']);
+      expect(component.datesError()).toBeNull();
+
+      // Adding another distinct time to the same date works without duplicate error
+      component.clearPendingTimes();
+      component.newDate.set('2099-12-20');
+      component.newTime.set('19:00');
+      component.addDate();
+
+      expect(component.dates()).toEqual([
+        '2099-12-20 09:00',
+        '2099-12-20 16:30',
+        '2099-12-20 19:00',
+      ]);
+    });
+
+    it('should generate recurring date-time combinations when recurringTimes are configured', () => {
+      component.recurringStartDate.set('2099-12-05'); // Sábado
+      component.recurringEndDate.set('2099-12-06'); // Domingo
+      component.recurringSelectedDays.set([6, 0]);
+      component.recurringTimes.set(['09:00', '15:00']);
+
+      expect(component.previewGeneratedDates()).toEqual([
+        '2099-12-05 09:00',
+        '2099-12-05 15:00',
+        '2099-12-06 09:00',
+        '2099-12-06 15:00',
+      ]);
+    });
+
+    it('should preserve future date-time slots and filter past ones in populateForm', () => {
+      component.populateForm({
+        id: 'exp-times',
+        title: 'Kayak Multi Turno',
+        dates: ['2020-01-01 09:00', '2099-12-20 09:00', '2099-12-20 16:00'],
+      });
+
+      expect(component.dates()).toEqual(['2099-12-20 09:00', '2099-12-20 16:00']);
+    });
   });
 
   describe('Portal adaptation & consistency', () => {

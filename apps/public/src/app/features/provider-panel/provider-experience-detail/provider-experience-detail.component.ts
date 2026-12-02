@@ -7,6 +7,11 @@ import { ProviderStoreService } from '../../../core/services/provider-store.serv
 import { ExperienceService } from '../../../core/services/experience.service';
 import { ProviderExperience } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
+import {
+  combineDateAndTime,
+  extractDatePart,
+  getLocalTodayIso,
+} from '../../../shared/utils/date.util';
 import { ProviderExperienceAlbumModalComponent } from '../provider-experience-album-modal/provider-experience-album-modal.component';
 
 @Component({
@@ -219,9 +224,23 @@ import { ProviderExperienceAlbumModalComponent } from '../provider-experience-al
                   class="date-input"
                   [min]="todayIso"
                   [(ngModel)]="newDateValue"
-                  (change)="onQuickDatePicked($any($event.target).value, exp.id)"
                   aria-label="Agregar nueva fecha de salida"
                 />
+                <input
+                  type="time"
+                  class="date-input"
+                  [(ngModel)]="newTimeValue"
+                  aria-label="Horario opcional de salida"
+                  title="Horario opcional (ej. 09:00)"
+                />
+                <button
+                  type="button"
+                  class="btn-save-quick-date"
+                  (click)="onQuickDatePicked(newDateValue, exp.id)"
+                  [disabled]="!newDateValue"
+                >
+                  + Agregar
+                </button>
               </div>
             </div>
           </div>
@@ -749,6 +768,30 @@ import { ProviderExperienceAlbumModalComponent } from '../provider-experience-al
         color: #80b3ff;
       }
 
+      .quick-date-picker {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+      }
+
+      .btn-save-quick-date {
+        background: rgba(128, 179, 255, 0.16);
+        border: 1px solid rgba(128, 179, 255, 0.45);
+        border-radius: 4px;
+        color: #ffffff;
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .btn-save-quick-date:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
       .date-input {
         background: rgba(5, 11, 24, 0.85);
         border: 1px solid rgba(128, 179, 255, 0.35);
@@ -1198,7 +1241,8 @@ export class ProviderExperienceDetailComponent implements OnInit {
   readonly calendarViewMode = signal<'calendar' | 'list'>('calendar');
 
   newDateValue = '';
-  readonly todayIso = new Date().toISOString().slice(0, 10);
+  newTimeValue = '';
+  readonly todayIso = getLocalTodayIso();
 
   readonly monthLabel = computed(() => {
     const d = this.calendarCurrentMonth();
@@ -1256,10 +1300,20 @@ export class ProviderExperienceDetailComponent implements OnInit {
 
       const isPast = dateIso < today;
       const isToday = dateIso === today;
-      const isScheduled = !!exp && (exp.dates || []).includes(dateIso);
-      const isClosed = isScheduled && !!exp && this.store.isDateClosed(exp, dateIso);
-      const reserved = (isScheduled && exp) ? this.store.reservedSeats(exp.id, dateIso) : 0;
-      const capacity = (isScheduled && exp) ? this.store.capacityForDate(exp, dateIso) : 0;
+      const matchingSlots = exp
+        ? (exp.dates || []).filter((d) => extractDatePart(d) === dateIso)
+        : [];
+      const isScheduled = matchingSlots.length > 0;
+      const isClosed =
+        isScheduled && !!exp && matchingSlots.every((slot) => this.store.isDateClosed(exp, slot));
+      const reserved =
+        isScheduled && exp
+          ? matchingSlots.reduce((sum, slot) => sum + this.store.reservedSeats(exp.id, slot), 0)
+          : 0;
+      const capacity =
+        isScheduled && exp
+          ? matchingSlots.reduce((sum, slot) => sum + this.store.capacityForDate(exp, slot), 0)
+          : 0;
 
       let status: 'past' | 'unscheduled' | 'closed' | 'reserved' | 'free' = 'free';
       if (isPast) {
@@ -1413,9 +1467,15 @@ export class ProviderExperienceDetailComponent implements OnInit {
       this.showToast('No se pueden programar fechas en el pasado.');
       return;
     }
-    const ok = this.store.addDateToExperience(expId, val);
-    this.newDateValue = '';
-    this.showToast(ok ? 'Fecha de salida agregada con éxito.' : 'Esa fecha ya existe en la experiencia.');
+    const slotKey = combineDateAndTime(val, this.newTimeValue);
+    const ok = this.store.addDateToExperience(expId, slotKey);
+    if (ok) {
+      this.newDateValue = '';
+      this.newTimeValue = '';
+      this.showToast('Fecha de salida agregada con éxito.');
+    } else {
+      this.showToast('Esa fecha con ese horario ya existe en la experiencia.');
+    }
   }
 
   toggleDatePause(expId: string, date: string): void {
