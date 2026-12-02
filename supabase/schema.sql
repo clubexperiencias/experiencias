@@ -1977,7 +1977,10 @@ DECLARE
   v_provider_email TEXT := '';
   v_category TEXT := 'expediciones';
   v_check_date TEXT := p_date;
+  v_base_date TEXT := NULL;
   v_slot JSONB;
+  v_exact_slot JSONB := NULL;
+  v_day_slot JSONB := NULL;
   v_pack JSONB;
   v_matched_pack JSONB := NULL;
   v_pack_has_dates BOOLEAN := false;
@@ -2151,7 +2154,10 @@ BEGIN
     IF p_date ~* '^\d{4}-\d{2}-\d{2}\s+al\s+' THEN
       v_check_date := (regexp_match(p_date, '^(\d{4}-\d{2}-\d{2})'))[1];
     ELSE
-      v_check_date := p_date;
+      v_check_date := TRIM(p_date);
+    END IF;
+    IF v_check_date ~ '^\d{4}-\d{2}-\d{2}(?: ([01]\d|2[0-3]):[0-5]\d)?$' THEN
+      v_base_date := left(v_check_date, 10);
     END IF;
 
     IF p_date ~* '^A coordinar' THEN
@@ -2161,7 +2167,7 @@ BEGIN
         OR (
           NOT EXISTS (
             SELECT 1 FROM jsonb_array_elements_text(v_dates) AS d
-            WHERE d >= to_char(now(), 'YYYY-MM-DD')
+            WHERE left(d, 10) >= to_char(now(), 'YYYY-MM-DD')
           )
           AND v_block_booking_without_dates IS NOT TRUE
         )
@@ -2179,11 +2185,11 @@ BEGIN
     END IF;
 
     -- Validar si la fecha está bloqueada manualmente en alojamiento_disponibilidad
-    IF p_date !~* '^A coordinar' AND v_check_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
+    IF p_date !~* '^A coordinar' AND v_base_date IS NOT NULL THEN
       IF EXISTS (
         SELECT 1 FROM public.alojamiento_disponibilidad
         WHERE experience_id = p_experience_id
-          AND fecha = v_check_date::date
+          AND fecha = v_base_date::date
           AND bloqueado_manual IS TRUE
       ) THEN
         RETURN jsonb_build_object(
@@ -2193,24 +2199,33 @@ BEGIN
       END IF;
     END IF;
 
-    -- Validar si el slot específico de fecha está cerrado o tiene cupo diferenciado
+    -- Validar si el slot específico de fecha/horario (o la fecha base) está cerrado o tiene cupo diferenciado
     IF p_date !~* '^A coordinar' AND v_date_slots IS NOT NULL AND jsonb_array_length(v_date_slots) > 0 THEN
+      v_exact_slot := NULL;
+      v_day_slot := NULL;
       FOR v_slot IN SELECT * FROM jsonb_array_elements(v_date_slots)
       LOOP
         IF (v_slot ->> 'date') = v_check_date THEN
-          IF (v_slot ->> 'closed')::boolean IS TRUE THEN
-            RETURN jsonb_build_object(
-              'status', 'date_closed',
-              'message', 'Esta fecha se encuentra cerrada para nuevas reservas.'
-            );
-          END IF;
-          IF (v_slot ->> 'unlimited')::boolean IS TRUE THEN
-            v_capacity := 999;
-          ELSIF (v_slot ->> 'capacity') IS NOT NULL AND (v_slot ->> 'capacity')::integer > 0 THEN
-            v_capacity := (v_slot ->> 'capacity')::integer;
-          END IF;
+          v_exact_slot := v_slot;
+        ELSIF v_base_date IS NOT NULL AND (v_slot ->> 'date') = v_base_date THEN
+          v_day_slot := v_slot;
         END IF;
       END LOOP;
+
+      v_slot := COALESCE(v_exact_slot, v_day_slot);
+      IF v_slot IS NOT NULL THEN
+        IF (v_slot ->> 'closed')::boolean IS TRUE THEN
+          RETURN jsonb_build_object(
+            'status', 'date_closed',
+            'message', 'Esta fecha se encuentra cerrada para nuevas reservas.'
+          );
+        END IF;
+        IF (v_slot ->> 'unlimited')::boolean IS TRUE THEN
+          v_capacity := 999;
+        ELSIF (v_slot ->> 'capacity') IS NOT NULL AND (v_slot ->> 'capacity')::integer > 0 THEN
+          v_capacity := (v_slot ->> 'capacity')::integer;
+        END IF;
+      END IF;
     END IF;
   END IF;
 
@@ -2226,15 +2241,15 @@ BEGIN
           v_pack_date_valid := false;
           IF NOT v_pack_has_dates AND NOT v_pack_has_weekdays THEN
             v_pack_date_valid := true;
-          ELSIF p_date ~ '^\d{4}-\d{2}-\d{2}$' THEN
-            IF v_pack_has_dates AND (v_pack -> 'validDates') ? p_date THEN
+          ELSIF TRIM(p_date) ~ '^\d{4}-\d{2}-\d{2}(?: ([01]\d|2[0-3]):[0-5]\d)?$' THEN
+            IF v_pack_has_dates AND ((v_pack -> 'validDates') ? TRIM(p_date) OR (v_pack -> 'validDates') ? left(TRIM(p_date), 10)) THEN
               v_pack_date_valid := true;
             END IF;
             IF NOT v_pack_date_valid AND v_pack_has_weekdays THEN
               SELECT EXISTS (
                 SELECT 1
                 FROM jsonb_array_elements_text(v_pack -> 'validWeekdays') AS wd
-                WHERE wd::integer = EXTRACT(DOW FROM p_date::date)::integer
+                WHERE wd::integer = EXTRACT(DOW FROM left(TRIM(p_date), 10)::date)::integer
               ) INTO v_pack_date_valid;
             END IF;
           ELSIF p_date ~* '^A coordinar' THEN

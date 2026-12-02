@@ -20,7 +20,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SUPABASE_CLIENT, isSupabaseConfigured } from '../../../core/supabase/supabase.client';
 import { FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import { combineDateAndTime, getLocalTodayIso } from '../../../shared/utils/date.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProviderUser } from '../../../core/models/bank-transfer.model';
@@ -413,6 +413,7 @@ export class ProviderExperienceProposalModalComponent {
   readonly isDateFlexible = signal<boolean>(true);
   readonly scheduledDates = signal<string[]>([]);
   readonly newScheduledDate = signal<string>('');
+  readonly newScheduledTime = signal<string>('');
   readonly scheduledDateError = signal<string | null>(null);
 
   readonly Math = Math;
@@ -848,9 +849,7 @@ export class ProviderExperienceProposalModalComponent {
 
   onScheduledDatePicked(val: string): void {
     this.newScheduledDate.set(val);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      this.addScheduledDate();
-    }
+    this.scheduledDateError.set(null);
   }
 
   addScheduledDate(): void {
@@ -860,12 +859,14 @@ export class ProviderExperienceProposalModalComponent {
       this.scheduledDateError.set('La fecha debe ser futura.');
       return;
     }
-    if (this.scheduledDates().includes(val)) {
-      this.scheduledDateError.set('Esta fecha ya está cargada.');
+    const slotKey = combineDateAndTime(val, this.newScheduledTime());
+    if (this.scheduledDates().includes(slotKey)) {
+      this.scheduledDateError.set('Esta fecha y horario ya están cargados.');
       return;
     }
-    this.scheduledDates.update((dates) => [...dates, val].sort());
+    this.scheduledDates.update((dates) => [...dates, slotKey].sort());
     this.newScheduledDate.set('');
+    this.newScheduledTime.set('');
     this.scheduledDateError.set(null);
     this.formValidationError.set(null);
     this.syncDatesForm();

@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ProviderStoreService, ExperienceProposalRequest } from '../../../core/services/provider-store.service';
 import { TransferSubmission } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import { combineDateAndTime, getLocalTodayIso } from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-provider-dashboard',
@@ -260,6 +260,13 @@ import { getLocalTodayIso } from '../../../shared/utils/date.util';
                             class="quick-date-input"
                             [min]="todayIso"
                             [(ngModel)]="newDateValue"
+                          />
+                          <input
+                            type="time"
+                            class="quick-date-input"
+                            [(ngModel)]="newTimeValue"
+                            aria-label="Horario opcional"
+                            title="Horario opcional (ej. 09:00)"
                           />
                           <button
                             type="button"
@@ -2220,15 +2227,18 @@ export class ProviderDashboardComponent implements OnInit {
   todayIso = getLocalTodayIso();
   readonly activeDateExpId = signal<string | null>(null);
   newDateValue = '';
+  newTimeValue = '';
 
   toggleAddDate(expId: string | null): void {
     this.todayIso = getLocalTodayIso();
     if (this.activeDateExpId() === expId) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
+      this.newTimeValue = '';
     } else {
       this.activeDateExpId.set(expId);
       this.newDateValue = '';
+      this.newTimeValue = '';
     }
   }
 
@@ -2239,12 +2249,14 @@ export class ProviderDashboardComponent implements OnInit {
       alert('No se pueden programar fechas en el pasado.');
       return;
     }
-    const ok = this.store.addDateToExperience(expId, this.newDateValue);
+    const slotKey = combineDateAndTime(this.newDateValue, this.newTimeValue);
+    const ok = this.store.addDateToExperience(expId, slotKey);
     if (ok) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
+      this.newTimeValue = '';
     } else {
-      alert('La fecha ya existe o no pudo sincronizarse con el catálogo.');
+      alert('La fecha con ese horario ya existe o no pudo sincronizarse con el catálogo.');
     }
   }
 

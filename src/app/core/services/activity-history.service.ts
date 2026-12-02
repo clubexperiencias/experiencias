@@ -218,13 +218,17 @@ export class ActivityHistoryService {
       const rawDate = (payment.selected_date || payment.date)?.trim();
       let dateLabel = rawDate || 'A coordinar';
       if (rawDate && rawDate.toLowerCase() !== 'a coordinar') {
-        const parsedDate = new Date(`${rawDate}T12:00:00`);
+        const timeMatch = /^(\d{4}-\d{2}-\d{2})(?: (([01]\d|2[0-3]):[0-5]\d))?$/.exec(rawDate);
+        const datePart = timeMatch ? timeMatch[1] : rawDate;
+        const timePart = timeMatch?.[2] || null;
+        const parsedDate = new Date(`${datePart}T12:00:00`);
         if (!isNaN(parsedDate.getTime())) {
-          dateLabel = new Intl.DateTimeFormat('es-AR', {
+          const formattedDate = new Intl.DateTimeFormat('es-AR', {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
           }).format(parsedDate);
+          dateLabel = timePart ? `${formattedDate} · ${timePart} hs` : formattedDate;
         }
       }
 

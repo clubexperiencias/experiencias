@@ -190,7 +190,10 @@
                     <button type="button" class="pay-date-tile"
                       [class.is-selected]="form.controls.date.value === option.date" [disabled]="option.available === 0"
                       [attr.aria-pressed]="form.controls.date.value === option.date" (click)="selectDate(option.date)">
-                      <span class="pay-date-day">{{ option.date | fecha }}</span>
+                      <span class="pay-date-day">{{ option.datePart | fecha }}</span>
+                      @if (option.timePart) {
+                      <span class="pay-date-time">{{ option.timePart }} hs</span>
+                      }
                       <span class="pay-date-seats">
                         @if (option.available === 0) {
                         Sin cupo

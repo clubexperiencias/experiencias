@@ -8,6 +8,8 @@ import { buildGoogleCalendarUrl } from '../../../shared/utils/google-calendar.ut
 import {
   advanceVisibleWeeks,
   computeWeekCutoffIso,
+  extractDatePart,
+  extractTimePart,
   getLocalTodayIso,
 } from '../../../shared/utils/date.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -305,14 +307,17 @@ export class ExperiencePaymentComponent implements OnInit {
     const exp = this.experience();
     if (!exp) return [];
     const today = getLocalTodayIso();
-    return (exp.dates || [])
-      .filter((date) => date >= today && !this.store.isDateClosed(exp, date))
+    return [...(exp.dates || [])]
+      .filter((date) => extractDatePart(date) >= today && !this.store.isDateClosed(exp, date))
+      .sort()
       .map((date) => {
         const available = this.store.availableSeats(exp, date);
         const capacity = this.store.capacityForDate(exp, date);
         const isUnlimited = capacity >= 999;
         return {
           date,
+          datePart: extractDatePart(date),
+          timePart: extractTimePart(date),
           available,
           isUnlimited,
           isSoldOut: available <= 0,
@@ -332,7 +337,7 @@ export class ExperiencePaymentComponent implements OnInit {
     const cutoffIso = computeWeekCutoffIso(firstDateStr, weeks);
 
     const selected = this.formValue().date;
-    return all.filter((opt) => opt.date < cutoffIso || opt.date === selected);
+    return all.filter((opt) => extractDatePart(opt.date) < cutoffIso || opt.date === selected);
   });
 
   readonly hasMoreWeeks = computed(() => {

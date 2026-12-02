@@ -5,7 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { ProviderStoreService } from '../../../core/services/provider-store.service';
 import { ProviderExperience } from '../../../core/models/bank-transfer.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import {
+  combineDateAndTime,
+  extractDatePart,
+  getLocalTodayIso,
+} from '../../../shared/utils/date.util';
 import { ProviderExperienceAlbumModalComponent } from '../provider-experience-album-modal/provider-experience-album-modal.component';
 
 type ExpFilterTab = 'todas' | 'publicadas' | 'solicitudes' | 'revision' | 'borradores' | 'ocultas';
@@ -190,7 +194,7 @@ export class ProviderExperiencesComponent implements OnInit {
               capacity,
               isClosed,
               isUnlimited,
-              isPast: date < today,
+              isPast: extractDatePart(date) < today,
             };
           }),
         };
@@ -317,15 +321,18 @@ export class ProviderExperiencesComponent implements OnInit {
   todayIso = getLocalTodayIso();
   readonly activeDateExpId = signal<string | null>(null);
   newDateValue = '';
+  newTimeValue = '';
 
   toggleAddDate(expId: string | null): void {
     this.todayIso = getLocalTodayIso();
     if (this.activeDateExpId() === expId) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
+      this.newTimeValue = '';
     } else {
       this.activeDateExpId.set(expId);
       this.newDateValue = '';
+      this.newTimeValue = '';
     }
   }
 
@@ -336,13 +343,15 @@ export class ProviderExperiencesComponent implements OnInit {
       this.showToast('No se pueden programar fechas en el pasado');
       return;
     }
-    const ok = this.store.addDateToExperience(expId, this.newDateValue);
+    const slotKey = combineDateAndTime(this.newDateValue, this.newTimeValue);
+    const ok = this.store.addDateToExperience(expId, slotKey);
     if (ok) {
       this.activeDateExpId.set(null);
       this.newDateValue = '';
+      this.newTimeValue = '';
       this.showToast('Fecha de salida agregada con éxito');
     } else {
-      this.showToast('La fecha ya existe o no pudo sincronizarse con el catálogo');
+      this.showToast('La fecha con ese horario ya existe o no pudo sincronizarse con el catálogo');
     }
   }
 

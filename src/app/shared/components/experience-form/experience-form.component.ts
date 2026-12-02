@@ -32,8 +32,12 @@ import { ExperiencePricingPacksEditorComponent } from '../experience-pricing-pac
 import { FechaPipe } from '../../pipes/format.pipes';
 import {
   advanceVisibleWeeks,
+  combineDateAndTime,
   computeWeekCutoffIso,
+  extractDatePart,
   getLocalTodayIso,
+  isValidDateOrDateTimeKey,
+  isValidTimeSlot,
 } from '../../utils/date.util';
 
 export interface ExperienceFormPayload {
@@ -207,6 +211,9 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly blockBookingWithoutDates = signal<boolean>(false);
   readonly pricingPacks = signal<ExperiencePricingPack[]>([]);
   readonly newDate = signal('');
+  readonly newTime = signal('');
+  readonly pendingTimes = signal<string[]>([]);
+  readonly quickTimePresets = ['09:00', '11:00', '15:00', '17:00'];
   readonly datesError = signal<string | null>(null);
   readonly todayIso = getLocalTodayIso();
 
@@ -225,6 +232,8 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly recurringStartDate = signal<string>(getLocalTodayIso());
   readonly recurringWeeks = signal<number>(4);
   readonly recurringEndDate = signal<string>(computeWeekCutoffIso(getLocalTodayIso(), 4));
+  readonly recurringTimeInput = signal<string>('');
+  readonly recurringTimes = signal<string[]>([]);
 
   private computeEndDate(startDateStr: string, weeks: number): string {
     return computeWeekCutoffIso(startDateStr || getLocalTodayIso(), weeks);
@@ -236,6 +245,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const days = new Set(this.recurringSelectedDays());
     if (!startStr || !endStr || days.size === 0 || endStr < startStr) return [];
 
+    const times = !this.isLodging() ? this.recurringTimes() : [];
     const result: string[] = [];
     const current = new Date(startStr + 'T12:00:00');
     const end = new Date(endStr + 'T12:00:00');
@@ -245,7 +255,14 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         const y = current.getFullYear();
         const m = String(current.getMonth() + 1).padStart(2, '0');
         const d = String(current.getDate()).padStart(2, '0');
-        result.push(`${y}-${m}-${d}`);
+        const dayIso = `${y}-${m}-${d}`;
+        if (times.length > 0) {
+          for (const t of times) {
+            result.push(combineDateAndTime(dayIso, t));
+          }
+        } else {
+          result.push(dayIso);
+        }
       }
       current.setDate(current.getDate() + 1);
     }
@@ -563,14 +580,17 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       hasCoordinar = rawDates.some(
         (d: any) => typeof d === 'string' && d.toLowerCase().includes('coordinar'),
       );
-      const parsedDates = rawDates.filter(
-        (d: any) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today,
-      );
-      this.dates.set(parsedDates);
+      const parsedDates = rawDates
+        .filter((d: any): d is string => typeof d === 'string' && isValidDateOrDateTimeKey(d))
+        .map((d) => d.trim())
+        .filter((d) => extractDatePart(d) >= today);
+      this.dates.set(Array.from(new Set(parsedDates)).sort());
     } else if (typeof rawDates === 'string') {
       hasCoordinar = rawDates.toLowerCase().includes('coordinar');
-      const parsed = (rawDates.match(/\b\d{4}-\d{2}-\d{2}\b/g) || []).filter((d) => d >= today);
-      this.dates.set(parsed);
+      const parsed = (
+        rawDates.match(/\b\d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d)?\b/g) || []
+      ).filter((d) => extractDatePart(d) >= today);
+      this.dates.set(Array.from(new Set(parsed)).sort());
     } else {
       this.dates.set([]);
     }
@@ -850,6 +870,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       },
     );
     this.dates.set([]);
+    this.newDate.set('');
+    this.newTime.set('');
+    this.pendingTimes.set([]);
+    this.recurringTimeInput.set('');
+    this.recurringTimes.set([]);
     this.datesOnRequest.set(true);
     this.blockBookingWithoutDates.set(false);
     this.pricingPacks.set([]);
@@ -901,12 +926,12 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   readonly hasPastDates = computed(() => {
     const today = this.todayIso;
-    return this.dates().some((d) => d < today);
+    return this.dates().some((d) => extractDatePart(d) < today);
   });
 
   readonly pastDatesCount = computed(() => {
     const today = this.todayIso;
-    return this.dates().filter((d) => d < today).length;
+    return this.dates().filter((d) => extractDatePart(d) < today).length;
   });
 
   readonly visibleFormWeeks = signal<number>(1);
@@ -916,7 +941,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     if (all.length === 0) return [];
     const sorted = [...all].sort();
     const cutoff = computeWeekCutoffIso(sorted[0], this.visibleFormWeeks());
-    return all.filter((d) => d < cutoff);
+    return all.filter((d) => extractDatePart(d) < cutoff);
   });
 
   readonly hasMoreFormDates = computed(() => {
@@ -930,6 +955,62 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     this.visibleFormWeeks.set(advanceVisibleWeeks(sorted, this.visibleFormWeeks()));
   }
 
+  addPendingTime(timeOverride?: string): void {
+    const val = (timeOverride ?? this.newTime()).trim();
+    if (!val) return;
+    if (!isValidTimeSlot(val)) {
+      this.datesError.set('Formato de horario inválido (usá HH:MM, ej. 09:00).');
+      return;
+    }
+    this.datesError.set(null);
+    this.pendingTimes.update((prev) =>
+      prev.includes(val) ? prev : [...prev, val].sort(),
+    );
+    if (!timeOverride) {
+      this.newTime.set('');
+    }
+  }
+
+  removePendingTime(time: string): void {
+    this.pendingTimes.update((prev) => prev.filter((t) => t !== time));
+  }
+
+  togglePendingTimePreset(time: string): void {
+    if (this.pendingTimes().includes(time)) {
+      this.removePendingTime(time);
+    } else {
+      this.addPendingTime(time);
+    }
+  }
+
+  clearPendingTimes(): void {
+    this.pendingTimes.set([]);
+    this.newTime.set('');
+  }
+
+  addRecurringTime(timeOverride?: string): void {
+    const val = (timeOverride ?? this.recurringTimeInput()).trim();
+    if (!val || !isValidTimeSlot(val)) return;
+    this.recurringTimes.update((prev) =>
+      prev.includes(val) ? prev : [...prev, val].sort(),
+    );
+    if (!timeOverride) {
+      this.recurringTimeInput.set('');
+    }
+  }
+
+  removeRecurringTime(time: string): void {
+    this.recurringTimes.update((prev) => prev.filter((t) => t !== time));
+  }
+
+  toggleRecurringTimePreset(time: string): void {
+    if (this.recurringTimes().includes(time)) {
+      this.removeRecurringTime(time);
+    } else {
+      this.addRecurringTime(time);
+    }
+  }
+
   addDate(): void {
     const d = this.newDate().trim();
     if (!d) return;
@@ -941,20 +1022,52 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       this.datesError.set('No podés agregar una fecha anterior a hoy.');
       return;
     }
-    if (this.dates().includes(d)) {
-      this.datesError.set('Esa fecha ya está agregada.');
+
+    const rawTimeInput = this.newTime().trim();
+    if (rawTimeInput && !isValidTimeSlot(rawTimeInput)) {
+      this.datesError.set('Formato de horario inválido (usá HH:MM, ej. 09:00).');
       return;
     }
+
+    const effectiveTimes = this.isLodging()
+      ? []
+      : Array.from(
+          new Set([
+            ...this.pendingTimes(),
+            ...(rawTimeInput ? [rawTimeInput] : []),
+          ]),
+        ).sort();
+
+    const candidates =
+      effectiveTimes.length > 0
+        ? effectiveTimes.map((t) => combineDateAndTime(d, t))
+        : [d];
+
+    const existing = this.dates();
+    const toAdd = candidates.filter((c) => !existing.includes(c));
+    if (toAdd.length === 0) {
+      this.datesError.set(
+        effectiveTimes.length > 0
+          ? 'Esa fecha con ese horario ya está agregada.'
+          : 'Esa fecha ya está agregada.',
+      );
+      return;
+    }
+
     this.datesError.set(null);
-    this.dates.update((prev) => [...prev, d].sort());
+    this.dates.update((prev) => [...prev, ...toAdd].sort());
     this.newDate.set('');
+    this.newTime.set('');
     this.draftChange.emit();
   }
 
   onDatePicked(val: string): void {
     if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
       this.newDate.set(val);
-      this.addDate();
+      this.datesError.set(null);
+      if (this.isLodging()) {
+        this.addDate();
+      }
     }
   }
 
@@ -1054,11 +1167,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const today = this.todayIso;
     const count = this.pastDatesCount();
     if (count === 0) return;
-    this.dates.update((prev) => prev.filter((d) => d >= today));
+    this.dates.update((prev) => prev.filter((d) => extractDatePart(d) >= today));
     this.pricingPacks.update((packs) =>
       packs.map((p) => {
         const rawDates = Array.isArray(p.validDates) ? p.validDates : [];
-        const futureDates = rawDates.filter((d) => d >= today);
+        const futureDates = rawDates.filter((d) => extractDatePart(d) >= today);
         const hasWeekdays = Array.isArray(p.validWeekdays) && p.validWeekdays.length > 0;
         const hadDatesOnly = rawDates.length > 0 && !hasWeekdays;
 

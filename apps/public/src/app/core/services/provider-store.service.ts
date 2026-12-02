@@ -44,7 +44,7 @@ import { Experience, isPricingPackValidForDate } from '../models/experience.mode
 import { calculateDiscountAmount } from '../models/discount.model';
 import { DiscountService } from './discount.service';
 import { TransactionalEmailService } from './transactional-email.service';
-import { getLocalTodayIso } from '../../shared/utils/date.util';
+import { extractDatePart, getLocalTodayIso } from '../../shared/utils/date.util';
 import { NewsletterService } from './newsletter.service';
 import { ActivityHistoryService } from './activity-history.service';
 import { ClubProfile, isClubExperience, isClubProvider, getStoredUsdExchangeRate } from '../models/club-profile.model';
@@ -1894,7 +1894,13 @@ export class ProviderStoreService {
   }
 
   getDateSlot(experience: ProviderExperience, date: string): ExperienceDateSlot | undefined {
-    return experience.dateSlots?.find((s) => s.date === date);
+    const exact = experience.dateSlots?.find((s) => s.date === date);
+    if (exact) return exact;
+    const base = extractDatePart(date);
+    if (base && base !== date) {
+      return experience.dateSlots?.find((s) => s.date === base);
+    }
+    return undefined;
   }
 
   capacityForDate(experience: ProviderExperience, date: string): number {

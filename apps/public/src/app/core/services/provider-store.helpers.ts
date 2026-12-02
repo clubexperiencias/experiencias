@@ -62,7 +62,7 @@ export function parseConfirmedProposalDates(datesStr?: string): string[] {
   if (!trimmed) {
     return [];
   }
-  const matches = trimmed.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+  const matches = trimmed.match(/\b\d{4}-\d{2}-\d{2}(?: (?:[01]\d|2[0-3]):[0-5]\d)?\b/g);
   if (!matches || matches.length === 0) {
     return [];
   }

@@ -20,7 +20,7 @@ import {
   BreadcrumbItem,
 } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import { extractDatePart, getLocalTodayIso } from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-experience-detail',
@@ -289,7 +289,7 @@ export class ExperienceDetailComponent {
     const e = this.exp();
     if (!e || !e.dates) return [];
     const today = getLocalTodayIso();
-    return e.dates.filter((d) => d >= today).sort();
+    return e.dates.filter((d) => extractDatePart(d) >= today).sort();
   });
 
   readonly whatsAppInquiryUrl = computed(() => {
