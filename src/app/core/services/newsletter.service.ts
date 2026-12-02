@@ -1927,7 +1927,7 @@ export class NewsletterService {
       this._isLoading.set(false);
       return {
         success: false,
-        message: 'Ingresá tu correo electrónico para asociar la membresía.',
+        message: 'Ingresa tu correo electrónico para asociar la membresía.',
       };
     }
 

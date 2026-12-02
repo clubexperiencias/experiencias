@@ -220,48 +220,10 @@
           } @else {
             <div class="activities-list">
               @for (act of recentActivities(); track act.id) {
-              <div class="activity-card">
-                <div class="activity-media" [style.background-image]="'url(' + act.coverImage + ')'"></div>
-
-                <div class="activity-content">
-                  <div class="activity-tag-row">
-                    <span class="activity-status" [class]="act.status">{{ act.status === 'completada' ? 'Completada' : 'Confirmada' }}</span>
-                    <span class="activity-region">{{ act.region }} ({{ act.altitude }})</span>
-                  </div>
-
-                  <h4 class="activity-title">
-                    <a [href]="getExperienceRoute(act.experienceId, act.slug)" target="_blank" rel="noopener noreferrer"
-                      class="activity-title-link">
-                      {{ act.title }}
-                    </a>
-                  </h4>
-                  <p class="activity-provider">
-                    Prestador: <strong>{{ act.provider.name }}</strong>
-                  </p>
-                  <p class="activity-date">
-                    {{ act.dateLabel }} · Recibo Nº {{ act.receipt.receiptNumber }}
-                  </p>
-                </div>
-
-                <div class="activity-actions">
-                  <span class="receipt-amount-hint">${{ act.receipt.amountArs.toLocaleString('es-AR') }} ARS</span>
-                  <div class="activity-btns-group">
-                    <button type="button" class="receipt-btn btn-receipt-doc" (click)="openReceipt(act.receipt, $event)">
-                      Ver Comprobante
-                    </button>
-                    <a
-                      [href]="getActivityGoogleCalendarUrl(act)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="receipt-btn"
-                      (click)="$event.stopPropagation()"
-                      title="Agregar esta experiencia a Google Calendar"
-                    >
-                      Agregar a Google Calendar
-                    </a>
-                  </div>
-                </div>
-              </div>
+                <app-activity-card
+                  [activity]="act"
+                  (openReceipt)="openReceipt($event.receipt, $event.event)"
+                />
               }
             </div>
 
@@ -350,7 +312,6 @@
             </div>
             @if (isMyTestimonioPublished()) {
             <div class="testimonial-badge-published">
-              <mat-icon>check_circle</mat-icon>
               <span>Testimonio Publicado</span>
             </div>
             }
@@ -375,7 +336,7 @@
             <div class="testimonial-actions-row">
               @if (testimonialSuccess()) {
               <div class="testimonial-alert-feedback success">
-                <mat-icon>check_circle</mat-icon>
+                <mat-icon>check</mat-icon>
                 <span>¡Tu testimonio fue publicado con éxito en el Club!</span>
               </div>
               }

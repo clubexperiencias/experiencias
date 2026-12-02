@@ -37,6 +37,7 @@ export interface ActivityRecord {
   description?: string;
   provider: {
     name: string;
+    slug?: string;
     category: string;
     contactPhone: string;
   };

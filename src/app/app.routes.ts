@@ -1,7 +1,28 @@
-import { Routes } from '@angular/router';
+import { EnvironmentInjector, inject, runInInjectionContext } from '@angular/core';
+import { CanActivateChildFn, CanActivateFn, GuardResult, Routes } from '@angular/router';
+import { firstValueFrom, isObservable } from 'rxjs';
 import { authGuard } from './core/guards/auth.guard';
-import { adminGuard } from './core/guards/admin.guard';
-import { providerGuard } from './core/guards/provider.guard';
+
+const resolveLazyGuard = async (
+  loader: () => Promise<CanActivateFn>,
+  route: Parameters<CanActivateFn>[0],
+  state: Parameters<CanActivateFn>[1],
+): Promise<GuardResult> => {
+  const injector = inject(EnvironmentInjector);
+  const guard = await loader();
+  const result = runInInjectionContext(injector, () => guard(route, state));
+  return isObservable(result) ? firstValueFrom(result) : result;
+};
+
+const lazyAdminGuard: CanActivateFn = (route, state) =>
+  resolveLazyGuard(() => import('./core/guards/admin.guard').then((m) => m.adminGuard), route, state);
+
+const lazyAdminChildGuard: CanActivateChildFn = (route, state) => lazyAdminGuard(route, state);
+
+const lazyProviderGuard: CanActivateFn = (route, state) =>
+  resolveLazyGuard(() => import('./core/guards/provider.guard').then((m) => m.providerGuard), route, state);
+
+const lazyProviderChildGuard: CanActivateChildFn = (route, state) => lazyProviderGuard(route, state);
 
 const isBrowser = typeof window !== 'undefined';
 const host = isBrowser ? window.location.hostname.toLowerCase() : '';
@@ -49,8 +70,8 @@ const adminRoutes: Routes = [
   {
     path: '',
     title: 'Portal de Admin del Club de Experiencias',
-    canActivate: [adminGuard],
-    canActivateChild: [adminGuard],
+    canActivate: [lazyAdminGuard],
+    canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>
       import('./features/admin-portal/admin-panel.component').then((m) => m.AdminPanelComponent),
     children: [
@@ -291,8 +312,8 @@ const providerRoutes: Routes = [
   {
     path: '',
     title: 'Portal de Prestadores del Club de Experiencias',
-    canActivate: [providerGuard],
-    canActivateChild: [providerGuard],
+    canActivate: [lazyProviderGuard],
+    canActivateChild: [lazyProviderChildGuard],
     loadComponent: () =>
       import('./features/provider-panel/provider-panel.component').then(
         (m) => m.ProviderPanelComponent,
@@ -623,8 +644,8 @@ const publicRoutes: Routes = [
   {
     path: 'admin',
     title: 'Portal de Admin del Club de Experiencias',
-    canActivate: [adminGuard],
-    canActivateChild: [adminGuard],
+    canActivate: [lazyAdminGuard],
+    canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>
       import('./features/admin-portal/admin-panel.component').then((m) => m.AdminPanelComponent),
     children: [
@@ -854,8 +875,8 @@ const publicRoutes: Routes = [
   {
     path: 'prestadores/panel',
     title: 'Panel de Prestadores - Experiencias Club',
-    canActivate: [providerGuard],
-    canActivateChild: [providerGuard],
+    canActivate: [lazyProviderGuard],
+    canActivateChild: [lazyProviderChildGuard],
     loadComponent: () =>
       import('./features/provider-panel/provider-panel.component').then(
         (m) => m.ProviderPanelComponent,

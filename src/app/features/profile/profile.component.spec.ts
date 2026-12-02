@@ -96,16 +96,20 @@ describe('ProfileComponent', () => {
     expect(viewAllBtn.textContent).toContain('Ver actividades reservadas (1 experiencia)');
   });
 
-  it('should display disabled button with zero-count label and no routerlink when there are no activities', () => {
-    // When activityService has no activities
+  it('should display empty state with catalog link when there are no activities', () => {
+    // When activityService has no activities and is not loading
+    (component.activityService as any)._activities.set([]);
+    (component.activityService as any)._isLoading?.set?.(false);
     fixture.detectChanges();
 
     const viewAllBtn = fixture.nativeElement.querySelector('.btn-view-all-activities');
-    expect(viewAllBtn).toBeTruthy();
-    expect(viewAllBtn.tagName.toLowerCase()).toBe('button');
-    expect(viewAllBtn.hasAttribute('disabled')).toBe(true);
-    expect(viewAllBtn.getAttribute('routerlink')).toBeNull();
-    expect(viewAllBtn.textContent).toContain('Ver actividades reservadas (0 experiencias)');
+    expect(viewAllBtn).toBeNull();
+    const emptyState = fixture.nativeElement.querySelector('.activities-empty-state');
+    expect(emptyState).toBeTruthy();
+    expect(emptyState.textContent).toContain('Aún no registrás actividades o reservas');
+    const catalogBtn = emptyState.querySelector('.btn-explore-catalog');
+    expect(catalogBtn).toBeTruthy();
+    expect(catalogBtn.getAttribute('routerlink')).toBe('/experiencias');
   });
 
   it('should display the membership info box with updated copy', () => {

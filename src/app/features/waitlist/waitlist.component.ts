@@ -49,7 +49,7 @@ export interface LandscapeLocation {
 export class WaitlistComponent implements OnInit {
   readonly breadcrumbs: BreadcrumbItem[] = [
     { label: 'Inicio', url: '/' },
-    { label: 'Experiencias', url: '/experiencias', mobileOnly: true },
+    { label: 'Experiencias', url: '/experiencias' },
   ];
   readonly router = inject(Router);
   readonly route = inject(ActivatedRoute);
@@ -86,10 +86,10 @@ export class WaitlistComponent implements OnInit {
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => {});
+      .subscribe(() => { });
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void { }
 
   // Email de suscripción socio emergente
   readonly email = signal('');
@@ -149,7 +149,7 @@ export class WaitlistComponent implements OnInit {
     {
       image: '/assets/images/laguna_blanca.jpg',
       name: 'Laguna Blanca',
-      region: 'Belén · Reserva de Biósfera UNESCO, Catamarca',
+      region: 'Belén | Reserva de UNESCO, Catamarca',
       altitude: '3.200 msnm',
       coordsText: '26°32′S 66°56′O',
       description:
@@ -160,7 +160,7 @@ export class WaitlistComponent implements OnInit {
     {
       image: '/assets/images/catamarca_pomez.jpg',
       name: 'Campo de Piedra Pómez',
-      region: 'Antofagasta de la Sierra · Puna Catamarqueña',
+      region: 'Antofagasta de la Sierra | Puna Catamarqueña',
       altitude: '3.300 msnm',
       coordsText: '26°42′S 67°30′O',
       description: 'Laberinto surrealista de roca volcánica blanca esculpida por el viento andino.',
@@ -168,7 +168,7 @@ export class WaitlistComponent implements OnInit {
     {
       image: '/assets/images/catamarca_hero.jpg',
       name: 'Balcón del Pissis & Seismiles Sagrados',
-      region: 'Fiambalá · Paso de San Francisco, Catamarca',
+      region: 'Fiambalá | Paso de San Francisco, Catamarca',
       altitude: '4.600 msnm',
       coordsText: '27°45′S 68°47′O',
       description:
@@ -473,7 +473,7 @@ export class WaitlistComponent implements OnInit {
       if (!result?.success) {
         this.providerError.set(
           result?.message ||
-            'El sistema no pudo procesar la postulación en este momento por un inconveniente temporal de recepción. Por favor intentá nuevamente.',
+          'El sistema no pudo procesar la postulación en este momento por un inconveniente temporal de recepción. Por favor intentá nuevamente.',
         );
         return;
       }

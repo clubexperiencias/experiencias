@@ -105,65 +105,11 @@
         } @else {
           <div class="activities-list">
             @for (act of filteredActivities(); track act.id) {
-              <article class="activity-card">
-                <div
-                  class="activity-media"
-                  [style.background-image]="'url(' + act.coverImage + ')'"
-                ></div>
-
-                <div class="activity-content">
-                  <div class="activity-tag-row">
-                    <span class="activity-status" [class]="act.status">{{ act.status === 'completada' ? 'Completada' : (act.status === 'confirmada' ? 'Pago Confirmado' : (act.status === 'cancelada' ? 'Pago Rechazado' : 'En Validación')) }}</span>
-                    <span class="activity-region" [title]="act.region + ' (' + act.altitude + ')'"
-                      >{{ act.region }} ({{ act.altitude }})</span
-                    >
-                  </div>
-
-                  <h2 class="activity-title" [title]="act.title">
-                    <a
-                      [href]="getExperienceRoute(act.experienceId, act.slug)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="activity-title-link"
-                    >
-                      {{ act.title }}
-                    </a>
-                  </h2>
-                  <p class="activity-provider" [title]="'Prestador: ' + act.provider.name">
-                    Prestador: <strong>{{ act.provider.name }}</strong>
-                  </p>
-                  <p
-                    class="activity-date"
-                    [title]="act.dateLabel + ' · Recibo Nº ' + act.receipt.receiptNumber"
-                  >
-                    {{ act.dateLabel }} · Recibo Nº {{ act.receipt.receiptNumber }}
-                  </p>
-                </div>
-
-                <div class="activity-actions">
-                  <span class="receipt-amount-hint"
-                    >${{ act.receipt.amountArs.toLocaleString('es-AR') }} ARS</span
-                  >
-                  <div class="activity-btns-group">
-                    <button
-                      type="button"
-                      class="receipt-btn btn-receipt-doc"
-                      (click)="openReceipt(act.receipt)"
-                    >
-                      <span>Ver Comprobante</span>
-                    </button>
-                    <a
-                      [href]="getActivityGoogleCalendarUrl(act)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="receipt-btn"
-                      title="Agregar esta experiencia a Google Calendar"
-                    >
-                      <span>Agregar a Google Calendar</span>
-                    </a>
-                  </div>
-                </div>
-              </article>
+              <app-activity-card
+                [activity]="act"
+                [detailedStatus]="true"
+                (openReceipt)="openReceipt($event.receipt)"
+              />
             }
           </div>
         }

@@ -135,6 +135,15 @@ export class ActivityHistoryService {
     const providerByEmail = new Map(
       (providers ?? []).map((p: any) => [p.email?.trim().toLowerCase(), p]),
     );
+    const providerByNameOrAgency = new Map<string, any>();
+    (providers ?? []).forEach((p: any) => {
+      if (p.agency?.trim()) {
+        providerByNameOrAgency.set(p.agency.trim().toLowerCase(), p);
+      }
+      if (p.name?.trim()) {
+        providerByNameOrAgency.set(p.name.trim().toLowerCase(), p);
+      }
+    });
 
     let remoteRate: number | undefined;
     if (clubProvider?.notes) {
@@ -162,18 +171,43 @@ export class ActivityHistoryService {
       const experience =
         experienceByIdOrSlug.get(String(payment.experience_id).trim()) ||
         experienceByIdOrSlug.get(String(payment.experience_id).trim().toLowerCase());
-      const provider = experience?.provider_id
-        ? providerById.get(experience.provider_id)
-        : (experience?.provider_email
+      const provider =
+        (experience?.provider_id ? providerById.get(experience.provider_id) : undefined) ||
+        (experience?.provider_email
           ? providerByEmail.get(experience.provider_email.trim().toLowerCase())
-          : (payment.provider_email ? providerByEmail.get(payment.provider_email.trim().toLowerCase()) : undefined));
+          : undefined) ||
+        (payment.provider_email
+          ? providerByEmail.get(payment.provider_email.trim().toLowerCase())
+          : undefined) ||
+        (experience?.provider_agency
+          ? providerByNameOrAgency.get(experience.provider_agency.trim().toLowerCase())
+          : undefined) ||
+        (experience?.provider_name
+          ? providerByNameOrAgency.get(experience.provider_name.trim().toLowerCase())
+          : undefined);
 
-      const providerAgency =
+      const explicitProviderAgency =
         experience?.provider_agency?.trim() ||
         provider?.agency?.trim() ||
         experience?.provider_name?.trim() ||
         provider?.name?.trim() ||
-        'Club de Experiencias';
+        '';
+      const providerAgency = explicitProviderAgency || 'Club de Experiencias';
+      const explicitProviderNorm = explicitProviderAgency.toLowerCase();
+
+      const rawProviderSlug = (
+        provider?.slug?.trim() ||
+        experience?.provider_slug?.trim() ||
+        (experience?.is_club_experience ||
+        explicitProviderNorm === 'club de experiencias' ||
+        explicitProviderNorm === 'club'
+          ? 'club-de-experiencias'
+          : '')
+      ).trim();
+      const providerSlug =
+        rawProviderSlug.toLowerCase() === 'club'
+          ? 'club-de-experiencias'
+          : rawProviderSlug || undefined;
 
       const providerResponsible =
         provider?.name?.trim() ||
@@ -218,6 +252,7 @@ export class ActivityHistoryService {
         description: experience?.description ?? undefined,
         provider: {
           name: providerAgency,
+          slug: providerSlug,
           category: experience?.difficulty ?? 'Experiencia',
           contactPhone: '',
         },

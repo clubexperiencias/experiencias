@@ -39,8 +39,8 @@ export class FooterComponent {
 
   readonly defaultLandscape: FooterLandscape = {
     name: 'Laguna Blanca',
-    region: 'Reserva de Biósfera · Catamarca',
-    coordsText: "26°32'S 66°56'W · 3.200 msnm",
+    region: 'Belén | Reserva de UNESCO, Catamarca',
+    coordsText: '26°32′S 66°56′O',
     officialUrl:
       'https://www.argentina.gob.ar/jefatura/turismo/best-tourism-villages-argentina/laguna-blanca-catamarca',
   };
