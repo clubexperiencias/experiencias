@@ -186,19 +186,21 @@ export class ActivityHistoryService {
           ? providerByNameOrAgency.get(experience.provider_name.trim().toLowerCase())
           : undefined);
 
-      const providerAgency =
+      const explicitProviderAgency =
         experience?.provider_agency?.trim() ||
         provider?.agency?.trim() ||
         experience?.provider_name?.trim() ||
         provider?.name?.trim() ||
-        'Club de Experiencias';
+        '';
+      const providerAgency = explicitProviderAgency || 'Club de Experiencias';
+      const explicitProviderNorm = explicitProviderAgency.toLowerCase();
 
       const rawProviderSlug = (
         provider?.slug?.trim() ||
         experience?.provider_slug?.trim() ||
         (experience?.is_club_experience ||
-        providerAgency.toLowerCase() === 'club de experiencias' ||
-        providerAgency.toLowerCase() === 'club'
+        explicitProviderNorm === 'club de experiencias' ||
+        explicitProviderNorm === 'club'
           ? 'club-de-experiencias'
           : '')
       ).trim();

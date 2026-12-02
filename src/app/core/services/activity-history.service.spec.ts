@@ -4,6 +4,10 @@ import { createEnvironmentInjector, runInInjectionContext } from '@angular/core'
 import { ActivityHistoryService } from './activity-history.service';
 import { SUPABASE_CLIENT } from '../supabase/supabase.client';
 import { StorageService } from './storage.service';
+import {
+  resolveActivityProviderRoute,
+  resolveProviderSlugForExperience,
+} from '../../shared/utils/activity-routes.util';
 
 describe('ActivityHistoryService', () => {
   let service: ActivityHistoryService;
@@ -224,5 +228,138 @@ describe('ActivityHistoryService', () => {
     expect(newService.activities()).toEqual([]);
     const cached = localStorage.getItem('catamarca_club_activity_history');
     expect(cached).toBeNull();
+  });
+
+  it('should leave provider slug undefined when ownership is unknown and not route fallback display name to Club profile', async () => {
+    const clubProvider = {
+      id: 'prov-club',
+      name: 'Club de Experiencias',
+      agency: 'Club de Experiencias',
+      slug: 'club-de-experiencias',
+    };
+
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'pagos_transferencias') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          order: vi.fn().mockResolvedValue({
+            data: [
+              {
+                id: 'pay-unknown',
+                reference: 'UNK-1',
+                experience_id: 'exp-missing',
+                experience_title: 'Salida histórica',
+                selected_date: '2026-11-25',
+                amount_ars: 15000,
+                status: 'aprobado',
+              },
+              {
+                id: 'pay-club',
+                reference: 'CLB-1',
+                experience_id: 'exp-club',
+                experience_title: 'Salida oficial',
+                selected_date: '2026-11-26',
+                amount_ars: 20000,
+                status: 'aprobado',
+              },
+            ],
+            error: null,
+          }),
+        };
+      }
+      if (table === 'experiencias') {
+        return {
+          select: vi.fn().mockResolvedValue({
+            data: [
+              {
+                id: 'exp-club',
+                slug: 'salida-oficial',
+                title: 'Salida oficial',
+                is_club_experience: true,
+              },
+            ],
+            error: null,
+          }),
+        };
+      }
+      return {
+        select: vi.fn((cols: string) => {
+          if (cols === 'notes') {
+            return {
+              eq: vi.fn().mockReturnThis(),
+              maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+            };
+          }
+          return Promise.resolve({ data: [clubProvider], error: null });
+        }),
+      };
+    });
+
+    await (service as any).refreshFromSupabase();
+
+    const unknownAct = service.activities().find((a) => a.id === 'act_pay-unknown');
+    const clubAct = service.activities().find((a) => a.id === 'act_pay-club');
+
+    expect(unknownAct?.provider.name).toBe('Club de Experiencias');
+    expect(unknownAct?.provider.slug).toBeUndefined();
+    expect(clubAct?.provider.slug).toBe('club-de-experiencias');
+
+    const stubExpService = {
+      getExperienceBySlug: () => undefined,
+      getPublishedExperienceById: () => undefined,
+      getExperienceById: () => undefined,
+    } as any;
+
+    expect(
+      resolveActivityProviderRoute(unknownAct!, stubExpService, [clubProvider as any]),
+    ).toBeNull();
+    expect(
+      resolveActivityProviderRoute(clubAct!, stubExpService, [clubProvider as any]),
+    ).toBe('/prestadores/club-de-experiencias');
+  });
+
+  it('should prefer a usable providerId match over earlier email/name matches and fall back when ID is unresolved', () => {
+    const providers = [
+      {
+        id: 'prov-other',
+        email: 'guia@example.com',
+        name: 'Aventura Catamarca',
+        agency: 'Aventura Catamarca',
+        slug: 'otro-prestador',
+      },
+      {
+        id: 'prov-exact',
+        email: 'otro@example.com',
+        name: 'Otro Nombre',
+        agency: 'Otra Agencia',
+        slug: 'prestador-exacto',
+      },
+    ] as any[];
+
+    expect(
+      resolveProviderSlugForExperience(
+        {
+          id: 'exp-1',
+          providerId: 'prov-exact',
+          providerEmail: 'guia@example.com',
+          providerName: 'Aventura Catamarca',
+          isClubExperience: false,
+        } as any,
+        providers,
+      ),
+    ).toBe('prestador-exacto');
+
+    expect(
+      resolveProviderSlugForExperience(
+        {
+          id: 'exp-2',
+          providerId: 'prov-missing',
+          providerEmail: 'guia@example.com',
+          isClubExperience: false,
+        } as any,
+        providers,
+      ),
+    ).toBe('otro-prestador');
   });
 });

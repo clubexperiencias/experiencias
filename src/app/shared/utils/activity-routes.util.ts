@@ -36,13 +36,19 @@ export function resolveProviderSlugForExperience(
     return DEFAULT_CLUB_PROFILE.slug;
   }
 
+  if (exp.providerId) {
+    const byId = providers.find((p) => p.slug?.trim() && p.id === exp.providerId);
+    if (byId?.slug?.trim()) {
+      return byId.slug.trim();
+    }
+  }
+
   const expEmail = (exp.providerEmail || '').trim().toLowerCase();
   const expName = (exp.providerName || '').trim().toLowerCase();
   const expAgency = (exp.providerAgency || '').trim().toLowerCase();
 
   const match = providers.find((p) => {
-    if (!p.slug) return false;
-    if (exp.providerId && p.id === exp.providerId) return true;
+    if (!p.slug?.trim()) return false;
     const pEmail = (p.email || '').trim().toLowerCase();
     const pName = (p.name || '').trim().toLowerCase();
     const pAgency = (p.agency || '').trim().toLowerCase();
@@ -55,7 +61,7 @@ export function resolveProviderSlugForExperience(
     return false;
   });
 
-  return match?.slug || null;
+  return match?.slug?.trim() || null;
 }
 
 export function resolveActivityProviderRoute(
@@ -82,10 +88,11 @@ export function resolveActivityProviderRoute(
   }
 
   const providerNameNorm = (act.provider?.name || '').trim().toLowerCase();
-  if (providerNameNorm) {
-    if (providerNameNorm === 'club de experiencias' || providerNameNorm === 'club') {
-      return `/prestadores/${DEFAULT_CLUB_PROFILE.slug}`;
-    }
+  if (
+    providerNameNorm &&
+    providerNameNorm !== 'club de experiencias' &&
+    providerNameNorm !== 'club'
+  ) {
     const match = providers.find((p) => {
       if (!p.slug) return false;
       const pName = (p.name || '').trim().toLowerCase();
