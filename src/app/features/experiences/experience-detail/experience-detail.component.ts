@@ -20,7 +20,11 @@ import {
   BreadcrumbItem,
 } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { extractDatePart, getLocalTodayIso } from '../../../shared/utils/date.util';
+import {
+  extractDatePart,
+  extractTimePart,
+  getLocalTodayIso,
+} from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-experience-detail',
@@ -289,7 +293,38 @@ export class ExperienceDetailComponent {
     const e = this.exp();
     if (!e || !e.dates) return [];
     const today = getLocalTodayIso();
-    return e.dates.filter((d) => extractDatePart(d) >= today).sort();
+    const slots = e.dateSlots || [];
+    return e.dates
+      .filter((d) => {
+        const base = extractDatePart(d);
+        if (base < today) return false;
+        const exactSlot = slots.find((s) => s.date === d);
+        const daySlot = base !== d ? slots.find((s) => s.date === base) : undefined;
+        return !Boolean((exactSlot ?? daySlot)?.closed);
+      })
+      .sort();
+  });
+
+  readonly upcomingDayGroups = computed<
+    Array<{ datePart: string; times: string[]; targetDateParam: string }>
+  >(() => {
+    const grouped = new Map<string, string[]>();
+    for (const entry of this.upcomingDates()) {
+      const datePart = extractDatePart(entry);
+      const time = extractTimePart(entry);
+      const list = grouped.get(datePart) || [];
+      if (time && !list.includes(time)) {
+        list.push(time);
+      }
+      grouped.set(datePart, list);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([datePart, times]) => ({
+        datePart,
+        times,
+        targetDateParam: times.length === 1 ? `${datePart} ${times[0]}` : datePart,
+      }));
   });
 
   readonly whatsAppInquiryUrl = computed(() => {

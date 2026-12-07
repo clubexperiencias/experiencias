@@ -273,33 +273,24 @@
 
       <!-- Fechas de Salida Programadas / Disponibilidad -->
       <div class="form-group" style="margin-top: 1.25rem;">
-        <label class="form-label">
+        <label class="form-label" for="newDateInput">
           {{ isLodging() ? 'Disponibilidad & Noches Habilitadas:' : 'Fechas de Salida Programadas o Disponibilidad:' }}
         </label>
-        <div class="dates-input-row">
-          <div class="date-picker-box">
-            <input #datePickerInput id="newDateInput" type="date" class="form-input datepicker-input" [value]="newDate()"
-              [min]="todayIso"
-              [disabled]="saving" (input)="newDate.set($any($event.target).value)"
-              (change)="onDatePicked($any($event.target).value)" />
-          </div>
-          @if (!isLodging()) {
-            <div class="time-picker-box">
-              <input id="newTimeInput" type="time" class="form-input datepicker-input timepicker-input"
-                [value]="newTime()" [disabled]="saving"
-                aria-label="Horario opcional de salida"
-                (input)="newTime.set($any($event.target).value)" />
-              <button type="button" class="add-time-btn" (click)="addPendingTime()"
-                [disabled]="saving || !newTime()" title="Sumar este horario para agregar múltiples turnos a la fecha">
-                + Horario
-              </button>
-            </div>
-          }
-          <button type="button" class="add-date-btn" (click)="onAddDateClick(datePickerInput)" [disabled]="saving">
-            {{ !isLodging() && pendingTimes().length > 1 ? 'Agregar fecha (' + pendingTimes().length + ' horarios)' : 'Agregar fecha' }}
-          </button>
 
+        <app-date-time-scheduler
+          [dates]="dates()"
+          [allowTimes]="!isLodging()"
+          [autoAddOnPick]="isLodging()"
+          [disabled]="saving"
+          theme="admin"
+          pickerId="newDateInput"
+          [externalError]="datesError()"
+          emptyMessage="Sin fechas fijas programadas aún (Salidas a coordinar o todo el año). Agregá fechas para asociarlas a promociones específicas o marcá fechas a coordinar para solicitar publicación."
+          (datesChange)="onSchedulerDatesChange($event)"
+          (toast)="showToast($event)"
+        >
           <button
+            schedulerToolbarActions
             type="button"
             class="recurring-dates-toggle-btn"
             [class.is-open]="showRecurringGenerator()"
@@ -310,62 +301,21 @@
             <span>{{ showRecurringGenerator() ? 'Cerrar generador' : (isLodging() ? 'Habilitar salidas / noches periódicas' : 'Generar fechas semanales') }}</span>
           </button>
 
-          @if (dates().length > 0) {
-            @if (hasPastDates()) {
-              <button
-                type="button"
-                class="clear-dates-btn clear-past-dates-btn"
-                [disabled]="saving"
-                (click)="clearPastDates()"
-                title="Eliminar fechas que ya pasaron del calendario"
-              >
-                Limpiar pasadas ({{ pastDatesCount() }})
-              </button>
-            }
+          @if (dates().length > 0 && hasPastDates()) {
             <button
+              schedulerToolbarActions
               type="button"
-              class="clear-dates-btn"
+              class="clear-dates-btn clear-past-dates-btn"
               [disabled]="saving"
-              (click)="clearAllDates()"
-              title="Quitar todas las fechas programadas"
+              (click)="clearPastDates()"
+              title="Eliminar fechas que ya pasaron del calendario"
             >
-              Limpiar todas ({{ dates().length }})
+              Limpiar pasadas ({{ pastDatesCount() }})
             </button>
           }
-        </div>
 
-        @if (!isLodging()) {
-        <div class="date-times-bar">
-          <span class="date-times-label">Horarios rápidos (opcional):</span>
-          <div class="date-times-presets">
-            @for (preset of quickTimePresets; track preset) {
-              <button
-                type="button"
-                class="time-preset-pill"
-                [class.is-active]="pendingTimes().includes(preset)"
-                [disabled]="saving"
-                (click)="togglePendingTimePreset(preset)"
-              >
-                {{ preset }} hs
-              </button>
-            }
-          </div>
-          @if (pendingTimes().length > 0) {
-            <div class="pending-times-chips">
-              @for (t of pendingTimes(); track t) {
-                <span class="pending-time-chip">
-                  {{ t }} hs
-                  <button type="button" class="pending-time-remove" [disabled]="saving" (click)="removePendingTime(t)" aria-label="Quitar horario">✕</button>
-                </span>
-              }
-              <button type="button" class="pending-times-clear" [disabled]="saving" (click)="clearPendingTimes()">Limpiar horarios</button>
-            </div>
-          }
-        </div>
-        }
-
-        @if (showRecurringGenerator()) {
-        <div class="recurring-generator-card">
+          @if (showRecurringGenerator()) {
+          <div schedulerMiddle class="recurring-generator-card">
           <div class="recurring-card-header">
             <div class="recurring-header-text">
               <strong class="recurring-title">
@@ -541,43 +491,9 @@
               </button>
             </div>
           </div>
-        </div>
-        }
-
-        @if (datesError()) {
-        <span class="dates-error">{{ datesError() }}</span>
-        }
-
-        <div class="dates-chips-container">
-          @if (dates().length === 0) {
-          <p class="dates-empty-hint">
-            Sin fechas fijas programadas aún (Salidas a coordinar o todo el año). Agregá fechas para asociarlas a
-            promociones específicas o marcá fechas a coordinar para solicitar publicación.
-          </p>
-          } @else {
-          <div class="chips-list">
-            @for (date of visibleDates(); track date) {
-            <div class="date-chip" [class.is-past-date]="date.slice(0, 10) < todayIso">
-              <span>{{ date | fecha }}</span>
-              @if (date.slice(0, 10) < todayIso) {
-                <span class="chip-past-tag">Pasada</span>
-              }
-              <button type="button" class="chip-remove" [disabled]="saving" (click)="removeDate(date)"
-                title="Quitar fecha">
-                ✕
-              </button>
-            </div>
-            }
           </div>
-          @if (hasMoreFormDates()) {
-            <div class="form-dates-load-more-wrap">
-              <button type="button" class="form-load-more-dates-btn" (click)="loadMoreFormDates()">
-                + Cargar más (+1 semana)
-              </button>
-            </div>
           }
-          }
-        </div>
+        </app-date-time-scheduler>
 
         <div class="dates-on-request-control">
           <label class="dates-on-request-label">

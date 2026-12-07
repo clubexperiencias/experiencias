@@ -690,64 +690,15 @@
                   <div class="form-group dates-picker-group">
                     <label class="form-label" for="scheduled-date-picker">Fechas Programadas o Disponibilidad</label>
 
-                    <!-- Selector visual de fechas fijas -->
-                    <div class="dates-add-controls">
-                      <div class="dates-input-row">
-                        <input
-                          id="scheduled-date-picker"
-                          type="date"
-                          [min]="todayIso"
-                          [ngModel]="newScheduledDate()"
-                          (ngModelChange)="newScheduledDate.set($event)"
-                          (change)="onScheduledDatePicked($any($event.target).value)"
-                          name="newScheduledDate"
-                          class="form-input datepicker-input"
-                        />
-                        <input
-                          id="scheduled-time-picker"
-                          type="time"
-                          [ngModel]="newScheduledTime()"
-                          (ngModelChange)="newScheduledTime.set($event)"
-                          name="newScheduledTime"
-                          class="form-input datepicker-input"
-                          aria-label="Horario opcional"
-                          title="Horario opcional (ej. 09:00)"
-                        />
-                        <button
-                          type="button"
-                          class="btn-add-date-chip"
-                          (click)="addScheduledDate()"
-                          [disabled]="!newScheduledDate()"
-                        >
-                          Agregar Fecha
-                        </button>
-                      </div>
-                      @if (scheduledDateError()) {
-                        <span class="field-error">{{ scheduledDateError() }}</span>
-                      }
-                    </div>
-
-                    <!-- Lista de Chips Interactivos de Fechas -->
-                    @if (scheduledDates().length > 0) {
-                      <div class="scheduled-chips-container">
-                        <span class="chips-title">Fechas fijas programadas ({{ scheduledDates().length }}):</span>
-                        <div class="chips-list">
-                          @for (date of scheduledDates(); track date) {
-                            <div class="date-chip">
-                              <span>{{ date | fecha }}</span>
-                              <button
-                                type="button"
-                                class="chip-remove"
-                                (click)="removeScheduledDate(date)"
-                                title="Quitar fecha"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    }
+                    <app-date-time-scheduler
+                      [dates]="scheduledDates()"
+                      [allowTimes]="true"
+                      theme="provider"
+                      pickerId="scheduled-date-picker"
+                      addButtonLabel="Agregar Fecha"
+                      listHeading="Fechas fijas programadas"
+                      (datesChange)="onScheduledDatesChange($event)"
+                    ></app-date-time-scheduler>
 
                     <span class="field-hint">
                       @if (scheduledDates().length === 0) {

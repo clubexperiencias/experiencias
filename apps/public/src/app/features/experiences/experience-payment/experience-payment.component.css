@@ -356,6 +356,124 @@
   color: var(--color-text-muted);
 }
 
+/* Sección 1.5: Subbox de selección de horario dentro de la Sección 1 */
+.pay-time-subbox {
+  margin: 0.25rem 0 1.45rem;
+  padding: 1rem 1.15rem 1.15rem;
+  background: hsla(220, 28%, 8%, 0.48);
+  border: 1px solid rgba(255, 212, 42, 0.35);
+  border-left: 3px solid var(--color-gold);
+  border-radius: 4px;
+  animation: paySubboxFadeIn 0.22s ease-out;
+}
+
+@keyframes paySubboxFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pay-substep-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+
+.pay-substep-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.15rem;
+  height: 1.7rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--color-gold);
+  border-radius: 2px;
+  background: rgba(255, 212, 42, 0.1);
+  color: var(--color-gold);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.pay-substep-titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+}
+
+.pay-substep-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.pay-substep-date {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.72);
+  text-transform: capitalize;
+}
+
+.pay-time-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 0.6rem;
+}
+
+.pay-time-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.72rem 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 3px;
+  background: hsla(220, 24%, 12%, 0.55);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.pay-time-tile:hover:not(:disabled) {
+  border-color: rgba(255, 212, 42, 0.65);
+  background: rgba(255, 212, 42, 0.08);
+  color: #ffffff;
+}
+
+.pay-time-tile.is-selected {
+  border-color: var(--color-gold);
+  background: rgba(255, 212, 42, 0.16);
+  color: #ffffff;
+}
+
+.pay-time-tile:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  color: #ffffff;
+}
+
+.pay-time-slot-hour {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.pay-time-slot-seats {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
 .pay-transfer-box {
   display: flex;
   flex-direction: column;

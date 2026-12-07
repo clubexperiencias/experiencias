@@ -29,13 +29,18 @@ import {
 } from '../../../core/models/experience.model';
 import { ProviderExperience, ProviderUser } from '../../../core/models/bank-transfer.model';
 import { ExperiencePricingPacksEditorComponent } from '../experience-pricing-packs-editor/experience-pricing-packs-editor.component';
-import { FechaPipe } from '../../pipes/format.pipes';
 import {
-  advanceVisibleWeeks,
+  DateTimeSchedulerComponent,
+  QUICK_TIME_PRESETS,
+  groupScheduledDates,
+} from '../date-time-scheduler/date-time-scheduler.component';
+import {
   combineDateAndTime,
   computeWeekCutoffIso,
   extractDatePart,
+  extractTimePart,
   getLocalTodayIso,
+  isValidDateKey,
   isValidDateOrDateTimeKey,
   isValidTimeSlot,
 } from '../../utils/date.util';
@@ -91,7 +96,7 @@ export interface ExperienceFormPayload {
     FormsModule,
     RouterLink,
     MatIconModule,
-    FechaPipe,
+    DateTimeSchedulerComponent,
     ExperiencePricingPacksEditorComponent,
   ],
   templateUrl: './experience-form.component.html',
@@ -213,7 +218,9 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly newDate = signal('');
   readonly newTime = signal('');
   readonly pendingTimes = signal<string[]>([]);
-  readonly quickTimePresets = ['09:00', '11:00', '15:00', '17:00'];
+  readonly editingTimeDay = signal<string | null>(null);
+  readonly inlineDayTimeInput = signal<string>('');
+  readonly quickTimePresets = QUICK_TIME_PRESETS;
   readonly datesError = signal<string | null>(null);
   readonly todayIso = getLocalTodayIso();
 
@@ -934,25 +941,105 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     return this.dates().filter((d) => extractDatePart(d) < today).length;
   });
 
-  readonly visibleFormWeeks = signal<number>(1);
-
   readonly visibleDates = computed(() => {
-    const all = this.dates();
-    if (all.length === 0) return [];
-    const sorted = [...all].sort();
-    const cutoff = computeWeekCutoffIso(sorted[0], this.visibleFormWeeks());
-    return all.filter((d) => extractDatePart(d) < cutoff);
+    return [...this.dates()].sort();
   });
 
-  readonly hasMoreFormDates = computed(() => {
-    return this.visibleDates().length < this.dates().length;
+  readonly hasMoreFormDates = computed(() => false);
+
+  onSchedulerDatesChange(nextDates: string[]): void {
+    this.dates.set(nextDates);
+    this.datesError.set(null);
+    this.draftChange.emit();
+  }
+
+  readonly groupedVisibleDates = computed(() =>
+    groupScheduledDates(this.visibleDates(), this.todayIso),
+  );
+
+  readonly uniqueScheduledDaysCount = computed(() => {
+    return new Set(this.dates().map((d) => extractDatePart(d))).size;
   });
 
-  loadMoreFormDates(): void {
-    const all = this.dates();
-    if (all.length === 0) return;
-    const sorted = [...all].sort();
-    this.visibleFormWeeks.set(advanceVisibleWeeks(sorted, this.visibleFormWeeks()));
+  openInlineTimeForDay(datePart: string): void {
+    if (this.editingTimeDay() === datePart) {
+      this.closeInlineTimeForDay();
+      return;
+    }
+    this.editingTimeDay.set(datePart);
+    this.inlineDayTimeInput.set('');
+    this.datesError.set(null);
+  }
+
+  closeInlineTimeForDay(): void {
+    this.editingTimeDay.set(null);
+    this.inlineDayTimeInput.set('');
+  }
+
+  addTimeToDay(datePart: string, timeOverride?: string): void {
+    if (this.isLodging()) return;
+    const cleanTime = (timeOverride ?? this.inlineDayTimeInput()).trim();
+    if (!cleanTime) return;
+    if (!isValidTimeSlot(cleanTime)) {
+      this.datesError.set('Formato de horario inválido (usá HH:MM, ej. 09:00).');
+      return;
+    }
+    const targetKey = combineDateAndTime(datePart, cleanTime);
+    if (this.dates().includes(targetKey)) {
+      this.datesError.set('Ese horario ya está agregado para esta fecha.');
+      return;
+    }
+    this.datesError.set(null);
+    this.dates.update((prev) => {
+      // Si el día solo tenía una entrada sin horario, se reemplaza limpiamente por el primer turno horario
+      const withoutBareDay = prev.filter((x) => x !== datePart);
+      return [...withoutBareDay, targetKey].sort();
+    });
+    if (!timeOverride) {
+      this.inlineDayTimeInput.set('');
+    }
+    this.draftChange.emit();
+  }
+
+  removeDay(datePart: string): void {
+    this.dates.update((prev) => prev.filter((x) => extractDatePart(x) !== datePart));
+    if (this.editingTimeDay() === datePart) {
+      this.closeInlineTimeForDay();
+    }
+    this.draftChange.emit();
+  }
+
+  applyPendingTimesToAllDates(): void {
+    if (this.isLodging()) return;
+    const rawTimeInput = this.newTime().trim();
+    const times = Array.from(
+      new Set([
+        ...this.pendingTimes(),
+        ...(rawTimeInput && isValidTimeSlot(rawTimeInput) ? [rawTimeInput] : []),
+      ]),
+    ).sort();
+    if (times.length === 0 || this.dates().length === 0) return;
+
+    const existing = this.dates();
+    const uniqueDays = Array.from(new Set(existing.map((d) => extractDatePart(d)))).sort();
+    const nextSet = new Set<string>();
+    for (const day of uniqueDays) {
+      // Conservar horarios ya existentes en ese día (si tenía) y sumar los nuevos
+      for (const entry of existing) {
+        if (extractDatePart(entry) === day && extractTimePart(entry)) {
+          nextSet.add(entry);
+        }
+      }
+      for (const t of times) {
+        nextSet.add(combineDateAndTime(day, t));
+      }
+    }
+    const next = Array.from(nextSet).sort();
+    this.dates.set(next);
+    this.newTime.set('');
+    this.datesError.set(null);
+    this.draftChange.emit();
+    this.showToast(`Se aplicaron los horarios a las ${uniqueDays.length} fecha(s) programadas.`);
   }
 
   addPendingTime(timeOverride?: string): void {
@@ -1014,7 +1101,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   addDate(): void {
     const d = this.newDate().trim();
     if (!d) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    if (!isValidDateKey(d)) {
       this.datesError.set('Formato de fecha inválido.');
       return;
     }
@@ -1055,7 +1142,10 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     }
 
     this.datesError.set(null);
-    this.dates.update((prev) => [...prev, ...toAdd].sort());
+    this.dates.update((prev) => {
+      const base = effectiveTimes.length > 0 ? prev.filter((x) => x !== d) : prev;
+      return [...base, ...toAdd].sort();
+    });
     this.newDate.set('');
     this.newTime.set('');
     this.draftChange.emit();

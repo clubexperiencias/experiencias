@@ -11,6 +11,8 @@ import {
   extractDatePart,
   extractTimePart,
   getLocalTodayIso,
+  isValidDateKey,
+  isValidDateOrDateTimeKey,
 } from '../../../shared/utils/date.util';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -82,6 +84,12 @@ export class ExperiencePaymentComponent implements OnInit {
   private readonly discountService = inject(DiscountService);
 
   readonly paymentMethod = signal<'transfer' | 'mercadopago'>('transfer');
+
+  readonly queryDateParam = toSignal(
+    this.route.queryParamMap.pipe(map((params) => (params.get('date') || '').trim())),
+    { initialValue: (this.route.snapshot.queryParamMap.get('date') || '').trim() },
+  );
+  private appliedQueryDateKey = '';
 
   readonly isMercadoPagoAvailable = computed(() => {
     const exp = this.experience();
@@ -337,8 +345,83 @@ export class ExperiencePaymentComponent implements OnInit {
     const cutoffIso = computeWeekCutoffIso(firstDateStr, weeks);
 
     const selected = this.formValue().date;
-    return all.filter((opt) => extractDatePart(opt.date) < cutoffIso || opt.date === selected);
+    const selectedDay =
+      selected && isValidDateOrDateTimeKey(selected) ? extractDatePart(selected) : '';
+    return all.filter(
+      (opt) =>
+        extractDatePart(opt.date) < cutoffIso ||
+        opt.date === selected ||
+        (selectedDay !== '' && opt.datePart === selectedDay),
+    );
   });
+
+  readonly dayOptions = computed(() => {
+    const all = this.dateOptions();
+    const grouped = new Map<string, typeof all>();
+    for (const opt of all) {
+      const list = grouped.get(opt.datePart) || [];
+      list.push(opt);
+      grouped.set(opt.datePart, list);
+    }
+
+    return Array.from(grouped.entries()).map(([datePart, slots]) => {
+      const timedSlots = slots.filter(
+        (s): s is (typeof slots)[number] & { timePart: string } => Boolean(s.timePart),
+      );
+      const availableTimedSlots = timedSlots.filter((s) => !s.isSoldOut);
+      const isUnlimited = slots.some((s) => s.isUnlimited);
+      const totalAvailable = isUnlimited
+        ? 999
+        : slots.reduce((sum, s) => sum + Math.max(0, s.available), 0);
+      const isSoldOut = slots.every((s) => s.isSoldOut);
+      const firstAvailable = slots.find((s) => !s.isSoldOut) ?? slots[0];
+      return {
+        datePart,
+        slots,
+        timedSlots,
+        availableTimedCount: availableTimedSlots.length,
+        hasTimes: timedSlots.length > 0,
+        defaultSlotKey: firstAvailable.date,
+        totalAvailable,
+        isUnlimited,
+        isSoldOut,
+        isLowAvailability: !isUnlimited && totalAvailable > 0 && totalAvailable <= 3,
+      };
+    });
+  });
+
+  readonly visibleDayOptions = computed(() => {
+    const visibleDays = new Set(this.visibleDateOptions().map((opt) => opt.datePart));
+    return this.dayOptions().filter((day) => visibleDays.has(day.datePart));
+  });
+
+  readonly selectedDayPart = computed<string>(() => {
+    const val = this.formValue().date;
+    if (!val || !isValidDateOrDateTimeKey(val)) return '';
+    return extractDatePart(val);
+  });
+
+  readonly selectedDayOption = computed(() => {
+    const dayPart = this.selectedDayPart();
+    if (!dayPart) return null;
+    return this.dayOptions().find((d) => d.datePart === dayPart) ?? null;
+  });
+
+  readonly selectedDayTimedSlots = computed(() => {
+    return this.selectedDayOption()?.timedSlots ?? [];
+  });
+
+  selectDay(dayPart: string): void {
+    const day = this.dayOptions().find((d) => d.datePart === dayPart);
+    if (!day || day.isSoldOut) return;
+    const currentVal = this.form.controls.date.value;
+    const alreadyOnDay = day.slots.find((s) => s.date === currentVal && !s.isSoldOut);
+    if (alreadyOnDay) {
+      this.selectDate(alreadyOnDay.date);
+      return;
+    }
+    this.selectDate(day.defaultSlotKey);
+  }
 
   readonly hasMoreWeeks = computed(() => {
     const all = this.dateOptions();
@@ -1253,6 +1336,42 @@ export class ExperiencePaymentComponent implements OnInit {
           this.form.controls.date.setValue('');
         }
         this.form.controls.date.updateValueAndValidity();
+      }
+    });
+
+    // Pre-seleccionar fecha (y horario si corresponde) cuando viene desde ?date=... en la ficha de experiencia
+    effect(() => {
+      const exp = this.experience();
+      const qDate = this.queryDateParam();
+      if (!exp || !qDate || this.isBookingBlocked()) return;
+
+      const key = `${exp.id || exp.slug}::${qDate}`;
+      if (this.appliedQueryDateKey === key) return;
+
+      if (this.isLodging()) {
+        if (isValidDateKey(qDate) && qDate >= this.todayIso) {
+          this.appliedQueryDateKey = key;
+          const [y, m, d] = qDate.split('-').map(Number);
+          const nextDay = new Date(y, m - 1, d + 1);
+          const outStr = getLocalTodayIso(nextDay);
+          this.checkInDate.set(qDate);
+          this.checkOutDate.set(outStr);
+          this.syncLodgingDateForm();
+        }
+        return;
+      }
+
+      const opts = this.dateOptions();
+      if (opts.length === 0) return;
+
+      const exactMatch = opts.find((o) => o.date === qDate && !o.isSoldOut);
+      const dayMatch = isValidDateOrDateTimeKey(qDate)
+        ? opts.find((o) => o.datePart === extractDatePart(qDate) && !o.isSoldOut)
+        : undefined;
+      const target = exactMatch ?? dayMatch;
+      this.appliedQueryDateKey = key;
+      if (target) {
+        this.selectDate(target.date);
       }
     });
 
