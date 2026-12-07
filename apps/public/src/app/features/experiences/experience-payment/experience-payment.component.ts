@@ -408,7 +408,9 @@ export class ExperiencePaymentComponent implements OnInit {
   });
 
   readonly selectedDayTimedSlots = computed(() => {
-    return this.selectedDayOption()?.timedSlots ?? [];
+    const day = this.selectedDayOption();
+    if (!day || day.timedSlots.length === 0) return [];
+    return day.slots;
   });
 
   selectDay(dayPart: string): void {
@@ -1369,8 +1371,8 @@ export class ExperiencePaymentComponent implements OnInit {
         ? opts.find((o) => o.datePart === extractDatePart(qDate) && !o.isSoldOut)
         : undefined;
       const target = exactMatch ?? dayMatch;
-      this.appliedQueryDateKey = key;
       if (target) {
+        this.appliedQueryDateKey = key;
         this.selectDate(target.date);
       }
     });

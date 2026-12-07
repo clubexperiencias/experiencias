@@ -403,6 +403,12 @@
   font-weight: 700;
 }
 
+.dts-day-time-pill.is-untimed {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+}
+
 .dts-day-time-remove {
   background: none;
   border: none;

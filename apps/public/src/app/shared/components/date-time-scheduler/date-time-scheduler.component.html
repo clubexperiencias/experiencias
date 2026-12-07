@@ -99,15 +99,15 @@
             }
           </div>
           <div class="dts-pending-actions">
-            @if (uniqueScheduledDaysCount() > 0) {
+            @if (futureScheduledDaysCount() > 0) {
               <button
                 type="button"
                 class="dts-apply-all-btn"
                 [disabled]="disabled()"
                 (click)="applyPendingTimesToAllDates()"
-                title="Aplicar estos horarios a todas las fechas ya cargadas"
+                title="Aplicar estos horarios a todas las fechas futuras ya cargadas"
               >
-                Aplicar a las {{ uniqueScheduledDaysCount() }} {{ uniqueScheduledDaysCount() === 1 ? 'fecha' : 'fechas' }}
+                Aplicar a las {{ futureScheduledDaysCount() }} {{ futureScheduledDaysCount() === 1 ? 'fecha' : 'fechas' }}
               </button>
             }
             <button
@@ -163,40 +163,36 @@
 
             @if (allowTimes()) {
               <div class="dts-day-times">
-                @if (day.times.length > 0) {
-                  @for (slot of day.slots; track slot.key) {
-                    @if (slot.time) {
-                      <span class="dts-day-time-pill">
-                        <span>{{ slot.time }} hs</span>
-                        <button
-                          type="button"
-                          class="dts-day-time-remove"
-                          [disabled]="disabled()"
-                          (click)="removeDate(slot.key)"
-                          title="Quitar este horario"
-                          aria-label="Quitar horario"
-                        >
-                          ✕
-                        </button>
-                      </span>
-                    }
-                  }
-                } @else {
-                  <span class="dts-no-time-tag">Sin horario fijo</span>
+                @for (slot of day.slots; track slot.key) {
+                  <span class="dts-day-time-pill" [class.is-untimed]="!slot.time">
+                    <span>{{ slot.time ? slot.time + ' hs' : 'Sin horario fijo' }}</span>
+                    <button
+                      type="button"
+                      class="dts-day-time-remove"
+                      [disabled]="disabled()"
+                      (click)="removeDate(slot.key)"
+                      [title]="slot.time ? 'Quitar este horario' : 'Quitar salida sin horario fijo'"
+                      [attr.aria-label]="slot.time ? 'Quitar horario' : 'Quitar salida sin horario fijo'"
+                    >
+                      ✕
+                    </button>
+                  </span>
                 }
 
-                <button
-                  type="button"
-                  class="dts-day-add-time"
-                  [class.is-open]="editingTimeDay() === day.datePart"
-                  [disabled]="disabled()"
-                  (click)="openInlineTimeForDay(day.datePart)"
-                >
-                  {{ editingTimeDay() === day.datePart ? 'Listo' : '+ Horario' }}
-                </button>
+                @if (!day.isPast) {
+                  <button
+                    type="button"
+                    class="dts-day-add-time"
+                    [class.is-open]="editingTimeDay() === day.datePart"
+                    [disabled]="disabled()"
+                    (click)="openInlineTimeForDay(day.datePart)"
+                  >
+                    {{ editingTimeDay() === day.datePart ? 'Listo' : '+ Horario' }}
+                  </button>
+                }
               </div>
 
-              @if (editingTimeDay() === day.datePart) {
+              @if (!day.isPast && editingTimeDay() === day.datePart) {
                 <div class="dts-inline-editor">
                   <div class="dts-inline-presets">
                     @for (preset of quickTimePresets; track preset) {

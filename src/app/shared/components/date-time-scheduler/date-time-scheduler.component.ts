@@ -84,6 +84,9 @@ export class DateTimeSchedulerComponent {
     groupScheduledDates(this.dates(), this.todayIso),
   );
   readonly uniqueScheduledDaysCount = computed(() => this.groupedDates().length);
+  readonly futureScheduledDaysCount = computed(
+    () => this.groupedDates().filter((d) => !d.isPast).length,
+  );
 
   onDatePicked(val: string): void {
     if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
@@ -185,6 +188,14 @@ export class DateTimeSchedulerComponent {
         : [d];
 
     const existing = this.dates();
+    if (
+      effectiveTimes.length === 0 &&
+      existing.some((x) => extractDatePart(x) === d && Boolean(extractTimePart(x)))
+    ) {
+      this.internalError.set('Esa fecha ya tiene horarios cargados. Sumá un horario o quitá los existentes.');
+      return;
+    }
+
     const toAdd = candidates.filter((c) => !existing.includes(c));
     if (toAdd.length === 0) {
       this.internalError.set(
@@ -233,6 +244,10 @@ export class DateTimeSchedulerComponent {
 
   addTimeToDay(datePart: string, timeOverride?: string): void {
     if (!this.allowTimes()) return;
+    if (!isValidDateKey(datePart) || datePart < this.todayIso) {
+      this.internalError.set('No podés agregar horarios a una fecha pasada.');
+      return;
+    }
     const cleanTime = (timeOverride ?? this.inlineDayTimeInput()).trim();
     if (!cleanTime) return;
     if (!isValidTimeSlot(cleanTime)) {
@@ -267,8 +282,23 @@ export class DateTimeSchedulerComponent {
     if (times.length === 0 || existing.length === 0) return;
 
     const uniqueDays = Array.from(new Set(existing.map((d) => extractDatePart(d)))).sort();
+    const futureDays = uniqueDays.filter((day) => day >= this.todayIso);
+    if (futureDays.length === 0) {
+      this.internalError.set('No hay fechas futuras para aplicar los horarios.');
+      return;
+    }
+
     const nextSet = new Set<string>();
     for (const day of uniqueDays) {
+      if (day < this.todayIso) {
+        // Preservar entradas pasadas intactas (siguen siendo removibles) sin sumar nuevos horarios
+        for (const entry of existing) {
+          if (extractDatePart(entry) === day) {
+            nextSet.add(entry);
+          }
+        }
+        continue;
+      }
       for (const entry of existing) {
         if (extractDatePart(entry) === day && extractTimePart(entry)) {
           nextSet.add(entry);
@@ -282,7 +312,7 @@ export class DateTimeSchedulerComponent {
     this.datesChange.emit(next);
     this.newTime.set('');
     this.internalError.set(null);
-    this.toast.emit(`Se aplicaron los horarios a las ${uniqueDays.length} fecha(s) programadas.`);
+    this.toast.emit(`Se aplicaron los horarios a las ${futureDays.length} fecha(s) programadas.`);
   }
 
   resetDraftInputs(): void {

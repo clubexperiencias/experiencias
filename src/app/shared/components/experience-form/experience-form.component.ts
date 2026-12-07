@@ -6,6 +6,7 @@ import {
   OnInit,
   Output,
   SimpleChanges,
+  ViewChild,
   computed,
   inject,
   signal,
@@ -103,6 +104,7 @@ export interface ExperienceFormPayload {
   styleUrl: './experience-form.component.css',
 })
 export class ExperienceFormComponent implements OnInit, OnChanges {
+  @ViewChild('dateTimeScheduler') dateTimeScheduler?: DateTimeSchedulerComponent;
   private readonly fb = inject(FormBuilder);
   private readonly storageService = inject(StorageService);
   private readonly adminStore = inject(AdminStoreService, { optional: true });
@@ -880,6 +882,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     this.newDate.set('');
     this.newTime.set('');
     this.pendingTimes.set([]);
+    this.dateTimeScheduler?.resetDraftInputs();
     this.recurringTimeInput.set('');
     this.recurringTimes.set([]);
     this.datesOnRequest.set(true);
@@ -978,6 +981,10 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   addTimeToDay(datePart: string, timeOverride?: string): void {
     if (this.isLodging()) return;
+    if (!isValidDateKey(datePart) || datePart < this.todayIso) {
+      this.datesError.set('No podés agregar horarios a una fecha pasada.');
+      return;
+    }
     const cleanTime = (timeOverride ?? this.inlineDayTimeInput()).trim();
     if (!cleanTime) return;
     if (!isValidTimeSlot(cleanTime)) {
@@ -1022,8 +1029,22 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
     const existing = this.dates();
     const uniqueDays = Array.from(new Set(existing.map((d) => extractDatePart(d)))).sort();
+    const futureDays = uniqueDays.filter((day) => day >= this.todayIso);
+    if (futureDays.length === 0) {
+      this.datesError.set('No hay fechas futuras para aplicar los horarios.');
+      return;
+    }
+
     const nextSet = new Set<string>();
     for (const day of uniqueDays) {
+      if (day < this.todayIso) {
+        for (const entry of existing) {
+          if (extractDatePart(entry) === day) {
+            nextSet.add(entry);
+          }
+        }
+        continue;
+      }
       // Conservar horarios ya existentes en ese día (si tenía) y sumar los nuevos
       for (const entry of existing) {
         if (extractDatePart(entry) === day && extractTimePart(entry)) {
@@ -1039,7 +1060,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     this.newTime.set('');
     this.datesError.set(null);
     this.draftChange.emit();
-    this.showToast(`Se aplicaron los horarios a las ${uniqueDays.length} fecha(s) programadas.`);
+    this.showToast(`Se aplicaron los horarios a las ${futureDays.length} fecha(s) programadas.`);
   }
 
   addPendingTime(timeOverride?: string): void {
@@ -1131,6 +1152,14 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         : [d];
 
     const existing = this.dates();
+    if (
+      effectiveTimes.length === 0 &&
+      existing.some((x) => extractDatePart(x) === d && Boolean(extractTimePart(x)))
+    ) {
+      this.datesError.set('Esa fecha ya tiene horarios cargados. Sumá un horario o quitá los existentes.');
+      return;
+    }
+
     const toAdd = candidates.filter((c) => !existing.includes(c));
     if (toAdd.length === 0) {
       this.datesError.set(

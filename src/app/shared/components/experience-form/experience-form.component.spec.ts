@@ -925,9 +925,16 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.datesOnRequest()).toBe(false);
       expect(component.blockBookingWithoutDates()).toBe(true);
 
+      component.dateTimeScheduler?.newDate.set('2099-12-20');
+      component.dateTimeScheduler?.pendingTimes.set(['09:00']);
+      component.dateTimeScheduler?.internalError.set('Error temporal');
+
       component.resetForm();
       expect(component.datesOnRequest()).toBe(true);
       expect(component.blockBookingWithoutDates()).toBe(false);
+      expect(component.dateTimeScheduler?.newDate()).toBe('');
+      expect(component.dateTimeScheduler?.pendingTimes()).toEqual([]);
+      expect(component.dateTimeScheduler?.internalError()).toBeNull();
     });
   });
 });

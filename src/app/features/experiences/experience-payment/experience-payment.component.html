@@ -308,7 +308,9 @@
                       [attr.aria-pressed]="form.controls.date.value === slot.date"
                       (click)="selectDate(slot.date)"
                     >
-                      <span class="pay-time-slot-hour">{{ slot.timePart }} hs</span>
+                      <span class="pay-time-slot-hour">
+                        {{ slot.timePart ? slot.timePart + ' hs' : 'Sin horario fijo' }}
+                      </span>
                       <span class="pay-time-slot-seats">
                         @if (slot.available === 0) {
                           Sin cupo

@@ -68,5 +68,54 @@ describe('DateTimeSchedulerComponent', () => {
     fixture.detectChanges();
     component.addTimeToDay('2099-12-20', '09:00');
     expect(component.displayedError()).toBe('Ese horario ya está agregado para esta fecha.');
+
+    component.newDate.set('2099-12-20');
+    component.pendingTimes.set([]);
+    component.newTime.set('');
+    component.addDate();
+    expect(component.displayedError()).toBe(
+      'Esa fecha ya tiene horarios cargados. Sumá un horario o quitá los existentes.',
+    );
+  });
+
+  it('renders a removable Sin horario fijo pill on mixed days alongside timed pills', () => {
+    fixture.componentRef.setInput('dates', ['2099-12-20', '2099-12-20 09:00']);
+    fixture.detectChanges();
+
+    const pills = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.dts-day-time-pill'),
+    );
+    expect(pills.length).toBe(2);
+    expect(pills[0].textContent).toContain('Sin horario fijo');
+    expect(pills[1].textContent).toContain('09:00 hs');
+
+    let emitted: string[] | undefined;
+    component.datesChange.subscribe((val) => (emitted = val));
+
+    const removeBtn = pills[0].querySelector('.dts-day-time-remove') as HTMLButtonElement;
+    removeBtn.click();
+    expect(emitted).toEqual(['2099-12-20 09:00']);
+  });
+
+  it('rejects adding times to past days and skips past days during bulk apply while keeping them removable', () => {
+    fixture.componentRef.setInput('dates', ['2020-01-01', '2099-12-20']);
+    fixture.detectChanges();
+
+    const emitted: string[][] = [];
+    component.datesChange.subscribe((val) => emitted.push(val));
+
+    // Direct inline add on past day is rejected
+    component.addTimeToDay('2020-01-01', '10:00');
+    expect(component.displayedError()).toBe('No podés agregar horarios a una fecha pasada.');
+    expect(emitted.length).toBe(0);
+
+    // Bulk apply skips past day (keeps it intact) and applies only to future day
+    component.pendingTimes.set(['17:00']);
+    component.applyPendingTimesToAllDates();
+    expect(emitted[0]).toEqual(['2020-01-01', '2099-12-20 17:00']);
+
+    // Past day remains removable
+    component.removeDay('2020-01-01');
+    expect(emitted[1]).toEqual(['2099-12-20']);
   });
 });

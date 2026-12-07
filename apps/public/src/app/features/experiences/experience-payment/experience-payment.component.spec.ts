@@ -753,4 +753,43 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     expect(testComponent.visibleDayOptions().some((d) => d.datePart === '2099-05-10')).toBe(true);
     expect(testComponent.selectedDayTimedSlots().length).toBe(2);
   });
+
+  it('should expose untimed departure alongside timed slots on a mixed day and allow returning to it', () => {
+    const mixedExp = {
+      id: 'exp-mixed-day',
+      slug: 'cabana-del-valle',
+      title: 'Travesía Mixta',
+      category: 'expediciones',
+      priceArs: 28000,
+      maxSpotsPerGroup: 10,
+      dates: ['2099-06-15', '2099-06-15 09:00', '2099-06-15 15:00'],
+      status: 'publicada',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(mixedExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(mixedExp);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    testComponent.selectDay('2099-06-15');
+    testFixture.detectChanges();
+    expect(testComponent.selectedDayTimedSlots().map((s) => s.date)).toEqual([
+      '2099-06-15',
+      '2099-06-15 09:00',
+      '2099-06-15 15:00',
+    ]);
+    const tileLabels = Array.from(
+      (testFixture.nativeElement as HTMLElement).querySelectorAll('.pay-time-slot-hour'),
+    ).map((el) => el.textContent?.trim());
+    expect(tileLabels).toEqual(['Sin horario fijo', '09:00 hs', '15:00 hs']);
+
+    testComponent.selectDate('2099-06-15 09:00');
+    expect(testComponent.form.controls.date.value).toBe('2099-06-15 09:00');
+
+    testComponent.selectDate('2099-06-15');
+    expect(testComponent.form.controls.date.value).toBe('2099-06-15');
+  });
 });
