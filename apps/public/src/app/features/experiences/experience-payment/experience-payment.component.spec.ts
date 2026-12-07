@@ -672,4 +672,124 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     const testComponent2 = testFixture2.componentInstance;
     expect(testComponent2.experience()?.blockBookingWithoutDates).toBe(true);
   });
+
+  it('should group timed slots by day and show Section 1.5 horario subbox when selecting a timed day', () => {
+    const timedExp = {
+      id: 'exp-timed',
+      slug: 'cabana-del-valle',
+      title: 'Kayak Multi Horario',
+      category: 'expediciones',
+      priceArs: 25000,
+      maxSpotsPerGroup: 10,
+      dates: ['2099-05-10 09:00', '2099-05-10 16:00', '2099-05-11'],
+      status: 'publicada',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(timedExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(timedExp);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    // 2 unique days (2099-05-10 and 2099-05-11), not 3 duplicated tiles
+    expect(testComponent.visibleDayOptions().map((d) => d.datePart)).toEqual([
+      '2099-05-10',
+      '2099-05-11',
+    ]);
+    expect(testComponent.selectedDayTimedSlots().length).toBe(0);
+
+    // Selecting the day with horarios auto-selects 09:00 and shows the 1.5 subbox
+    testComponent.selectDay('2099-05-10');
+    testFixture.detectChanges();
+    expect(testComponent.form.controls.date.value).toBe('2099-05-10 09:00');
+    expect(testComponent.selectedDayTimedSlots().map((s) => s.timePart)).toEqual([
+      '09:00',
+      '16:00',
+    ]);
+    const el = testFixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.pay-time-subbox')).toBeTruthy();
+    expect(el.querySelector('.pay-substep-index')?.textContent?.trim()).toBe('1.5');
+
+    // Switching horario inside 1.5 updates form.controls.date
+    testComponent.selectDate('2099-05-10 16:00');
+    testFixture.detectChanges();
+    expect(testComponent.form.controls.date.value).toBe('2099-05-10 16:00');
+
+    // Selecting a date without horarios hides the 1.5 subbox
+    testComponent.selectDay('2099-05-11');
+    testFixture.detectChanges();
+    expect(testComponent.form.controls.date.value).toBe('2099-05-11');
+    expect(el.querySelector('.pay-time-subbox')).toBeNull();
+  });
+
+  it('should pre-select date and horario when ?date= query param is present', () => {
+    const route = TestBed.inject(ActivatedRoute) as any;
+    route.snapshot.queryParamMap = { get: (k: string) => (k === 'date' ? '2099-05-10' : null) };
+    route.queryParamMap = of({ get: (k: string) => (k === 'date' ? '2099-05-10' : null) });
+
+    const timedExp = {
+      id: 'exp-query-date',
+      slug: 'cabana-del-valle',
+      title: 'Kayak Query Date',
+      category: 'expediciones',
+      priceArs: 25000,
+      maxSpotsPerGroup: 10,
+      dates: ['2099-04-01', '2099-05-10 09:00', '2099-05-10 16:00'],
+      status: 'publicada',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(timedExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(timedExp);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    expect(testComponent.form.controls.date.value).toBe('2099-05-10 09:00');
+    expect(testComponent.selectedDayPart()).toBe('2099-05-10');
+    expect(testComponent.visibleDayOptions().some((d) => d.datePart === '2099-05-10')).toBe(true);
+    expect(testComponent.selectedDayTimedSlots().length).toBe(2);
+  });
+
+  it('should expose untimed departure alongside timed slots on a mixed day and allow returning to it', () => {
+    const mixedExp = {
+      id: 'exp-mixed-day',
+      slug: 'cabana-del-valle',
+      title: 'Travesía Mixta',
+      category: 'expediciones',
+      priceArs: 28000,
+      maxSpotsPerGroup: 10,
+      dates: ['2099-06-15', '2099-06-15 09:00', '2099-06-15 15:00'],
+      status: 'publicada',
+    } as any;
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(mixedExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(mixedExp);
+
+    const testFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const testComponent = testFixture.componentInstance;
+    testComponent.authReady.set(true);
+    testFixture.detectChanges();
+
+    testComponent.selectDay('2099-06-15');
+    testFixture.detectChanges();
+    expect(testComponent.selectedDayTimedSlots().map((s) => s.date)).toEqual([
+      '2099-06-15',
+      '2099-06-15 09:00',
+      '2099-06-15 15:00',
+    ]);
+    const tileLabels = Array.from(
+      (testFixture.nativeElement as HTMLElement).querySelectorAll('.pay-time-slot-hour'),
+    ).map((el) => el.textContent?.trim());
+    expect(tileLabels).toEqual(['Sin horario fijo', '09:00 hs', '15:00 hs']);
+
+    testComponent.selectDate('2099-06-15 09:00');
+    expect(testComponent.form.controls.date.value).toBe('2099-06-15 09:00');
+
+    testComponent.selectDate('2099-06-15');
+    expect(testComponent.form.controls.date.value).toBe('2099-06-15');
+  });
 });

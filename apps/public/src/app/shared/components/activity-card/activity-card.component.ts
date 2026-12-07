@@ -103,12 +103,9 @@ export class ActivityCardComponent {
 
   readonly statusLabel = computed(() => {
     const status = this.activity().status;
-    if (!this.detailedStatus()) {
-      return status === 'completada' ? 'Completada' : 'Confirmada';
-    }
     if (status === 'completada') return 'Completada';
-    if (status === 'confirmada') return 'Pago Confirmado';
-    if (status === 'cancelada') return 'Pago Rechazado';
+    if (status === 'confirmada') return this.detailedStatus() ? 'Pago Confirmado' : 'Confirmada';
+    if (status === 'cancelada') return this.detailedStatus() ? 'Pago Rechazado' : 'Cancelada';
     return 'En Validación';
   });
 

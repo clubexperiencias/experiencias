@@ -1,0 +1,237 @@
+<div class="dts-root" [class.theme-provider]="theme() === 'provider'">
+  <div class="dts-input-row">
+    <div class="dts-date-picker-box">
+      <input
+        #datePickerInput
+        [id]="pickerId()"
+        type="date"
+        class="dts-input dts-datepicker-input"
+        [value]="newDate()"
+        [min]="todayIso"
+        [disabled]="disabled()"
+        (input)="newDate.set($any($event.target).value)"
+        (change)="onDatePicked($any($event.target).value)"
+      />
+    </div>
+    <button
+      type="button"
+      class="dts-add-date-btn"
+      (click)="onAddDateClick(datePickerInput)"
+      [disabled]="disabled()"
+    >
+      @if (allowTimes() && pendingTimes().length > 0) {
+        {{ addButtonLabel() }} ({{ pendingTimes().length }} {{ pendingTimes().length === 1 ? 'horario' : 'horarios' }})
+      } @else {
+        {{ addButtonLabel() }}
+      }
+    </button>
+
+    <ng-content select="[schedulerToolbarActions]"></ng-content>
+  </div>
+
+  @if (allowTimes()) {
+    <div class="dts-times-bar">
+      <div class="dts-times-header">
+        <span class="dts-times-label">
+          Horarios por salida <span class="dts-times-optional">(opcional)</span>
+        </span>
+        <span class="dts-times-summary">
+          @if (pendingTimes().length === 0) {
+            Sin horario fijo: cada fecha se agrega como día completo.
+          } @else {
+            Cada nueva fecha se agregará con {{ pendingTimes().length }} {{ pendingTimes().length === 1 ? 'turno' : 'turnos' }}.
+          }
+        </span>
+      </div>
+
+      <div class="dts-times-controls-row">
+        <div class="dts-times-presets">
+          @for (preset of quickTimePresets; track preset) {
+            <button
+              type="button"
+              class="dts-preset-pill"
+              [class.is-active]="pendingTimes().includes(preset)"
+              [disabled]="disabled()"
+              (click)="togglePendingTimePreset(preset)"
+            >
+              {{ preset }} hs
+            </button>
+          }
+        </div>
+        <div class="dts-time-picker-box">
+          <input
+            [id]="pickerId() + '_time'"
+            type="time"
+            class="dts-input dts-datepicker-input dts-timepicker-input"
+            [value]="newTime()"
+            [disabled]="disabled()"
+            aria-label="Horario personalizado de salida"
+            (input)="newTime.set($any($event.target).value)"
+          />
+          <button
+            type="button"
+            class="dts-add-time-btn"
+            (click)="addPendingTime()"
+            [disabled]="disabled() || !newTime()"
+            title="Sumar horario personalizado"
+          >
+            + Sumar
+          </button>
+        </div>
+      </div>
+
+      @if (pendingTimes().length > 0) {
+        <div class="dts-pending-row">
+          <div class="dts-pending-chips">
+            @for (t of pendingTimes(); track t) {
+              <span class="dts-pending-chip">
+                {{ t }} hs
+                <button
+                  type="button"
+                  class="dts-pending-remove"
+                  [disabled]="disabled()"
+                  (click)="removePendingTime(t)"
+                  aria-label="Quitar horario"
+                >
+                  ✕
+                </button>
+              </span>
+            }
+          </div>
+          <div class="dts-pending-actions">
+            @if (futureScheduledDaysCount() > 0) {
+              <button
+                type="button"
+                class="dts-apply-all-btn"
+                [disabled]="disabled()"
+                (click)="applyPendingTimesToAllDates()"
+                title="Aplicar estos horarios a todas las fechas futuras ya cargadas"
+              >
+                Aplicar a las {{ futureScheduledDaysCount() }} {{ futureScheduledDaysCount() === 1 ? 'fecha' : 'fechas' }}
+              </button>
+            }
+            <button
+              type="button"
+              class="dts-clear-times-btn"
+              [disabled]="disabled()"
+              (click)="clearPendingTimes()"
+            >
+              Limpiar horarios
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <ng-content select="[schedulerMiddle]"></ng-content>
+
+  @if (displayedError()) {
+    <span class="dts-error">{{ displayedError() }}</span>
+  }
+
+  <div class="dts-days-container">
+    @if (groupedDates().length === 0) {
+      @if (emptyMessage()) {
+        <p class="dts-empty-hint">{{ emptyMessage() }}</p>
+      }
+    } @else {
+      @if (listHeading()) {
+        <span class="dts-list-heading">{{ listHeading() }} ({{ groupedDates().length }}):</span>
+      }
+      <div class="dts-days-grid">
+        @for (day of groupedDates(); track day.datePart) {
+          <div class="dts-day-card" [class.is-past-date]="day.isPast">
+            <div class="dts-day-head">
+              <div class="dts-day-title-wrap">
+                <span class="dts-day-label">{{ day.datePart | fecha: 'larga' }}</span>
+                @if (day.isPast) {
+                  <span class="dts-past-tag">Pasada</span>
+                }
+              </div>
+              <button
+                type="button"
+                class="dts-day-remove"
+                [disabled]="disabled()"
+                (click)="removeDay(day.datePart)"
+                title="Quitar esta fecha completa"
+                aria-label="Quitar esta fecha"
+              >
+                ✕
+              </button>
+            </div>
+
+            @if (allowTimes()) {
+              <div class="dts-day-times">
+                @for (slot of day.slots; track slot.key) {
+                  <span class="dts-day-time-pill" [class.is-untimed]="!slot.time">
+                    <span>{{ slot.time ? slot.time + ' hs' : 'Sin horario fijo' }}</span>
+                    <button
+                      type="button"
+                      class="dts-day-time-remove"
+                      [disabled]="disabled()"
+                      (click)="removeDate(slot.key)"
+                      [title]="slot.time ? 'Quitar este horario' : 'Quitar salida sin horario fijo'"
+                      [attr.aria-label]="slot.time ? 'Quitar horario' : 'Quitar salida sin horario fijo'"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                }
+
+                @if (!day.isPast) {
+                  <button
+                    type="button"
+                    class="dts-day-add-time"
+                    [class.is-open]="editingTimeDay() === day.datePart"
+                    [disabled]="disabled()"
+                    (click)="openInlineTimeForDay(day.datePart)"
+                  >
+                    {{ editingTimeDay() === day.datePart ? 'Listo' : '+ Horario' }}
+                  </button>
+                }
+              </div>
+
+              @if (!day.isPast && editingTimeDay() === day.datePart) {
+                <div class="dts-inline-editor">
+                  <div class="dts-inline-presets">
+                    @for (preset of quickTimePresets; track preset) {
+                      @if (!day.times.includes(preset)) {
+                        <button
+                          type="button"
+                          class="dts-preset-pill"
+                          [disabled]="disabled()"
+                          (click)="addTimeToDay(day.datePart, preset)"
+                        >
+                          + {{ preset }} hs
+                        </button>
+                      }
+                    }
+                  </div>
+                  <div class="dts-inline-custom">
+                    <input
+                      type="time"
+                      class="dts-input dts-datepicker-input dts-inline-time-input"
+                      [value]="inlineDayTimeInput()"
+                      [disabled]="disabled()"
+                      aria-label="Nuevo horario para esta fecha"
+                      (input)="inlineDayTimeInput.set($any($event.target).value)"
+                    />
+                    <button
+                      type="button"
+                      class="dts-add-time-btn dts-inline-save-btn"
+                      [disabled]="disabled() || !inlineDayTimeInput()"
+                      (click)="addTimeToDay(day.datePart)"
+                    >
+                      Agregar
+                    </button>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

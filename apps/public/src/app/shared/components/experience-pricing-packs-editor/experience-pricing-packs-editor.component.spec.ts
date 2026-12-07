@@ -87,8 +87,7 @@ describe('ExperiencePricingPacksEditorComponent', () => {
     expect(inputToday.value).toBe('');
   });
 
-  it('should advance visible weeks beyond 100 weeks to reveal distant dates in loadMoreDates', () => {
-    // 2027-01-01 and 2029-06-01 are ~126 weeks apart (> 100 weeks) and both in the future
+  it('should display all available future dates immediately without weekly pagination', () => {
     fixture.componentRef.setInput('availableDates', ['2027-01-01', '2029-06-01']);
     const testPack: ExperiencePricingPack = {
       id: 'pack-distant',
@@ -102,18 +101,7 @@ describe('ExperiencePricingPacksEditorComponent', () => {
     fixture.componentRef.setInput('packs', [testPack]);
     fixture.detectChanges();
 
-    expect(component.getVisibleWeeks('pack-distant')).toBe(1);
-    expect(component.hasMoreDatesForPack(testPack)).toBe(true);
-    expect(component.getVisibleDatesForPack(testPack)).toEqual(['2027-01-01']);
-
-    component.loadMoreDates('pack-distant');
-    expect(component.getVisibleWeeks('pack-distant')).toBeGreaterThan(100);
     expect(component.getVisibleDatesForPack(testPack)).toEqual(['2027-01-01', '2029-06-01']);
     expect(component.hasMoreDatesForPack(testPack)).toBe(false);
-
-    // Repeated call terminates without looping indefinitely when no dates remain
-    const weeksAfter = component.getVisibleWeeks('pack-distant');
-    component.loadMoreDates('pack-distant');
-    expect(component.getVisibleWeeks('pack-distant')).toBe(weeksAfter);
   });
 });

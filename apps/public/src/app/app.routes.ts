@@ -1,7 +1,6 @@
 import { EnvironmentInjector, inject, runInInjectionContext } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, GuardResult, Routes } from '@angular/router';
 import { firstValueFrom, isObservable } from 'rxjs';
-import { authGuard } from './core/guards/auth.guard';
 
 const resolveLazyGuard = async (
   loader: () => Promise<CanActivateFn>,
@@ -13,6 +12,9 @@ const resolveLazyGuard = async (
   const result = runInInjectionContext(injector, () => guard(route, state));
   return isObservable(result) ? firstValueFrom(result) : result;
 };
+
+const lazyAuthGuard: CanActivateFn = (route, state) =>
+  resolveLazyGuard(() => import('./core/guards/auth.guard').then((m) => m.authGuard), route, state);
 
 const lazyAdminGuard: CanActivateFn = (route, state) =>
   resolveLazyGuard(() => import('./core/guards/admin.guard').then((m) => m.adminGuard), route, state);
@@ -58,6 +60,200 @@ const isProviderHost =
 // ══════════════════════════════════════════════════════════════════════
 // 1. Rutas exclusivas de administración central (admin.experiencias.club)
 // ══════════════════════════════════════════════════════════════════════
+const adminChildRoutes: Routes = [
+  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+  {
+    path: 'dashboard',
+    title: 'Portal de Admin del Club de Experiencias',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-dashboard/admin-dashboard.component').then(
+        (m) => m.AdminDashboardComponent,
+      ),
+  },
+  {
+    path: 'socios',
+    title: 'Nómina de Socios - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-members/admin-members.component').then(
+        (m) => m.AdminMembersComponent,
+      ),
+  },
+  {
+    path: 'socios/:id/editar',
+    title: 'Editar Socio - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-members/admin-members.component').then(
+        (m) => m.AdminMembersComponent,
+      ),
+  },
+  {
+    path: 'socios/:id',
+    title: 'Ficha del Socio - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-members/admin-members.component').then(
+        (m) => m.AdminMembersComponent,
+      ),
+  },
+  {
+    path: 'comprobantes',
+    title: 'Portal de Admin del Club de Experiencias',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-receipts/admin-receipts.component').then(
+        (m) => m.AdminReceiptsComponent,
+      ),
+  },
+  {
+    path: 'prestadores',
+    title: 'Prestadores y Postulaciones - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-providers/admin-providers.component').then(
+        (m) => m.AdminProvidersComponent,
+      ),
+  },
+  {
+    path: 'prestadores/:slug/editar',
+    title: 'Editar Prestador - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-providers/admin-providers.component').then(
+        (m) => m.AdminProvidersComponent,
+      ),
+  },
+  {
+    path: 'prestadores/:slug',
+    title: 'Ficha del Prestador - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-providers/admin-providers.component').then(
+        (m) => m.AdminProvidersComponent,
+      ),
+  },
+  { path: 'propuestas', redirectTo: 'experiencias', pathMatch: 'full' },
+  { path: 'admin/experiencias/nueva', redirectTo: 'experiencias/nueva', pathMatch: 'full' },
+  { path: 'admin/experiencias/:slug', redirectTo: 'experiencias/:slug', pathMatch: 'full' },
+  { path: 'admin/experiencias', redirectTo: 'experiencias', pathMatch: 'full' },
+  { path: 'postulaciones', redirectTo: 'prestadores', pathMatch: 'full' },
+  {
+    path: 'experiencias/nueva',
+    title: 'Crear Nueva Experiencia - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
+        (m) => m.AdminExperiencesComponent,
+      ),
+  },
+  {
+    path: 'experiencias',
+    title: 'Portal de Admin del Club de Experiencias',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
+        (m) => m.AdminExperiencesComponent,
+      ),
+  },
+  {
+    path: 'experiencias/:slug/editar',
+    title: 'Editar Experiencia - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
+        (m) => m.AdminExperiencesComponent,
+      ),
+  },
+  {
+    path: 'experiencias/:slug',
+    title: 'Ficha de la Experiencia - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
+        (m) => m.AdminExperiencesComponent,
+      ),
+  },
+  {
+    path: 'ranking',
+    title: 'Ranking de Prestadores & Favoritos - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-ranking/admin-ranking.component').then(
+        (m) => m.AdminRankingComponent,
+      ),
+  },
+  {
+    path: 'descuentos',
+    title: 'Descuentos & Promociones - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-discounts/admin-discounts.component').then(
+        (m) => m.AdminDiscountsComponent,
+      ),
+  },
+  {
+    path: 'descuentos/nuevo',
+    title: 'Nuevo Descuento & Promoción - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
+        (m) => m.AdminDiscountEditorComponent,
+      ),
+  },
+  {
+    path: 'descuentos/:id/editar',
+    title: 'Editar Descuento - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
+        (m) => m.AdminDiscountEditorComponent,
+      ),
+  },
+  {
+    path: 'plenos',
+    title: 'Membresías Plenas - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-plenos/admin-plenos.component').then(
+        (m) => m.AdminPlenosComponent,
+      ),
+  },
+  {
+    path: 'fundadores',
+    title: 'Círculo de Fundadores - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-fundadores/admin-fundadores.component').then(
+        (m) => m.AdminFundadoresComponent,
+      ),
+  },
+  {
+    path: 'logs',
+    title: 'Registro de Actividad - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-logs/admin-logs.component').then(
+        (m) => m.AdminLogsComponent,
+      ),
+  },
+  {
+    path: 'logs/admins',
+    title: 'Logs de Administradores - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-logs/admin-logs.component').then(
+        (m) => m.AdminLogsComponent,
+      ),
+  },
+  {
+    path: 'logs/prestadores',
+    title: 'Logs de Prestadores - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-logs/admin-logs.component').then(
+        (m) => m.AdminLogsComponent,
+      ),
+  },
+  {
+    path: 'logs/socios',
+    title: 'Logs de Socios - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-logs/admin-logs.component').then(
+        (m) => m.AdminLogsComponent,
+      ),
+  },
+  {
+    path: 'configuracion',
+    title: 'Configuración General - Portal de Admin',
+    loadComponent: () =>
+      import('./features/admin-portal/admin-settings/admin-settings.component').then(
+        (m) => m.AdminSettingsComponent,
+      ),
+  },
+  { path: '**', redirectTo: 'dashboard' },
+];
+
 const adminRoutes: Routes = [
   {
     path: 'login',
@@ -74,219 +270,7 @@ const adminRoutes: Routes = [
     canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>
       import('./features/admin-portal/admin-panel.component').then((m) => m.AdminPanelComponent),
-    children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      {
-        path: 'dashboard',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-dashboard/admin-dashboard.component').then(
-            (m) => m.AdminDashboardComponent,
-          ),
-      },
-      {
-        path: 'socios',
-        title: 'Nómina de Socios - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'socios/:id/editar',
-        title: 'Editar Socio - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'socios/:id',
-        title: 'Ficha del Socio - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'comprobantes',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-receipts/admin-receipts.component').then(
-            (m) => m.AdminReceiptsComponent,
-          ),
-      },
-      {
-        path: 'prestadores',
-        title: 'Prestadores y Postulaciones - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'prestadores/:slug/editar',
-        title: 'Editar Prestador - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'prestadores/:slug',
-        title: 'Ficha del Prestador - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'propuestas',
-        redirectTo: 'experiencias',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias/nueva',
-        redirectTo: 'experiencias/nueva',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias/:slug',
-        redirectTo: 'experiencias/:slug',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias',
-        redirectTo: 'experiencias',
-        pathMatch: 'full',
-      },
-      {
-        path: 'postulaciones',
-        redirectTo: 'prestadores',
-        pathMatch: 'full',
-      },
-      {
-        path: 'experiencias/nueva',
-        title: 'Crear Nueva Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug/editar',
-        title: 'Editar Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug',
-        title: 'Ficha de la Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'ranking',
-        title: 'Ranking de Prestadores & Favoritos - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-ranking/admin-ranking.component').then(
-            (m) => m.AdminRankingComponent,
-          ),
-      },
-      {
-        path: 'descuentos',
-        title: 'Descuentos & Promociones - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discounts.component').then(
-            (m) => m.AdminDiscountsComponent,
-          ),
-      },
-      {
-        path: 'descuentos/nuevo',
-        title: 'Nuevo Descuento & Promoción - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
-            (m) => m.AdminDiscountEditorComponent,
-          ),
-      },
-      {
-        path: 'descuentos/:id/editar',
-        title: 'Editar Descuento - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
-            (m) => m.AdminDiscountEditorComponent,
-          ),
-      },
-      {
-        path: 'plenos',
-        title: 'Membresías Plenas - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-plenos/admin-plenos.component').then(
-            (m) => m.AdminPlenosComponent,
-          ),
-      },
-      {
-        path: 'fundadores',
-        title: 'Círculo de Fundadores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-fundadores/admin-fundadores.component').then(
-            (m) => m.AdminFundadoresComponent,
-          ),
-      },
-      {
-        path: 'logs',
-        title: 'Registro de Actividad - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/admins',
-        title: 'Logs de Administradores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/prestadores',
-        title: 'Logs de Prestadores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/socios',
-        title: 'Logs de Socios - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'configuracion',
-        title: 'Configuración General - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-settings/admin-settings.component').then(
-            (m) => m.AdminSettingsComponent,
-          ),
-      },
-      { path: '**', redirectTo: 'dashboard' },
-    ],
+    children: adminChildRoutes,
   },
   { path: '**', redirectTo: '' },
 ];
@@ -294,6 +278,64 @@ const adminRoutes: Routes = [
 // ══════════════════════════════════════════════════════════════════════
 // 2. Rutas exclusivas del portal de prestadores (prestadores.experiencias.club)
 // ══════════════════════════════════════════════════════════════════════
+const providerChildRoutes: Routes = [
+  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+  {
+    path: 'dashboard',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-dashboard/provider-dashboard.component').then(
+        (m) => m.ProviderDashboardComponent,
+      ),
+  },
+  {
+    path: 'experiencias',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-experiences/provider-experiences.component').then(
+        (m) => m.ProviderExperiencesComponent,
+      ),
+  },
+  {
+    path: 'experiencias/nueva',
+    title: 'Nueva Propuesta de Experiencia - Experiencias Club',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
+        (m) => m.ProviderExperienceFormComponent,
+      ),
+  },
+  {
+    path: 'experiencias/:id/editar',
+    title: 'Editar Experiencia - Experiencias Club',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
+        (m) => m.ProviderExperienceFormComponent,
+      ),
+  },
+  {
+    path: 'experiencias/:slug',
+    title: 'Ficha de Experiencia - Portal de Prestadores',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-experience-detail/provider-experience-detail.component').then(
+        (m) => m.ProviderExperienceDetailComponent,
+      ),
+  },
+  {
+    path: 'socios',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-members/provider-members.component').then(
+        (m) => m.ProviderMembersComponent,
+      ),
+  },
+  { path: 'comprobantes', redirectTo: 'socios', pathMatch: 'full' },
+  {
+    path: 'perfil',
+    loadComponent: () =>
+      import('./features/provider-panel/provider-profile/provider-profile.component').then(
+        (m) => m.ProviderProfileComponent,
+      ),
+  },
+  { path: '**', redirectTo: 'dashboard' },
+];
+
 const providerRoutes: Routes = [
   {
     path: 'login',
@@ -318,67 +360,7 @@ const providerRoutes: Routes = [
       import('./features/provider-panel/provider-panel.component').then(
         (m) => m.ProviderPanelComponent,
       ),
-    children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-dashboard/provider-dashboard.component').then(
-            (m) => m.ProviderDashboardComponent,
-          ),
-      },
-      {
-        path: 'experiencias',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experiences/provider-experiences.component').then(
-            (m) => m.ProviderExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/nueva',
-        title: 'Nueva Propuesta de Experiencia - Experiencias Club',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
-            (m) => m.ProviderExperienceFormComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:id/editar',
-        title: 'Editar Experiencia - Experiencias Club',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
-            (m) => m.ProviderExperienceFormComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug',
-        title: 'Ficha de Experiencia - Portal de Prestadores',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-detail/provider-experience-detail.component').then(
-            (m) => m.ProviderExperienceDetailComponent,
-          ),
-      },
-      {
-        path: 'socios',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-members/provider-members.component').then(
-            (m) => m.ProviderMembersComponent,
-          ),
-      },
-      {
-        path: 'comprobantes',
-        redirectTo: 'socios',
-        pathMatch: 'full',
-      },
-      {
-        path: 'perfil',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-profile/provider-profile.component').then(
-            (m) => m.ProviderProfileComponent,
-          ),
-      },
-      { path: '**', redirectTo: 'dashboard' },
-    ],
+    children: providerChildRoutes,
   },
   { path: '**', redirectTo: '' },
 ];
@@ -394,13 +376,13 @@ const publicRoutes: Routes = [
   },
   {
     path: 'perfil',
-    canActivate: [authGuard],
+    canActivate: [lazyAuthGuard],
     loadComponent: () =>
       import('./features/profile/profile.component').then((m) => m.ProfileComponent),
   },
   {
     path: 'perfil/actividades',
-    canActivate: [authGuard],
+    canActivate: [lazyAuthGuard],
     loadComponent: () =>
       import('./features/profile/activities-history/activities-history.component').then(
         (m) => m.ActivitiesHistoryComponent,
@@ -648,219 +630,7 @@ const publicRoutes: Routes = [
     canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>
       import('./features/admin-portal/admin-panel.component').then((m) => m.AdminPanelComponent),
-    children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      {
-        path: 'dashboard',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-dashboard/admin-dashboard.component').then(
-            (m) => m.AdminDashboardComponent,
-          ),
-      },
-      {
-        path: 'socios',
-        title: 'Nómina de Socios - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'socios/:id/editar',
-        title: 'Editar Socio - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'socios/:id',
-        title: 'Ficha del Socio - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-members/admin-members.component').then(
-            (m) => m.AdminMembersComponent,
-          ),
-      },
-      {
-        path: 'comprobantes',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-receipts/admin-receipts.component').then(
-            (m) => m.AdminReceiptsComponent,
-          ),
-      },
-      {
-        path: 'prestadores',
-        title: 'Prestadores y Postulaciones - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'prestadores/:slug/editar',
-        title: 'Editar Prestador - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'prestadores/:slug',
-        title: 'Ficha del Prestador - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-providers/admin-providers.component').then(
-            (m) => m.AdminProvidersComponent,
-          ),
-      },
-      {
-        path: 'propuestas',
-        redirectTo: 'experiencias',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias/nueva',
-        redirectTo: 'experiencias/nueva',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias/:slug',
-        redirectTo: 'experiencias/:slug',
-        pathMatch: 'full',
-      },
-      {
-        path: 'admin/experiencias',
-        redirectTo: 'experiencias',
-        pathMatch: 'full',
-      },
-      {
-        path: 'postulaciones',
-        redirectTo: 'prestadores',
-        pathMatch: 'full',
-      },
-      {
-        path: 'experiencias/nueva',
-        title: 'Crear Nueva Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias',
-        title: 'Portal de Admin del Club de Experiencias',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug/editar',
-        title: 'Editar Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug',
-        title: 'Ficha de la Experiencia - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
-            (m) => m.AdminExperiencesComponent,
-          ),
-      },
-      {
-        path: 'ranking',
-        title: 'Ranking de Prestadores & Favoritos - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-ranking/admin-ranking.component').then(
-            (m) => m.AdminRankingComponent,
-          ),
-      },
-      {
-        path: 'descuentos',
-        title: 'Descuentos & Promociones - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discounts.component').then(
-            (m) => m.AdminDiscountsComponent,
-          ),
-      },
-      {
-        path: 'descuentos/nuevo',
-        title: 'Nuevo Descuento & Promoción - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
-            (m) => m.AdminDiscountEditorComponent,
-          ),
-      },
-      {
-        path: 'descuentos/:id/editar',
-        title: 'Editar Descuento - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-discounts/admin-discount-editor.component').then(
-            (m) => m.AdminDiscountEditorComponent,
-          ),
-      },
-      {
-        path: 'plenos',
-        title: 'Membresías Plenas - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-plenos/admin-plenos.component').then(
-            (m) => m.AdminPlenosComponent,
-          ),
-      },
-      {
-        path: 'fundadores',
-        title: 'Círculo de Fundadores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-fundadores/admin-fundadores.component').then(
-            (m) => m.AdminFundadoresComponent,
-          ),
-      },
-      {
-        path: 'logs',
-        title: 'Registro de Actividad - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/admins',
-        title: 'Logs de Administradores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/prestadores',
-        title: 'Logs de Prestadores - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'logs/socios',
-        title: 'Logs de Socios - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-logs/admin-logs.component').then(
-            (m) => m.AdminLogsComponent,
-          ),
-      },
-      {
-        path: 'configuracion',
-        title: 'Configuración General - Portal de Admin',
-        loadComponent: () =>
-          import('./features/admin-portal/admin-settings/admin-settings.component').then(
-            (m) => m.AdminSettingsComponent,
-          ),
-      },
-      { path: '**', redirectTo: 'dashboard' },
-    ],
+    children: adminChildRoutes,
   },
 
   // ── Portal de Prestadores (Rutas securizadas bajo /prestadores/panel y login) ──
@@ -881,67 +651,7 @@ const publicRoutes: Routes = [
       import('./features/provider-panel/provider-panel.component').then(
         (m) => m.ProviderPanelComponent,
       ),
-    children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-dashboard/provider-dashboard.component').then(
-            (m) => m.ProviderDashboardComponent,
-          ),
-      },
-      {
-        path: 'experiencias',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experiences/provider-experiences.component').then(
-            (m) => m.ProviderExperiencesComponent,
-          ),
-      },
-      {
-        path: 'experiencias/nueva',
-        title: 'Nueva Propuesta de Experiencia - Experiencias Club',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
-            (m) => m.ProviderExperienceFormComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:id/editar',
-        title: 'Editar Experiencia - Experiencias Club',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-form/provider-experience-form.component').then(
-            (m) => m.ProviderExperienceFormComponent,
-          ),
-      },
-      {
-        path: 'experiencias/:slug',
-        title: 'Ficha de Experiencia - Portal de Prestadores',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-experience-detail/provider-experience-detail.component').then(
-            (m) => m.ProviderExperienceDetailComponent,
-          ),
-      },
-      {
-        path: 'socios',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-members/provider-members.component').then(
-            (m) => m.ProviderMembersComponent,
-          ),
-      },
-      {
-        path: 'comprobantes',
-        redirectTo: 'socios',
-        pathMatch: 'full',
-      },
-      {
-        path: 'perfil',
-        loadComponent: () =>
-          import('./features/provider-panel/provider-profile/provider-profile.component').then(
-            (m) => m.ProviderProfileComponent,
-          ),
-      },
-      { path: '**', redirectTo: 'dashboard' },
-    ],
+    children: providerChildRoutes,
   },
   {
     path: 'prestadores/dashboard',

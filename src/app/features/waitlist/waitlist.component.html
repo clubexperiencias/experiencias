@@ -495,7 +495,8 @@
           <div class="activity-content">
             <div class="activity-tag-row">
               <span class="activity-status" [class]="act.status">{{ act.status === 'completada' ? 'Completada' :
-                'Confirmada' }}</span>
+                act.status === 'confirmada' ? 'Confirmada' :
+                act.status === 'cancelada' ? 'Cancelada' : 'En Validación' }}</span>
               <span class="activity-region">{{ act.region }} ({{ act.altitude }})</span>
             </div>
 

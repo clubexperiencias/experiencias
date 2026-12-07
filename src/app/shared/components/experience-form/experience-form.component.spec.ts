@@ -765,16 +765,13 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.dates()).not.toContain('2020-01-01');
     });
 
-    it('should advance visibleFormWeeks past 100 weeks to reveal distant future dates in loadMoreFormDates', () => {
-      // 2026-01-01 and 2028-06-01 are ~126 weeks apart (exceeds the former 100-week limit)
+    it('should display all scheduled dates immediately without weekly pagination in the editor', () => {
       component.dates.set(['2026-01-01', '2028-06-01']);
-      expect(component.visibleFormWeeks()).toBe(1);
-      expect(component.visibleDates()).toEqual(['2026-01-01']);
-      expect(component.hasMoreFormDates()).toBe(true);
-
-      component.loadMoreFormDates();
-      expect(component.visibleFormWeeks()).toBeGreaterThan(100);
       expect(component.visibleDates()).toEqual(['2026-01-01', '2028-06-01']);
+      expect(component.groupedVisibleDates().map((d) => d.datePart)).toEqual([
+        '2026-01-01',
+        '2028-06-01',
+      ]);
       expect(component.hasMoreFormDates()).toBe(false);
     });
 
@@ -823,6 +820,28 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       });
 
       expect(component.dates()).toEqual(['2099-12-20 09:00', '2099-12-20 16:00']);
+    });
+
+    it('should group visible dates by day, add inline horarios replacing bare days, and apply pending times to all dates', () => {
+      component.dates.set(['2099-12-20', '2099-12-21']);
+      expect(component.groupedVisibleDates().length).toBe(2);
+
+      // Adding a time inline to a bare day replaces the untimed entry cleanly
+      component.addTimeToDay('2099-12-20', '10:00');
+      expect(component.dates()).toEqual(['2099-12-20 10:00', '2099-12-21']);
+
+      // Applying pending times to all scheduled days adds them across every unique day
+      component.pendingTimes.set(['16:00']);
+      component.applyPendingTimesToAllDates();
+      expect(component.dates()).toEqual([
+        '2099-12-20 10:00',
+        '2099-12-20 16:00',
+        '2099-12-21 16:00',
+      ]);
+
+      // Removing a whole day removes all its time slots
+      component.removeDay('2099-12-20');
+      expect(component.dates()).toEqual(['2099-12-21 16:00']);
     });
   });
 
@@ -906,9 +925,16 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.datesOnRequest()).toBe(false);
       expect(component.blockBookingWithoutDates()).toBe(true);
 
+      component.dateTimeScheduler?.newDate.set('2099-12-20');
+      component.dateTimeScheduler?.pendingTimes.set(['09:00']);
+      component.dateTimeScheduler?.internalError.set('Error temporal');
+
       component.resetForm();
       expect(component.datesOnRequest()).toBe(true);
       expect(component.blockBookingWithoutDates()).toBe(false);
+      expect(component.dateTimeScheduler?.newDate()).toBe('');
+      expect(component.dateTimeScheduler?.pendingTimes()).toEqual([]);
+      expect(component.dateTimeScheduler?.internalError()).toBeNull();
     });
   });
 });

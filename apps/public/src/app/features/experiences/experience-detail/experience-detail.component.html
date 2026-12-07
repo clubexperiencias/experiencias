@@ -155,22 +155,37 @@
         </div>
 
         <!-- ═══════════════ CARD: PRÓXIMAS SALIDAS PROGRAMADAS ═══════════════ -->
-        @if (upcomingDates().length > 0) {
+        @if (upcomingDayGroups().length > 0) {
         <div class="exp-detail-section-card">
           <div class="card-inner-header">
             <span class="section-kicker">CALENDARIO DE SALIDAS</span>
             <h2 class="card-heading">Próximas Fechas Disponibles</h2>
             <p class="card-subheading">
-              Cupos limitados por salida para preservar el impacto ambiental y garantizar la
-              mejor atención.
+              Elegí una fecha para ir directo a reservar. Cupos limitados por salida para preservar
+              el impacto ambiental y garantizar la mejor atención.
             </p>
           </div>
 
           <div class="dates-chips-grid">
-            @for (d of upcomingDates(); track d) {
-            <div class="date-chip-item">
-              <span class="date-chip-text">{{ d | fecha: 'larga' }}</span>
-            </div>
+            @for (day of upcomingDayGroups(); track day.datePart) {
+            <a
+              class="date-chip-item date-chip-link"
+              [routerLink]="paymentRoute()"
+              [queryParams]="{ date: day.targetDateParam }"
+              [attr.aria-label]="'Reservar para el ' + (day.datePart | fecha: 'larga')"
+            >
+              <span class="date-chip-main">
+                <span class="date-chip-text">{{ day.datePart | fecha: 'larga' }}</span>
+                @if (day.times.length > 0) {
+                  <span class="date-chip-times">
+                    @for (t of day.times; track t) {
+                      <span class="date-chip-time-badge">{{ t }} hs</span>
+                    }
+                  </span>
+                }
+              </span>
+              <span class="date-chip-arrow" aria-hidden="true">→</span>
+            </a>
             }
           </div>
         </div>

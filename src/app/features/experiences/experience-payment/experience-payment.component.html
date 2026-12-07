@@ -186,26 +186,32 @@
                 <fieldset class="pay-fieldset">
                   <legend class="pay-label">Fecha de salida</legend>
                   <div class="pay-date-grid">
-                    @for (option of visibleDateOptions(); track option.date) {
+                    @for (day of visibleDayOptions(); track day.datePart) {
                     <button type="button" class="pay-date-tile"
-                      [class.is-selected]="form.controls.date.value === option.date" [disabled]="option.available === 0"
-                      [attr.aria-pressed]="form.controls.date.value === option.date" (click)="selectDate(option.date)">
-                      <span class="pay-date-day">{{ option.datePart | fecha }}</span>
-                      @if (option.timePart) {
-                      <span class="pay-date-time">{{ option.timePart }} hs</span>
+                      [class.is-selected]="selectedDayPart() === day.datePart" [disabled]="day.isSoldOut"
+                      [attr.aria-pressed]="selectedDayPart() === day.datePart" (click)="selectDay(day.datePart)">
+                      <span class="pay-date-day">{{ day.datePart | fecha }}</span>
+                      @if (day.hasTimes) {
+                        <span class="pay-date-time">
+                          @if (day.timedSlots.length === 1) {
+                            {{ day.timedSlots[0].timePart }} hs
+                          } @else {
+                            {{ day.availableTimedCount > 0 ? day.availableTimedCount : day.timedSlots.length }} horarios
+                          }
+                        </span>
                       }
                       <span class="pay-date-seats">
-                        @if (option.available === 0) {
+                        @if (day.isSoldOut) {
                         Sin cupo
-                        } @else if (option.isUnlimited) {
+                        } @else if (day.isUnlimited) {
                         Cupos disponibles
-                        } @else if (option.isLowAvailability) {
-                        ¡Últimos {{ option.available }} lugares!
+                        } @else if (day.isLowAvailability) {
+                        ¡Últimos {{ day.totalAvailable }} lugares!
                         } @else {
-                        {{ option.available }} lugares
+                        {{ day.totalAvailable }} lugares
                         }
                       </span>
-                      @if (getDatePromoLabel(option.date); as promoLabel) {
+                      @if (getDatePromoLabel(day.datePart); as promoLabel) {
                       <span class="pay-date-promo-tag">{{ promoLabel }}</span>
                       }
                     </button>
@@ -282,6 +288,45 @@
                   <p class="pay-error">Elegí una fecha.</p>
                   }
                 </fieldset>
+
+                @if (selectedDayTimedSlots().length > 0) {
+                <div class="pay-time-subbox" role="region" aria-labelledby="step-1-5-title">
+                  <div class="pay-substep-head">
+                    <span class="pay-substep-index" aria-hidden="true">1.5</span>
+                    <div class="pay-substep-titles">
+                      <h3 id="step-1-5-title" class="pay-substep-title">Horario de salida</h3>
+                      <span class="pay-substep-date">{{ selectedDayPart() | fecha: 'larga' }}</span>
+                    </div>
+                  </div>
+                  <div class="pay-time-grid">
+                    @for (slot of selectedDayTimedSlots(); track slot.date) {
+                    <button
+                      type="button"
+                      class="pay-time-tile"
+                      [class.is-selected]="form.controls.date.value === slot.date"
+                      [disabled]="slot.available === 0"
+                      [attr.aria-pressed]="form.controls.date.value === slot.date"
+                      (click)="selectDate(slot.date)"
+                    >
+                      <span class="pay-time-slot-hour">
+                        {{ slot.timePart ? slot.timePart + ' hs' : 'Sin horario fijo' }}
+                      </span>
+                      <span class="pay-time-slot-seats">
+                        @if (slot.available === 0) {
+                          Sin cupo
+                        } @else if (slot.isUnlimited) {
+                          Cupos disponibles
+                        } @else if (slot.isLowAvailability) {
+                          ¡Últimos {{ slot.available }} lugares!
+                        } @else {
+                          {{ slot.available }} lugares
+                        }
+                      </span>
+                    </button>
+                    }
+                  </div>
+                </div>
+                }
                 }
 
                 @if (availablePacksForSelectedDate().length > 0) {

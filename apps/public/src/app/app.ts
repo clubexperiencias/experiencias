@@ -1,9 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EnvironmentInjector, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Meta, Title } from '@angular/platform-browser';
 import { filter } from 'rxjs';
-import { NewsletterService } from './core/services/newsletter.service';
-import { GoogleOneTapService } from './core/services/google-one-tap.service';
 
 const DEFAULT_PAGE_METADATA = {
   section: 'Expediciones privadas en Catamarca',
@@ -24,13 +22,18 @@ export class App {
   private readonly router = inject(Router);
   private readonly meta = inject(Meta);
   private readonly pageTitle = inject(Title);
-  private readonly newsletter = inject(NewsletterService);
-  private readonly googleOneTap = inject(GoogleOneTapService);
+  private readonly envInjector = inject(EnvironmentInjector);
+  private readonly destroyRef = inject(DestroyRef);
+  private isDestroyed = false;
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+    });
+
     if (typeof window !== 'undefined') {
-      this.handleAuthRedirectReturn();
-      void this.googleOneTap.initializeOneTap();
+      void this.handleAuthRedirectReturn();
+      void this.initializeGoogleOneTap();
     }
 
     this.router.events
@@ -40,7 +43,7 @@ export class App {
           window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
           document.body.scrollTop = 0;
           document.documentElement.scrollTop = 0;
-          void this.googleOneTap.initializeOneTap();
+          void this.initializeGoogleOneTap();
         }
         this.updatePageMetadata(event.urlAfterRedirects);
       });
@@ -94,21 +97,34 @@ export class App {
     }
   }
 
-  private handleAuthRedirectReturn(): void {
-    if (typeof window === 'undefined') return;
-    // No redirigir en el inicio de la app antes de confirmar el estado autenticado
-    void this.newsletter
-      .isAuthenticated()
-      .then((authenticated) => {
-        if (authenticated) {
-          this.newsletter.checkAndNavigateReturnUrl();
-        } else {
-          this.newsletter.clearAuthReturnUrl();
-        }
-      })
-      .catch(() => {
-        this.newsletter.clearAuthReturnUrl();
-      });
+  private async initializeGoogleOneTap(): Promise<void> {
+    if (typeof window === 'undefined' || this.isDestroyed) return;
+    try {
+      const { GoogleOneTapService } = await import('./core/services/google-one-tap.service');
+      if (this.isDestroyed) return;
+      await this.envInjector.get(GoogleOneTapService).initializeOneTap();
+    } catch {
+      // Ignore lazy-load failures during test teardown or offline boot
+    }
+  }
+
+  private async handleAuthRedirectReturn(): Promise<void> {
+    if (typeof window === 'undefined' || this.isDestroyed) return;
+    try {
+      const { NewsletterService } = await import('./core/services/newsletter.service');
+      if (this.isDestroyed) return;
+      const newsletter = this.envInjector.get(NewsletterService);
+      // No redirigir en el inicio de la app antes de confirmar el estado autenticado
+      const authenticated = await newsletter.isAuthenticated();
+      if (this.isDestroyed) return;
+      if (authenticated) {
+        newsletter.checkAndNavigateReturnUrl();
+      } else {
+        newsletter.clearAuthReturnUrl();
+      }
+    } catch {
+      // Ignore auth check failures during teardown or offline boot
+    }
   }
 
   private updatePageMetadata(url: string): void {

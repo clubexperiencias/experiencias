@@ -19,12 +19,11 @@ import { ProviderStoreService } from '../../../core/services/provider-store.serv
 import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SUPABASE_CLIENT, isSupabaseConfigured } from '../../../core/supabase/supabase.client';
-import { FechaPipe } from '../../../shared/pipes/format.pipes';
 import {
-  combineDateAndTime,
   getLocalTodayIso,
   isValidDateOrDateTimeKey,
 } from '../../../shared/utils/date.util';
+import { DateTimeSchedulerComponent } from '../../../shared/components/date-time-scheduler/date-time-scheduler.component';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProviderUser } from '../../../core/models/bank-transfer.model';
@@ -84,7 +83,7 @@ const DEFAULT_REQ_FORM = {
 @Component({
   selector: 'app-provider-experience-proposal-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, FechaPipe],
+  imports: [CommonModule, FormsModule, MatIconModule, RouterLink, DateTimeSchedulerComponent],
   templateUrl: './provider-experience-proposal-modal.component.html',
   styleUrl: './provider-experience-proposal-modal.component.css',
 })
@@ -416,9 +415,6 @@ export class ProviderExperienceProposalModalComponent {
   readonly todayIso = getLocalTodayIso();
   readonly isDateFlexible = signal<boolean>(true);
   readonly scheduledDates = signal<string[]>([]);
-  readonly newScheduledDate = signal<string>('');
-  readonly newScheduledTime = signal<string>('');
-  readonly scheduledDateError = signal<string | null>(null);
 
   readonly Math = Math;
 
@@ -851,33 +847,8 @@ export class ProviderExperienceProposalModalComponent {
     this.saveDraft();
   }
 
-  onScheduledDatePicked(val: string): void {
-    this.newScheduledDate.set(val);
-    this.scheduledDateError.set(null);
-  }
-
-  addScheduledDate(): void {
-    const val = this.newScheduledDate();
-    if (!val) return;
-    if (val < this.todayIso) {
-      this.scheduledDateError.set('La fecha debe ser futura.');
-      return;
-    }
-    const slotKey = combineDateAndTime(val, this.newScheduledTime());
-    if (this.scheduledDates().includes(slotKey)) {
-      this.scheduledDateError.set('Esta fecha y horario ya están cargados.');
-      return;
-    }
-    this.scheduledDates.update((dates) => [...dates, slotKey].sort());
-    this.newScheduledDate.set('');
-    this.newScheduledTime.set('');
-    this.scheduledDateError.set(null);
-    this.formValidationError.set(null);
-    this.syncDatesForm();
-  }
-
-  removeScheduledDate(dateToRemove: string): void {
-    this.scheduledDates.update((dates) => dates.filter((d) => d !== dateToRemove));
+  onScheduledDatesChange(nextDates: string[]): void {
+    this.scheduledDates.set(nextDates);
     this.syncDatesForm();
   }
 

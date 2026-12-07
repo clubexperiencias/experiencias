@@ -1,15 +1,11 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ExperiencePricingPack,
   PRICING_WEEKDAY_OPTIONS,
 } from '../../../core/models/experience.model';
 import { ArsPipe } from '../../pipes/format.pipes';
-import {
-  advanceVisibleWeeks,
-  computeWeekCutoffIso,
-  getLocalTodayIso,
-} from '../../utils/date.util';
+import { getLocalTodayIso } from '../../utils/date.util';
 
 @Component({
   selector: 'app-experience-pricing-packs-editor',
@@ -165,16 +161,6 @@ import {
                             (click)="toggleSpecificDate(pack.id, d)"
                           >
                             {{ formatShortDate(d) }}
-                          </button>
-                        }
-                        @if (hasMoreDatesForPack(pack)) {
-                          <button
-                            type="button"
-                            class="load-more-dates-btn"
-                            (click)="loadMoreDates(pack.id)"
-                            title="Cargar fechas de la siguiente semana"
-                          >
-                            + Cargar más (+1 semana)
                           </button>
                         }
                       </div>
@@ -460,29 +446,6 @@ import {
         transition: all 0.15s ease;
       }
 
-      .load-more-dates-btn {
-        height: 32px;
-        box-sizing: border-box;
-        padding: 0 0.75rem;
-        font-size: 0.74rem;
-        font-weight: 700;
-        background: rgba(56, 189, 248, 0.12);
-        border: 1px dashed rgba(56, 189, 248, 0.45);
-        color: #38bdf8;
-        border-radius: 2px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.15s ease;
-      }
-
-      .load-more-dates-btn:hover {
-        background: rgba(56, 189, 248, 0.22);
-        border-color: #38bdf8;
-        color: #ffffff;
-      }
-
       .selected-date-pill {
         display: inline-flex;
         align-items: center;
@@ -536,40 +499,12 @@ export class ExperiencePricingPacksEditorComponent {
   readonly todayIso = getLocalTodayIso();
   readonly weekdayOptions = PRICING_WEEKDAY_OPTIONS;
 
-  readonly visibleWeeksByPack = signal<Record<string, number>>({});
-
-  getVisibleWeeks(packId: string): number {
-    return this.visibleWeeksByPack()[packId] ?? 1;
+  getVisibleDatesForPack(_pack?: ExperiencePricingPack): string[] {
+    return this.sanitizedAvailableDates();
   }
 
-  loadMoreDates(packId: string): void {
-    const all = this.sanitizedAvailableDates();
-    if (all.length === 0) return;
-    const nextWeeks = advanceVisibleWeeks(all, this.getVisibleWeeks(packId));
-
-    this.visibleWeeksByPack.update((prev) => ({
-      ...prev,
-      [packId]: nextWeeks,
-    }));
-  }
-
-  getVisibleDatesForPack(pack: ExperiencePricingPack): string[] {
-    const all = this.sanitizedAvailableDates();
-    if (all.length === 0) return [];
-
-    const firstDateStr = all[0];
-    const weeks = this.getVisibleWeeks(pack.id);
-    const cutoffIso = computeWeekCutoffIso(firstDateStr, weeks);
-
-    const selectedDates = pack.validDates || [];
-    return all.filter((d) => d < cutoffIso || selectedDates.includes(d));
-  }
-
-  hasMoreDatesForPack(pack: ExperiencePricingPack): boolean {
-    const all = this.sanitizedAvailableDates();
-    if (all.length === 0) return false;
-    const visible = this.getVisibleDatesForPack(pack);
-    return visible.length < all.length;
+  hasMoreDatesForPack(_pack?: ExperiencePricingPack): boolean {
+    return false;
   }
 
   readonly sanitizedAvailableDates = computed(() => {

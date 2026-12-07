@@ -64,19 +64,19 @@
 
 .activity-status.completada,
 .activity-status.confirmada {
-  color: #ffffff;
+  color: var(--color-gold);
   background: transparent;
   border: none;
 }
 
 .activity-status.pendiente_pago {
-  color: #fb923c;
+  color: #fcd34d;
   background: transparent;
   border: none;
 }
 
 .activity-status.cancelada {
-  color: #f87171;
+  color: rgba(255, 255, 255, 0.72);
   background: transparent;
   border: none;
 }
