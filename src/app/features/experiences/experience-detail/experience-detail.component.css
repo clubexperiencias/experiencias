@@ -448,20 +448,6 @@
   color: #ffffff;
 }
 
-.date-chip-arrow {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #ffffff;
-  opacity: 0.72;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.date-chip-link:hover .date-chip-arrow,
-.date-chip-link:focus-visible .date-chip-arrow {
-  opacity: 1;
-  transform: translateX(3px);
-}
-
 .date-chip-icon {
   font-size: 18px;
   width: 18px;

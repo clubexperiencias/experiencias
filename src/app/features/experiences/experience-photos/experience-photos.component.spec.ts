@@ -177,22 +177,22 @@ describe('ExperiencePhotosComponent (/experiencias/:slug/fotos)', () => {
       expect(component.getPhotoDisplayTitle(photo)).toBe('testeando');
     });
 
-    it('should return Sin título when photo has auto-generated title and no custom caption', () => {
+    it('should return empty string when photo has auto-generated title and no custom caption', () => {
       const photo: ExperienceAlbumPhoto = {
         id: 'p2',
         url: 'https://example.com/p2.jpg',
         title: 'Travesía en Kayak - Destacada 2',
       };
-      expect(component.getPhotoDisplayTitle(photo)).toBe('Sin título');
+      expect(component.getPhotoDisplayTitle(photo)).toBe('');
     });
 
-    it('should return Sin título when photo has no title or caption', () => {
+    it('should return empty string when photo has no title or caption', () => {
       const photo: ExperienceAlbumPhoto = {
         id: 'p3',
         url: 'https://example.com/p3.jpg',
       };
-      expect(component.getPhotoDisplayTitle(photo)).toBe('Sin título');
-      expect(component.getPhotoDisplayTitle(null)).toBe('Sin título');
+      expect(component.getPhotoDisplayTitle(photo)).toBe('');
+      expect(component.getPhotoDisplayTitle(null)).toBe('');
     });
 
     it('should return custom title when user entered a specific title', () => {

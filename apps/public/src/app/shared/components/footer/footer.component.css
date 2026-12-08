@@ -9,29 +9,22 @@
 }
 
 /* ==========================================================================
-   Franja Negra (#000000) • Sesión, Membresía y Cerrar Sesión
+   Franja Negra (#000000) • CTA Directo a Experiencias (Desktop y Mobile)
    ========================================================================== */
-.footer-session-bar {
+.footer-cta-bar {
   position: relative;
   z-index: 10;
   width: 100%;
   background: #000000;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.3);
-  padding: 0.65rem 2.2rem;
+  padding: 0.72rem 2.2rem;
   box-sizing: border-box;
   color: #ffffff;
 }
 
-/* Ocultar barra negra de sesión en desktop */
-@media (min-width: 769px) {
-  .footer-session-bar {
-    display: none !important;
-  }
-}
-
-.footer-session-container {
+.footer-cta-container {
   width: 100%;
   max-width: 100%;
   margin: 0;
@@ -40,88 +33,73 @@
   justify-content: space-between;
   gap: 1rem;
   font-family: var(--font-sans);
-  font-size: 0.82rem;
   box-sizing: border-box;
 }
 
-.session-action-col {
-  display: inline-flex;
+.footer-cta-copy {
+  display: flex;
   align-items: center;
-  justify-content: flex-start;
-  flex: 1;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.session-tier-col {
+.footer-cta-kicker {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  flex: 1;
-  text-align: center;
+  padding: 0.24rem 0.6rem;
+  background: rgba(255, 204, 0, 0.16);
+  border: 1px solid rgba(255, 204, 0, 0.5);
+  border-radius: 2px;
+  color: #ffcc00;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.session-user-col {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.35rem;
-  flex: 1;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.session-label {
-  color: rgba(255, 255, 255, 0.65);
-  font-weight: 500;
-}
-
-.session-value {
+.footer-cta-text {
   color: #ffffff;
-  font-weight: 700;
+  font-size: 0.86rem;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
-.session-action-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.footer-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: #80b3ff;
+  border: 1px solid #000000;
   color: #ffffff;
-  padding: 0.28rem 0.85rem;
-  font-size: 0.74rem;
-  font-weight: 700;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.68rem;
+  font-weight: 800;
   font-family: var(--font-sans);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   border-radius: 2px;
   cursor: pointer;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  line-height: 1;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  line-height: 1.2;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.session-action-btn.logout-action {
-  background: #000000;
+.footer-cta-btn:hover {
+  background: #99c2ff;
   border-color: #000000;
   color: #ffffff;
-}
-
-.session-action-btn.logout-action:hover {
-  background: #1f1f1f;
-  border-color: #1f1f1f;
-  color: #ffffff;
-}
-
-.session-action-btn:hover {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
   transform: translateY(-1px);
 }
 
-.session-action-btn:active {
+.footer-cta-btn:active {
   transform: translateY(0);
 }
 
@@ -250,6 +228,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 28px;
+  box-sizing: border-box;
   color: #000000 !important;
   text-decoration: none !important;
   font-weight: 500;
@@ -316,49 +296,38 @@
 
 /* Adaptación responsive en pantallas móviles */
 @media (max-width: 768px) {
-  .footer-session-bar {
-    padding: 0.65rem 1.4rem;
+  .footer-cta-bar {
+    padding: 0.75rem 1.2rem;
   }
 
-  .footer-session-container {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      'action tier'
-      'action user';
-    align-items: center;
-    gap: 0.2rem 0.85rem;
+  .footer-cta-container {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    text-align: center;
   }
 
-  .footer-session-container.no-session {
-    display: flex;
-    justify-content: space-between;
+  .footer-cta-copy {
+    flex-direction: column;
+    gap: 0.35rem;
     align-items: center;
   }
 
-  .session-action-col {
-    grid-area: action;
-    justify-content: flex-start;
+  .footer-cta-kicker {
+    display: none;
   }
 
-  .session-tier-col {
-    grid-area: tier;
-    justify-content: flex-end;
-    text-align: right;
-    font-size: 0.78rem;
+  .footer-cta-text {
+    font-size: 0.82rem;
+    line-height: 1.35;
   }
 
-  .session-user-col {
-    grid-area: user;
-    justify-content: flex-end;
-    text-align: right;
-    font-size: 0.76rem;
-  }
-
-  .session-action-btn {
-    padding: 0.35rem 0.75rem;
-    font-size: 0.7rem;
+  .footer-cta-btn {
+    width: 100%;
+    min-height: 34px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.68rem;
+    box-sizing: border-box;
   }
 
   .bottom-footer {
@@ -378,33 +347,41 @@
 
   .footer-links {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 0.55rem 0.75rem;
     width: 100%;
   }
 
   .footer-faq-link {
-    display: none !important;
+    order: 1;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .footer-provider-link {
-    order: 1;
+    order: 2;
     padding-left: 0;
     padding-right: 0;
     margin: 0;
   }
 
   .social-ig-link {
-    order: 2;
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
     margin: 0;
   }
 
   .footer-become-provider-btn {
-    order: 3;
+    order: 4;
     flex-basis: 100%;
-    margin-top: 0.4rem;
+    margin-top: 0.1rem;
     width: 100%;
+    min-height: 34px;
     text-align: center;
     padding: 0.45rem 0.75rem;
+    box-sizing: border-box;
   }
 }

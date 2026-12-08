@@ -118,47 +118,14 @@ describe('MembersComponent (/socios)', () => {
     }
   });
 
-  describe('construction notice toast', () => {
-    it('should show the construction notice toast after init delay and auto-dismiss after 7 seconds', () => {
-      vi.useFakeTimers();
-      try {
-        component.triggerConstructionNotice();
-        expect(component.showConstructionNotice()).toBe(false);
+  it('should show empty-state card explaining no Pleno/Fundador testimonials exist yet and omit construction notice', () => {
+    featuredSignal.set([]);
+    fixture.detectChanges();
 
-        vi.advanceTimersByTime(70);
-        fixture.detectChanges();
-        expect(component.showConstructionNotice()).toBe(true);
-
-        const toast = fixture.nativeElement.querySelector('.is-construction-toast');
-        expect(toast).toBeTruthy();
-        expect(toast.textContent).toContain('¡Plataforma en Construcción!');
-        expect(toast.textContent).toContain(
-          'Estamos en plena etapa de desarrollo: las reseñas y vivencias de socios mostradas son a modo de demo.',
-        );
-
-        vi.advanceTimersByTime(7000);
-        fixture.detectChanges();
-        expect(component.showConstructionNotice()).toBe(false);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('should dismiss the notice immediately when dismissConstructionNotice is called', () => {
-      vi.useFakeTimers();
-      try {
-        component.triggerConstructionNotice();
-        vi.advanceTimersByTime(70);
-        fixture.detectChanges();
-        expect(component.showConstructionNotice()).toBe(true);
-
-        component.dismissConstructionNotice();
-        fixture.detectChanges();
-        expect(component.showConstructionNotice()).toBe(false);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
+    const emptyCard = fixture.nativeElement.querySelector('.showcase-add-card');
+    expect(emptyCard).toBeTruthy();
+    expect(emptyCard.textContent).toContain('Aún no hay testimonios de Socios Plenos ni Fundadores');
+    expect(fixture.nativeElement.querySelector('.is-construction-toast')).toBeFalsy();
   });
 
   it('should render the loader and skeleton preview in Experiencias en Primera Persona while loading', () => {

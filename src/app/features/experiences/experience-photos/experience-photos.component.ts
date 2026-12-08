@@ -319,7 +319,7 @@ export class ExperiencePhotosComponent {
 
   // ═══════════════ LIGHTBOX METHODS ═══════════════
   getPhotoDisplayTitle(photo?: ExperienceAlbumPhoto | null): string {
-    if (!photo) return 'Sin título';
+    if (!photo) return '';
 
     const caption = photo.caption?.trim();
     const title = photo.title?.trim();
@@ -357,7 +357,7 @@ export class ExperiencePhotosComponent {
       return title;
     }
 
-    return 'Sin título';
+    return '';
   }
 
   openLightbox(photo: ExperienceAlbumPhoto): void {

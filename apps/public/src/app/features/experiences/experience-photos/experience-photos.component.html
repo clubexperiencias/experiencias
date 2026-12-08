@@ -120,7 +120,7 @@
                   </span>
                   <div class="media-overlay-info">
                     <span class="media-caption-kicker"
-                      >Club de Experiencias · {{ experience.region }}</span
+                      >EXPERIENCIAS.CLUB · {{ experience.region }}</span
                     >
                     <h2 class="media-caption-title">{{ cover.title || experience.title }}</h2>
                     <p class="media-caption-desc">{{ cover.caption || experience.tagline }}</p>
@@ -135,6 +135,7 @@
             <section class="section-block">
               <div class="photos-grid photos-grid-2cols">
                 @for (photo of featuredPhotos(); track photo.id; let idx = $index) {
+                  @let photoTitle = getPhotoDisplayTitle(photo);
                   <article
                     class="photo-card-item"
                     (click)="openLightbox(photo)"
@@ -146,7 +147,7 @@
                     <div class="photo-card-media">
                       <img
                         [src]="photo.url"
-                        [alt]="getPhotoDisplayTitle(photo)"
+                        [alt]="photoTitle || experience.title || 'Foto destacada'"
                         class="gallery-thumb-img"
                         loading="lazy"
                       />
@@ -154,11 +155,13 @@
                         DESTACADA
                       </span>
                     </div>
-                    <div class="photo-card-body">
-                      <h3 class="photo-item-title">
-                        {{ getPhotoDisplayTitle(photo) }}
-                      </h3>
-                    </div>
+                    @if (photoTitle) {
+                      <div class="photo-card-body">
+                        <h3 class="photo-item-title">
+                          {{ photoTitle }}
+                        </h3>
+                      </div>
+                    }
                   </article>
                 }
               </div>
@@ -170,6 +173,7 @@
             <section class="section-block">
               <div class="photos-grid photos-grid-3cols">
                 @for (photo of galleryPhotos(); track photo.id; let idx = $index) {
+                  @let photoTitle = getPhotoDisplayTitle(photo);
                   <article
                     class="photo-card-item gallery-small-card"
                     (click)="openLightbox(photo)"
@@ -181,15 +185,17 @@
                     <div class="photo-card-media small-thumb">
                       <img
                         [src]="photo.url"
-                        [alt]="getPhotoDisplayTitle(photo)"
+                        [alt]="photoTitle || experience.title || 'Foto de la galería'"
                         class="gallery-thumb-img"
                         loading="lazy"
                       />
                       <span class="photo-tag tag-galeria">GALERÍA</span>
                     </div>
-                    <div class="photo-card-body">
-                      <h4 class="photo-item-title-sm">{{ getPhotoDisplayTitle(photo) }}</h4>
-                    </div>
+                    @if (photoTitle) {
+                      <div class="photo-card-body">
+                        <h4 class="photo-item-title-sm">{{ photoTitle }}</h4>
+                      </div>
+                    }
                   </article>
                 }
               </div>
@@ -207,7 +213,7 @@
                     <span class="usd-price">o ${{ experience.priceUsd }} USD</span>
                   }
                 </div>
-                <span class="price-note">Prioridad para socios de nuestro Club de Experiencias</span>
+                <span class="price-note">Prioridad para socios de EXPERIENCIAS.CLUB</span>
               </div>
 
               <div class="action-btns-group">
@@ -309,9 +315,11 @@
               </span>
             </div>
 
-            <h4 class="lightbox-photo-title">
-              {{ getPhotoDisplayTitle(activePhoto) }}
-            </h4>
+            @if (getPhotoDisplayTitle(activePhoto); as activeTitle) {
+              <h4 class="lightbox-photo-title">
+                {{ activeTitle }}
+              </h4>
+            }
 
             @if (activePhoto.caption) {
               <p class="lightbox-photo-desc">{{ activePhoto.caption }}</p>

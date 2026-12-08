@@ -414,14 +414,14 @@ export class WaitlistComponent implements OnInit {
   shareWhatsApp(): void {
     const url = location.href;
     const text = encodeURIComponent(
-      `Conocé el Club de Experiencias: expediciones andinas y travesías náuticas en Catamarca. Sumate y descubrí tu próxima experiencia: ${url}`,
+      `Conocé EXPERIENCIAS.CLUB: expediciones andinas y travesías náuticas en Catamarca. Sumate y descubrí tu próxima experiencia: ${url}`,
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   }
 
   shareX(): void {
     const text = encodeURIComponent(
-      'Club de Experiencias: expediciones andinas y travesías náuticas en Catamarca.',
+      'EXPERIENCIAS.CLUB: expediciones andinas y travesías náuticas en Catamarca.',
     );
     const url = encodeURIComponent(location.href);
     window.open(`https://x.com/intent/tweet?text=${text}&url=${url}`, '_blank');

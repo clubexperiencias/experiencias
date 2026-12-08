@@ -1,34 +1,14 @@
-<!-- Franja Negra pegada al Footer con Información de Sesión y Membresía -->
-@if (!shouldHideSessionBar) {
-<aside class="footer-session-bar" aria-label="Información de sesión y membresía">
-  <div class="footer-session-container" [class.no-session]="!newsletter.isSubscribed()">
-    <div class="session-action-col">
-      @if (newsletter.isSubscribed()) {
-      <button type="button" class="session-action-btn logout-action logout-btn" (click)="logout()"
-        title="Cerrar sesión activa">
-        Cerrar Sesión
-      </button>
-      } @else {
-      <a routerLink="/ingresar" class="session-action-btn login-action" title="Iniciar sesión con tu cuenta">
-        Iniciar Sesión
-      </a>
-      }
+<!-- Franja Negra pegada al Footer: CTA Directo a Experiencias (Desktop y Mobile) -->
+@if (!shouldHideExperiencesBar) {
+<aside class="footer-cta-bar" aria-label="Explorar experiencias disponibles">
+  <div class="footer-cta-container">
+    <div class="footer-cta-copy">
+      <span class="footer-cta-kicker">CATAMARCA, ARGENTINA</span>
+      <strong class="footer-cta-text">Descubrí expediciones, travesías en kayak y salidas habilitadas.</strong>
     </div>
-
-    @if (newsletter.isSubscribed()) {
-    <div class="session-tier-col">
-      <strong class="session-value">{{ membershipLabel }}</strong>
-    </div>
-
-    <div class="session-user-col">
-      <span class="session-label">Usuario:</span>
-      <strong class="session-value">{{ userDisplay }}</strong>
-    </div>
-    } @else {
-    <div class="session-user-col session-tier-fallback">
-      <strong class="session-value">{{ membershipLabel }}</strong>
-    </div>
-    }
+    <a routerLink="/experiencias" class="footer-cta-btn" title="Ver catálogo de experiencias en Catamarca">
+      <span>Explorar Experiencias</span>
+    </a>
   </div>
 </aside>
 }
@@ -47,19 +27,19 @@
     </a>
   </div>
   <div class="footer-links">
-    <a routerLink="/faq" class="footer-faq-link" title="Preguntas Frecuentes del Club de Experiencias">
+    <a routerLink="/faq" class="footer-faq-link" title="Preguntas Frecuentes de EXPERIENCIAS.CLUB">
       Preguntas Frecuentes
     </a>
     <a href="https://prestadores.experiencias.club" class="footer-provider-link"
       title="Portal Oficial para Prestadores (prestadores.experiencias.club)" target="_blank" rel="noopener">
-      Ir al Portal de Prestadores ↗
+      Portal de Prestadores ↗
     </a>
     <a routerLink="/prestadores/emergentes" class="footer-become-provider-btn"
       title="Sé parte de la comunidad de prestadores">
       Convertirme en Prestador
     </a>
     <a href="https://www.instagram.com/experiencias.club/" target="_blank" rel="noopener noreferrer"
-      class="social-ig-link" title="Instagram oficial del Club de Experiencias">
+      class="social-ig-link" title="Instagram oficial de EXPERIENCIAS.CLUB">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ig-svg-icon">
         <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
         <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />

@@ -160,7 +160,7 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     highlights: [
       'Salida exclusiva en fase final de curaduría y relevamiento técnico',
       'Protocolo estricto de seguridad andina e impacto ambiental cero',
-      'Cupos prioritarios para socios registrados del Club de Experiencias',
+      'Cupos prioritarios para socios registrados de EXPERIENCIAS.CLUB',
     ],
     included: ['Guías matriculados', 'Seguro de accidentes personales', 'Kit de bienvenida'],
     isExclusiveClub: true,

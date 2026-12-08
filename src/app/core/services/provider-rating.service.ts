@@ -42,6 +42,9 @@ export class ProviderRatingService {
   private readonly supabase = inject(SUPABASE_CLIENT);
 
   private readonly ratingsMap = signal<Record<string, StoredRatingRecord>>(this.loadStoredRatings());
+  private activeRemoteLoads = 0;
+  private readonly _isLoading = signal<boolean>(false);
+  readonly isLoading = this._isLoading.asReadonly();
   readonly ratingToast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -121,6 +124,8 @@ export class ProviderRatingService {
 
   async loadRemoteRatings(): Promise<void> {
     if (!isSupabaseConfigured()) return;
+    this.activeRemoteLoads += 1;
+    this._isLoading.set(true);
     try {
       const { data, error } = await (this.supabase.from('prestadores') as any)
         .select('id, slug, email, rating_score, rating_count')
@@ -235,6 +240,11 @@ export class ProviderRatingService {
       }
     } catch (err) {
       console.warn('[ProviderRatingService] Error sincronizando calificaciones desde Supabase:', err);
+    } finally {
+      this.activeRemoteLoads = Math.max(0, this.activeRemoteLoads - 1);
+      if (this.activeRemoteLoads === 0) {
+        this._isLoading.set(false);
+      }
     }
   }
 

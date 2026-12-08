@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, OnInit, HostListener } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, OnInit, HostListener } from '@angular/core';
 import {
   AUTH_SUCCESS_FEEDBACK_DURATION_MS,
   NewsletterService,
@@ -46,6 +46,7 @@ import {
   BANK_TRANSFER_DESTINATION,
   DiscountCode,
   ProviderExperience,
+  ProviderUser,
   PublicPaymentDestination,
   discountAmount,
   findDiscountCode,
@@ -412,6 +413,43 @@ export class ExperiencePaymentComponent implements OnInit {
     if (!day || day.timedSlots.length === 0) return [];
     return day.slots;
   });
+
+  readonly isStep1Complete = computed<boolean>(() => {
+    if (this.isBookingBlocked()) return false;
+    const val = this.formValue();
+    const participants = Number(val.participants) || 0;
+    if (participants < 1) return false;
+
+    if (this.isLodging()) {
+      const checkIn = this.checkInDate();
+      const checkOut = this.checkOutDate();
+      if (
+        !checkIn ||
+        !checkOut ||
+        !this.isCheckOutValid() ||
+        !val.date?.trim() ||
+        this.form.controls.date.hasError('unavailableNights')
+      ) {
+        return false;
+      }
+      const exp = this.experience();
+      if (!exp) return false;
+      return this.store.isStayAvailable(exp, checkIn, checkOut, participants).available;
+    }
+
+    if (this.hasNoFixedDates()) {
+      return Boolean(val.date?.trim());
+    }
+
+    const selectedDate = (val.date || '').trim();
+    if (!selectedDate) return false;
+    const match = this.dateOptions().find((opt) => opt.date === selectedDate && !opt.isSoldOut);
+    return Boolean(match);
+  });
+
+  readonly isSteps2And3Locked = computed<boolean>(
+    () => this.isBookingBlocked() || !this.isStep1Complete(),
+  );
 
   selectDay(dayPart: string): void {
     const day = this.dayOptions().find((d) => d.datePart === dayPart);
@@ -1278,6 +1316,15 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly confirmation = signal<TransferSubmission | null>(null);
 
+  readonly resolvedTransferProvider = signal<ProviderUser | null>(null);
+  readonly isLoadingTransferProvider = signal<boolean>(false);
+  readonly isLoadingTransferDetails = computed<boolean>(
+    () => this.isLoadingTransferProvider() || (!this.experience() && this.expService.isLoading()),
+  );
+  private transferProviderLoadGeneration = 0;
+  private lastTransferProviderLookupKey: string | null = null;
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly computedTransferDestination = computed<PublicPaymentDestination>(() => {
     const exp = this.experience();
     const slug = this.slug();
@@ -1285,7 +1332,7 @@ export class ExperiencePaymentComponent implements OnInit {
       this.expService.getPublishedExperienceBySlug(slug) ||
       this.expService.getExperienceBySlug(slug);
 
-    return this.store.getPublicPaymentDetails(exp || liveExp);
+    return this.store.getPublicPaymentDetails(exp || liveExp, this.resolvedTransferProvider());
   });
 
   get transferDestination() {
@@ -1305,6 +1352,81 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.transferProviderLoadGeneration += 1;
+    });
+
+    effect(() => {
+      const exp = this.experience();
+      if (!exp) {
+        this.transferProviderLoadGeneration += 1;
+        this.resolvedTransferProvider.set(null);
+        this.isLoadingTransferProvider.set(false);
+        this.lastTransferProviderLookupKey = null;
+        return;
+      }
+
+      if (
+        isClubExperience({
+          slug: exp.slug,
+          providerSlug: exp.providerSlug,
+          providerEmail: exp.providerEmail,
+          providerName: exp.providerName,
+        }) ||
+        !this.expService.hasPrivilegedSession() ||
+        !exp.providerCbuAlias
+      ) {
+        this.transferProviderLoadGeneration += 1;
+        this.resolvedTransferProvider.set(null);
+        this.isLoadingTransferProvider.set(false);
+        this.lastTransferProviderLookupKey = null;
+        return;
+      }
+
+      const cached =
+        (exp.providerId ? this.store.getProviderById(exp.providerId) : undefined) ||
+        (exp.providerEmail ? this.store.getProviderByEmail(exp.providerEmail) : undefined) ||
+        (exp.providerSlug ? this.store.getProviderBySlug(exp.providerSlug) : undefined);
+
+      if (cached && (cached.accountHolder?.trim() || cached.name?.trim())) {
+        this.transferProviderLoadGeneration += 1;
+        this.resolvedTransferProvider.set(cached);
+        this.isLoadingTransferProvider.set(false);
+        this.lastTransferProviderLookupKey = null;
+        return;
+      }
+
+      const lookupKey = (exp.providerSlug || exp.providerEmail || exp.providerId || '').trim();
+      if (!lookupKey || !isSupabaseConfigured()) {
+        this.transferProviderLoadGeneration += 1;
+        this.resolvedTransferProvider.set(null);
+        this.isLoadingTransferProvider.set(false);
+        this.lastTransferProviderLookupKey = null;
+        return;
+      }
+
+      if (this.lastTransferProviderLookupKey === lookupKey) return;
+      this.lastTransferProviderLookupKey = lookupKey;
+
+      const generation = ++this.transferProviderLoadGeneration;
+      this.isLoadingTransferProvider.set(true);
+      void this.store
+        .getPublicProvider(lookupKey)
+        .then((prov) => {
+          if (generation !== this.transferProviderLoadGeneration) return;
+          this.resolvedTransferProvider.set(prov);
+        })
+        .catch(() => {
+          if (generation !== this.transferProviderLoadGeneration) return;
+          this.resolvedTransferProvider.set(null);
+        })
+        .finally(() => {
+          if (generation === this.transferProviderLoadGeneration) {
+            this.isLoadingTransferProvider.set(false);
+          }
+        });
+    });
+
     effect(() => {
       const currentSlug = this.slug();
       const exp = this.experience();

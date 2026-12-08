@@ -314,27 +314,23 @@
   cursor: not-allowed;
 }
 
-.pay-load-more-wrap {
-  margin-top: 0.75rem;
-  display: flex;
+.pay-load-more-tile {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.05);
   justify-content: center;
-}
-
-.pay-load-more-dates-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px dashed rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  padding: 0.6rem 1.25rem;
-  font-size: 0.825rem;
-  font-weight: 600;
-  border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.pay-load-more-dates-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.6);
+.pay-load-more-tile .pay-date-day,
+.pay-load-more-tile .pay-date-seats {
+  color: #ffffff;
+}
+
+.pay-load-more-tile:hover:not(:disabled) {
+  background: rgba(255, 212, 42, 0.1);
+  border-color: rgba(255, 212, 42, 0.75);
   color: #ffffff;
 }
 
@@ -372,6 +368,7 @@
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -561,6 +558,34 @@
   border-top: 1px solid var(--glass-border);
 }
 
+.pay-transfer-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 1.65rem 1.2rem;
+  border-top: 1px solid var(--glass-border);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.pay-transfer-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 204, 0, 0.25);
+  border-top-color: #ffcc00;
+  animation: payTransferSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes payTransferSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .pay-transfer-box .pay-transfer-detail {
   flex-direction: column;
   align-items: flex-start;
@@ -629,40 +654,108 @@
 }
 
 .pay-dropzone {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  padding: 2rem 1rem;
-  border: 1px dashed hsla(0, 0%, 100%, 0.35);
+  gap: 0.45rem;
+  padding: 2rem 1.25rem;
+  border: 1.5px dashed rgba(255, 212, 42, 0.62);
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(255, 212, 42, 0.08) 0%, rgba(128, 179, 255, 0.08) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 212, 42, 0.14), 0 0 18px rgba(255, 212, 42, 0.14);
   text-align: center;
   cursor: pointer;
+  animation: payDropzoneGlow 3s ease-in-out infinite;
   transition:
     border-color var(--transition-fast),
-    background var(--transition-fast);
+    background var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.pay-dropzone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.12) 50%,
+      transparent 80%);
+  transform: translateX(-100%);
+  animation: payDropzoneSheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.pay-section-blurred .pay-dropzone,
+.pay-section-blurred .pay-dropzone::before {
+  animation: none;
+}
+
+@keyframes payDropzoneGlow {
+
+  0%,
+  100% {
+    border-color: rgba(255, 212, 42, 0.52);
+    box-shadow: 0 0 0 1px rgba(255, 212, 42, 0.1), 0 0 14px rgba(255, 212, 42, 0.12);
+  }
+
+  50% {
+    border-color: rgba(255, 212, 42, 0.92);
+    box-shadow: 0 0 0 2px rgba(255, 212, 42, 0.22), 0 0 26px rgba(255, 212, 42, 0.28);
+  }
+}
+
+@keyframes payDropzoneSheen {
+
+  0%,
+  55% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .pay-dropzone:hover,
 .pay-dropzone.is-dragging,
 .pay-dropzone:focus-within {
-  border-color: #80b3ff;
-  background: rgba(128, 179, 255, 0.08);
+  border-color: var(--color-gold);
+  border-style: solid;
+  background: rgba(255, 212, 42, 0.14);
+  box-shadow: 0 0 0 2px rgba(255, 212, 42, 0.28), 0 8px 24px rgba(255, 212, 42, 0.24);
+  transform: translateY(-1px);
 }
 
 .pay-dropzone mat-icon {
-  color: #80b3ff;
+  color: var(--color-gold);
   font-size: 28px;
   width: 28px;
   height: 28px;
 }
 
 .pay-dropzone-title {
-  font-weight: 600;
+  position: relative;
+  z-index: 1;
+  font-weight: 700;
+  color: #ffffff;
 }
 
 .pay-dropzone-hint {
+  position: relative;
+  z-index: 1;
   font-size: 0.8rem;
-  color: var(--color-text-muted);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .pay-dropzone,
+  .pay-dropzone::before {
+    animation: none;
+  }
 }
 
 .pay-file-card {
@@ -791,20 +884,24 @@
 .pay-total {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-start;
+  gap: 0.75rem;
   padding-top: 1rem;
   border-top: 1px solid var(--glass-border);
 }
 
 .pay-total strong {
   font-size: 1.4rem;
+  line-height: 1.15;
   color: #80b3ff;
+  white-space: nowrap;
 }
 
 .pay-total-group {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  text-align: right;
   gap: 0.15rem;
 }
 
@@ -812,6 +909,11 @@
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--color-text-soft, #94a3b8);
+  text-align: right;
+}
+
+.pay-usd-sub .pay-usd-ref {
+  margin-left: 0;
 }
 
 .pay-submit {
@@ -1686,9 +1788,11 @@
 .pack-card-save {
   font-size: 0.72rem;
   font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: #ffffff;
-  background: rgba(34, 197, 94, 0.14);
-  border: 1px solid rgba(34, 197, 94, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   padding: 0.12rem 0.42rem;
   border-radius: 2px;
 }
@@ -1716,13 +1820,26 @@
   font-size: 0.82rem;
 }
 
-/* Estado de bloqueo de reservas sin fechas disponibles */
+/* Estado de bloqueo de reservas sin fechas disponibles o paso 1 incompleto */
+.pay-step-lock-hint {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.55rem;
+  border-radius: 3px;
+  background: rgba(255, 212, 42, 0.14);
+  border: 1px solid rgba(255, 212, 42, 0.42);
+  color: #ffffff;
+}
+
 .pay-section-blurred {
   filter: blur(4px);
   pointer-events: none;
   opacity: 0.45;
   user-select: none;
-  transition: filter 0.25s ease, opacity 0.25s ease;
+  transition: filter 0.3s ease, opacity 0.3s ease;
 }
 
 .pay-no-dates-blocked {

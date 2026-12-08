@@ -17,7 +17,13 @@ import {
 import { ProviderExperience, ProviderUser } from '../../../core/models/bank-transfer.model';
 import { isClubExperience } from '../../../core/models/club-profile.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import {
+  extractDatePart,
+  extractTimePart,
+  getLocalTodayIso,
+  isValidDateKey,
+  isValidDateOrDateTimeKey,
+} from '../../../shared/utils/date.util';
 import {
   exportExperiencesToCsv,
   getPublicExperienceUrl,
@@ -25,6 +31,9 @@ import {
 import { SUPABASE_CLIENT, isSupabaseConfigured } from '../../../core/supabase/supabase.client';
 
 export type ExperienceTab = 'all' | 'publicadas' | 'postulaciones' | 'ocultas' | 'borradores';
+
+const LODGING_STAY_RANGE_REGEX =
+  /^(\d{4}-\d{2}-\d{2})\s+al\s+(\d{4}-\d{2}-\d{2})(?:\s*\((\d+)\s+noches?\))?$/i;
 
 export interface ExperienceFavoritedMember {
   id?: string;
@@ -249,7 +258,138 @@ export class AdminExperiencesComponent implements OnInit {
   readonly upcomingDates = computed<string[]>(() => {
     const e = this.editingExperience();
     if (!e || !e.dates) return [];
-    return e.dates;
+    const today = getLocalTodayIso();
+    return e.dates
+      .filter((d) => {
+        if (!d) return false;
+        const trimmed = String(d).trim();
+        if (!isValidDateOrDateTimeKey(trimmed)) return false;
+        return extractDatePart(trimmed) >= today;
+      })
+      .sort();
+  });
+
+  readonly upcomingDateItems = computed<
+    Array<{ raw: string; datePart: string; timePart: string | null }>
+  >(() =>
+    this.upcomingDates().map((raw) => ({
+      raw,
+      datePart: extractDatePart(raw),
+      timePart: extractTimePart(raw),
+    })),
+  );
+
+  readonly pastDatesHistory = computed<
+    Array<{
+      dateKey: string;
+      datePart: string;
+      endDatePart?: string;
+      nightsCount?: number;
+      timePart: string | null;
+      participantsCount: number;
+      bookingsCount: number;
+      memberNames: string[];
+    }>
+  >(() => {
+    const e = this.editingExperience();
+    if (!e) return [];
+
+    const submissions =
+      typeof this.adminStore.submissions === 'function' ? this.adminStore.submissions() : [];
+    if (!Array.isArray(submissions) || submissions.length === 0) return [];
+
+    const today = getLocalTodayIso();
+    const candidateKeys = new Set<string>();
+    const addKey = (val?: string | null) => {
+      const clean = (val || '').trim().toLowerCase();
+      if (!clean) return;
+      candidateKeys.add(clean);
+      const stripped = clean.replace(/^exp-/, '');
+      candidateKeys.add(stripped);
+      candidateKeys.add(`exp-${stripped}`);
+    };
+    addKey(e.id);
+    addKey(e.slug);
+    addKey(e.initialSlug);
+    if (Array.isArray(e.slugAliases)) {
+      for (const alias of e.slugAliases) addKey(alias);
+    }
+    const normalizedExpTitle = (e.title || '').trim().toLowerCase();
+
+    const byDate = new Map<
+      string,
+      {
+        datePart: string;
+        endDatePart?: string;
+        nightsCount?: number;
+        timePart: string | null;
+        participantsCount: number;
+        bookingsCount: number;
+        memberNames: string[];
+      }
+    >();
+
+    for (const sub of submissions) {
+      if (!sub || sub.status === 'rechazado') continue;
+      const subExpId = (sub.experienceId || '').trim().toLowerCase();
+      const subExpTitle = (sub.experienceTitle || '').trim().toLowerCase();
+      const matchesExp =
+        subExpId !== ''
+          ? candidateKeys.has(subExpId)
+          : normalizedExpTitle !== '' && subExpTitle === normalizedExpTitle;
+      if (!matchesExp) continue;
+
+      const rawDate = (sub.date || '').trim();
+      let datePart: string;
+      let endDatePart: string | undefined;
+      let nightsCount: number | undefined;
+      let timePart: string | null = null;
+
+      if (isValidDateOrDateTimeKey(rawDate)) {
+        datePart = extractDatePart(rawDate);
+        if (datePart >= today) continue;
+        timePart = extractTimePart(rawDate);
+      } else {
+        const stayMatch = LODGING_STAY_RANGE_REGEX.exec(rawDate);
+        if (!stayMatch) continue;
+        const [, startIso, endIso, nightsRaw] = stayMatch;
+        if (!isValidDateKey(startIso) || !isValidDateKey(endIso) || endIso <= startIso) continue;
+        // Una estadía de hospedaje pasa al historial una vez finalizada su fecha de check-out
+        if (endIso >= today) continue;
+        datePart = startIso;
+        endDatePart = endIso;
+        const parsedNights = nightsRaw ? Number(nightsRaw) : 0;
+        if (Number.isFinite(parsedNights) && parsedNights > 0) {
+          nightsCount = parsedNights;
+        }
+      }
+
+      const existing = byDate.get(rawDate) ?? {
+        datePart,
+        ...(endDatePart ? { endDatePart } : {}),
+        ...(nightsCount ? { nightsCount } : {}),
+        timePart,
+        participantsCount: 0,
+        bookingsCount: 0,
+        memberNames: [],
+      };
+      existing.participantsCount += Math.max(1, Number(sub.participants) || 1);
+      existing.bookingsCount += 1;
+      const memberLabel = (sub.fullName || sub.email || '').trim();
+      if (memberLabel && !existing.memberNames.includes(memberLabel)) {
+        existing.memberNames.push(memberLabel);
+      }
+      byDate.set(rawDate, existing);
+    }
+
+    return Array.from(byDate.entries())
+      .map(([dateKey, info]) => ({ dateKey, ...info }))
+      .filter((item) => item.bookingsCount > 0)
+      .sort(
+        (a, b) =>
+          (b.endDatePart ?? b.datePart).localeCompare(a.endDatePart ?? a.datePart) ||
+          b.dateKey.localeCompare(a.dateKey),
+      );
   });
 
   readonly detailFeaturedPhotos = computed(() => {

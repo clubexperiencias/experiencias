@@ -1508,5 +1508,196 @@ describe('AdminExperiencesComponent - Mercado Pago Precedence', () => {
       expect(component.isLoadingDetailFavorites()).toBe(false);
     });
   });
+
+  describe('upcomingDates and pastDatesHistory', () => {
+    it('excludes past dates from upcomingDates and lists only past dates with at least 1 registered member in pastDatesHistory', () => {
+      const exp = {
+        id: 'exp-kayak-hist',
+        slug: 'kayak-hist',
+        title: 'Kayak Dique',
+        dates: ['2020-01-01', '2020-01-05 09:00', '2099-12-20', '2099-12-21 15:00'],
+      } as Experience;
+
+      (mockAdminStore as any).submissions = signal([
+        {
+          id: 'sub-1',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-01-05 09:00',
+          participants: 2,
+          fullName: 'Ana Pérez',
+          email: 'ana@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'sub-2',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-01-01',
+          participants: 1,
+          fullName: 'Rechazado Test',
+          email: 'rej@club.com',
+          status: 'rechazado',
+        },
+        {
+          id: 'sub-3',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2099-12-20',
+          participants: 1,
+          fullName: 'Socio Futuro',
+          email: 'futuro@club.com',
+          status: 'aprobado',
+        },
+      ]);
+
+      component.editingExperience.set(exp);
+
+      expect(component.upcomingDates()).toEqual(['2099-12-20', '2099-12-21 15:00']);
+      expect(component.pastDatesHistory()).toEqual([
+        {
+          dateKey: '2020-01-05 09:00',
+          datePart: '2020-01-05',
+          timePart: '09:00',
+          participantsCount: 2,
+          bookingsCount: 1,
+          memberNames: ['Ana Pérez'],
+        },
+      ]);
+    });
+
+    it('does not let matching title override a conflicting experienceId, while still matching legacy records without experienceId', () => {
+      const exp = {
+        id: 'exp-kayak-alpha',
+        slug: 'kayak-alpha',
+        title: 'Kayak Dique',
+        dates: [],
+      } as unknown as Experience;
+
+      (mockAdminStore as any).submissions = signal([
+        {
+          id: 'sub-conflict',
+          experienceId: 'exp-kayak-other',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-02-10',
+          participants: 3,
+          fullName: 'Otro Prestador',
+          email: 'otro@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'sub-legacy-no-id',
+          experienceId: '',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-02-12',
+          participants: 1,
+          fullName: 'Socio Legacy',
+          email: 'legacy@club.com',
+          status: 'aprobado',
+        },
+      ]);
+
+      component.editingExperience.set(exp);
+
+      expect(component.pastDatesHistory()).toEqual([
+        {
+          dateKey: '2020-02-12',
+          datePart: '2020-02-12',
+          timePart: null,
+          participantsCount: 1,
+          bookingsCount: 1,
+          memberNames: ['Socio Legacy'],
+        },
+      ]);
+    });
+
+    it('includes completed lodging stay ranges and excludes ongoing or future stays in pastDatesHistory', () => {
+      const lodgingExp = {
+        id: 'exp-cabana-puna',
+        slug: 'cabana-puna',
+        title: 'Cabaña en la Puna',
+        category: 'hospedajes',
+        dates: [],
+      } as unknown as Experience;
+
+      (mockAdminStore as any).submissions = signal([
+        {
+          id: 'stay-completed',
+          experienceId: 'exp-cabana-puna',
+          experienceTitle: 'Cabaña en la Puna',
+          date: '2020-05-10 al 2020-05-13 (3 noches)',
+          participants: 2,
+          fullName: 'Laura Díaz',
+          email: 'laura@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'stay-completed-1-night',
+          experienceId: 'exp-cabana-puna',
+          experienceTitle: 'Cabaña en la Puna',
+          date: '2020-06-01 al 2020-06-02 (1 noche)',
+          participants: 1,
+          fullName: 'Juan Soto',
+          email: 'juan@club.com',
+          status: 'pendiente',
+        },
+        {
+          id: 'stay-ongoing',
+          experienceId: 'exp-cabana-puna',
+          experienceTitle: 'Cabaña en la Puna',
+          date: '2020-01-01 al 2099-12-31 (29219 noches)',
+          participants: 2,
+          fullName: 'Huésped Activo',
+          email: 'activo@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'stay-future',
+          experienceId: 'exp-cabana-puna',
+          experienceTitle: 'Cabaña en la Puna',
+          date: '2099-12-10 al 2099-12-13 (3 noches)',
+          participants: 4,
+          fullName: 'Huésped Futuro',
+          email: 'futuro@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'stay-invalid-range',
+          experienceId: 'exp-cabana-puna',
+          experienceTitle: 'Cabaña en la Puna',
+          date: '2020-05-15 al 2020-05-10 (5 noches)',
+          participants: 1,
+          fullName: 'Rango Inválido',
+          email: 'invalido@club.com',
+          status: 'aprobado',
+        },
+      ]);
+
+      component.editingExperience.set(lodgingExp);
+
+      expect(component.pastDatesHistory()).toEqual([
+        {
+          dateKey: '2020-06-01 al 2020-06-02 (1 noche)',
+          datePart: '2020-06-01',
+          endDatePart: '2020-06-02',
+          nightsCount: 1,
+          timePart: null,
+          participantsCount: 1,
+          bookingsCount: 1,
+          memberNames: ['Juan Soto'],
+        },
+        {
+          dateKey: '2020-05-10 al 2020-05-13 (3 noches)',
+          datePart: '2020-05-10',
+          endDatePart: '2020-05-13',
+          nightsCount: 3,
+          timePart: null,
+          participantsCount: 2,
+          bookingsCount: 1,
+          memberNames: ['Laura Díaz'],
+        },
+      ]);
+    });
+  });
 });
 

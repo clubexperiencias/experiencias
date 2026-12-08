@@ -268,18 +268,17 @@
                       </div>
                     }
                     }
+                    @if (visibleDayOptions().length > 0 && hasMoreWeeks()) {
+                    <button
+                      type="button"
+                      class="pay-date-tile pay-load-more-tile"
+                      (click)="loadMoreWeeks()"
+                    >
+                      <span class="pay-date-day">+ Más fechas</span>
+                      <span class="pay-date-seats">Ver +1 semana</span>
+                    </button>
+                    }
                   </div>
-                  @if (hasMoreWeeks()) {
-                    <div class="pay-load-more-wrap">
-                      <button
-                        type="button"
-                        class="pay-load-more-dates-btn"
-                        (click)="loadMoreWeeks()"
-                      >
-                        + Cargar más fechas (+1 semana)
-                      </button>
-                    </div>
-                  }
                   @if (
                   !hasNoFixedDates() &&
                   (fieldInvalid('date') ||
@@ -421,12 +420,21 @@
               </section>
 
               <!-- Paso 2 -->
-              <section class="kayak-section-card" [class.pay-section-blurred]="isBookingBlocked()" aria-labelledby="step-2-title">
+              <section
+                class="kayak-section-card"
+                [class.pay-section-blurred]="isSteps2And3Locked()"
+                [attr.aria-disabled]="isSteps2And3Locked() || null"
+                [attr.inert]="isSteps2And3Locked() ? '' : null"
+                aria-labelledby="step-2-title"
+              >
                 <div class="pay-step-head">
                   <span class="pay-step-index" aria-hidden="true">2</span>
                   <h2 id="step-2-title" class="pay-step-title">
                     {{ isMercadoPagoAvailable() ? 'Monto y medio de pago' : 'Monto y transferencia' }}
                   </h2>
+                  @if (!isBookingBlocked() && !isStep1Complete()) {
+                    <span class="pay-step-lock-hint">Completá el paso 1</span>
+                  }
                 </div>
 
                 @if (isMercadoPagoAvailable()) {
@@ -474,6 +482,12 @@
                   </div>
 
                   @if (paymentMethod() === 'transfer') {
+                  @if (isLoadingTransferDetails()) {
+                  <div class="pay-transfer-loading" role="status" aria-live="polite">
+                    <span class="pay-transfer-spinner" aria-hidden="true"></span>
+                    <span>Cargando datos de transferencia...</span>
+                  </div>
+                  } @else {
                   <div class="pay-transfer-row pay-cbu-row">
                     <span class="pay-label">CBU / CVU o Alias a transferir</span>
                     <div class="pay-cbu-inline-wrap">
@@ -504,6 +518,7 @@
                     <strong>{{ transferDestination.entity }}</strong>
                   </div>
                   }
+                  }
                 </div>
 
                 @if (paymentMethod() === 'transfer') {
@@ -515,12 +530,21 @@
               </section>
 
               <!-- Paso 3 -->
-              <section class="kayak-section-card" [class.pay-section-blurred]="isBookingBlocked()" aria-labelledby="step-3-title">
+              <section
+                class="kayak-section-card"
+                [class.pay-section-blurred]="isSteps2And3Locked()"
+                [attr.aria-disabled]="isSteps2And3Locked() || null"
+                [attr.inert]="isSteps2And3Locked() ? '' : null"
+                aria-labelledby="step-3-title"
+              >
                 <div class="pay-step-head">
                   <span class="pay-step-index" aria-hidden="true">3</span>
                   <h2 id="step-3-title" class="pay-step-title">
                     {{ paymentMethod() === 'mercadopago' ? 'Tus datos de contacto' : 'Tus datos y el comprobante' }}
                   </h2>
+                  @if (!isBookingBlocked() && !isStep1Complete()) {
+                    <span class="pay-step-lock-hint">Completá el paso 1</span>
+                  }
                 </div>
 
                 <div class="pay-fields-grid">

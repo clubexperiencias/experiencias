@@ -1872,6 +1872,66 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(existing?.albumPhotos?.[0].isCover).toBe(false);
       expect(existing?.albumPhotos?.[1].isCover).toBe(true);
     });
+
+    it('should track concurrent proposal loads and only clear isLoadingProposals when the last load settles', async () => {
+      let resolveFirst!: (val: any) => void;
+      let resolveEarlyError!: (val: any) => void;
+      let rejectThird!: (err: any) => void;
+      let callCount = 0;
+
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'experiencias') {
+          return {
+            select: vi.fn().mockReturnValue({
+              in: vi.fn().mockReturnValue({
+                order: vi.fn().mockImplementation(() => {
+                  callCount += 1;
+                  if (callCount === 1) {
+                    return new Promise((resolve) => {
+                      resolveFirst = resolve;
+                    });
+                  }
+                  if (callCount === 2) {
+                    return new Promise((resolve) => {
+                      resolveEarlyError = resolve;
+                    });
+                  }
+                  return new Promise((_resolve, reject) => {
+                    rejectThird = reject;
+                  });
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'prestadores') {
+          return {
+            select: vi.fn().mockResolvedValue({ data: [], error: null }),
+          };
+        }
+        return { select: vi.fn().mockReturnThis() };
+      });
+
+      const load1 = store.loadProposalsFromSupabase();
+      const load2 = store.loadProposalsFromSupabase();
+      const load3 = store.loadProposalsFromSupabase();
+      expect(store.isLoadingProposals()).toBe(true);
+
+      // Second load returns early with expError — still 2 active loads
+      resolveEarlyError({ data: null, error: { message: 'db error' } });
+      await load2;
+      expect(store.isLoadingProposals()).toBe(true);
+
+      // Third load throws — still 1 active load
+      rejectThird(new Error('network failure'));
+      await load3;
+      expect(store.isLoadingProposals()).toBe(true);
+
+      // First load resolves — last active load settles, clears loading flag
+      resolveFirst({ data: [], error: null });
+      await load1;
+      expect(store.isLoadingProposals()).toBe(false);
+    });
   });
 
   describe('Transferred Experiences & Mercado Pago Linking in Provider Portal', () => {
@@ -2112,6 +2172,36 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       const stats = store.providerStats();
       expect(stats.pendingModerationCount).toBe(0);
       expect(stats.publishedCount).toBe(1);
+    });
+  });
+
+  describe('getPublicPaymentDetails - accountHolder resolution', () => {
+    it('should prefer provider accountHolder/name over experience agency providerName', () => {
+      vi.spyOn(expService, 'hasPrivilegedSession').mockReturnValue(true);
+
+      const exp: Partial<Experience> = {
+        id: 'exp-hidro-1',
+        slug: 'promo-2x1-hidropedales',
+        providerId: 'prov-patricio',
+        providerName: 'Alquileres de Kayak e hidropedales',
+        providerCbuAlias: '3840200500000056402423',
+        providerCuitDni: '20-38628297-9',
+        providerBankName: 'Uala Bank S.A.U',
+      };
+
+      const provider = {
+        id: 'prov-patricio',
+        email: 'patricio@club.com',
+        name: 'Patricio Facundo Díaz Tillar',
+        agency: 'Alquileres de Kayak e hidropedales',
+        accountHolder: 'Patricio Facundo Díaz Tillar',
+      } as ProviderUser;
+
+      const details = store.getPublicPaymentDetails(exp as Experience, provider);
+      expect(details.accountHolder).toBe('Patricio Facundo Díaz Tillar');
+      expect(details.cbu).toBe('3840200500000056402423');
+      expect(details.taxId).toBe('20-38628297-9');
+      expect(details.entity).toBe('Uala Bank S.A.U');
     });
   });
 });

@@ -322,5 +322,46 @@ describe('ProviderRatingService', () => {
       expect(res.votes[0].createdAt).toBe(originalIso);
     });
   });
+
+  describe('loadRemoteRatings concurrent loading state', () => {
+    it('should keep isLoading true until all concurrent loads settle, even if one fails', async () => {
+      let resolveFirst!: (val: any) => void;
+      let rejectSecond!: (err: any) => void;
+      let callIndex = 0;
+
+      mockSupabase.from.mockImplementation(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockImplementation(() => {
+          callIndex += 1;
+          if (callIndex === 1) {
+            return new Promise((resolve) => {
+              resolveFirst = resolve;
+            });
+          }
+          return new Promise((_resolve, reject) => {
+            rejectSecond = reject;
+          });
+        }),
+      }));
+
+      // Ensure constructor's initial load has settled
+      await Promise.resolve();
+      expect(service.isLoading()).toBe(false);
+
+      const load1 = service.loadRemoteRatings();
+      const load2 = service.loadRemoteRatings();
+      expect(service.isLoading()).toBe(true);
+
+      // Second load fails first — isLoading must remain true while load1 is still active
+      rejectSecond(new Error('network failure'));
+      await load2;
+      expect(service.isLoading()).toBe(true);
+
+      // First load resolves — last active load settles, so isLoading becomes false
+      resolveFirst({ data: [], error: null });
+      await load1;
+      expect(service.isLoading()).toBe(false);
+    });
+  });
 });
 

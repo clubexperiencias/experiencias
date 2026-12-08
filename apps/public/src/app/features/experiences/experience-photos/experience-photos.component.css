@@ -361,6 +361,7 @@
 .photos-grid {
   display: grid;
   gap: 1.25rem;
+  align-items: start;
 }
 
 .photos-grid-2cols {
