@@ -7,7 +7,7 @@ import { Experience } from '../../core/models/experience.model';
 import { ActivityHistoryService } from '../../core/services/activity-history.service';
 import { PaymentReceipt } from '../../core/models/activity-history.model';
 
-import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,7 +17,6 @@ import {
   BreadcrumbComponent,
   BreadcrumbItem,
 } from '../../shared/components/breadcrumb/breadcrumb.component';
-import { ExperienceDrawerComponent } from '../../shared/components/experience-drawer/experience-drawer.component';
 
 export type ModalType =
   | 'roadmap'
@@ -42,7 +41,7 @@ export interface LandscapeLocation {
 @Component({
   selector: 'app-waitlist',
   standalone: true,
-  imports: [MatIconModule, RouterLink, FooterComponent, HeaderComponent, BreadcrumbComponent, ExperienceDrawerComponent],
+  imports: [MatIconModule, FooterComponent, HeaderComponent, BreadcrumbComponent],
   templateUrl: './waitlist.component.html',
   styleUrl: './waitlist.component.css',
 })
@@ -62,21 +61,20 @@ export class WaitlistComponent implements OnInit {
   constructor() {
 
 
+    const legacyModalRoutes: Record<Exclude<ModalType, null>, string> = {
+      tiers: '/socios',
+      providers: '/prestadores',
+      experiences: '/experiencias',
+      founder_application: '/socios/fundadores',
+      login: '/ingresar',
+      history: '/perfil/actividades',
+      roadmap: '/faq',
+    };
+
     this.route.queryParams.subscribe((params) => {
       const modal = params['modal'] as ModalType;
-      if (
-        modal &&
-        [
-          'roadmap',
-          'experiences',
-          'providers',
-          'tiers',
-          'history',
-          'founder_application',
-          'login',
-        ].includes(modal)
-      ) {
-        this.openModal(modal);
+      if (modal && modal in legacyModalRoutes) {
+        void this.router.navigate([legacyModalRoutes[modal]], { replaceUrl: true });
       }
     });
 

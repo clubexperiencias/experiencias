@@ -1478,7 +1478,46 @@ export class ProviderStoreService {
     const clean = (slugOrId || '').trim().toLowerCase();
     if (!clean) return null;
 
-    const mapRemoteToPublicProvider = (remoteData: any, fallbackSlug: string): ProviderUser => ({
+    const hasPrivileged = this.expService.hasPrivilegedSession();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const loadPrivilegedAccountHolder = async (
+      querySlug: string,
+      queryEmail: string,
+      providerId?: string,
+    ): Promise<string | undefined> => {
+      if (!hasPrivileged || !isSupabaseConfigured()) return undefined;
+      try {
+        const filters: string[] = [];
+        if (providerId && uuidRegex.test(providerId)) {
+          filters.push(`id.eq.${providerId}`);
+        }
+        if (querySlug) filters.push(`slug.eq.${querySlug}`);
+        if (queryEmail) filters.push(`email.eq.${queryEmail}`);
+        if (filters.length === 0) return undefined;
+
+        const { data, error } = await (this.supabase.from('prestadores') as any)
+          .select('account_holder')
+          .eq('active', true)
+          .eq('status', 'aprobado')
+          .or(filters.join(','))
+          .limit(1)
+          .maybeSingle();
+
+        if (!error && data?.account_holder && String(data.account_holder).trim()) {
+          return String(data.account_holder).trim();
+        }
+      } catch {
+        // Fallback seguro: conservar comportamiento público cuando no hay acceso privilegiado
+      }
+      return undefined;
+    };
+
+    const mapRemoteToPublicProvider = (
+      remoteData: any,
+      fallbackSlug: string,
+      privilegedAccountHolder?: string,
+    ): ProviderUser => ({
       id: remoteData.id || `prov-${remoteData.email.replace(/[^a-z0-9]+/g, '-')}`,
       email: remoteData.email,
       name: remoteData.name || remoteData.agency || remoteData.email,
@@ -1492,7 +1531,9 @@ export class ProviderStoreService {
       cuitDni: '',
       cbuAlias: '',
       bankName: '',
-      accountHolder: remoteData.account_holder || undefined,
+      accountHolder: hasPrivileged
+        ? privilegedAccountHolder || (remoteData.account_holder ? String(remoteData.account_holder).trim() : undefined)
+        : undefined,
       verified: true,
       status: remoteData.status || 'aprobado',
       role: 'prestador',
@@ -1549,7 +1590,13 @@ export class ProviderStoreService {
     if (found) {
       if (!isSupabaseConfigured()) {
         return found.status === 'aprobado' && (found.active ?? true)
-          ? { ...found, cuitDni: '', cbuAlias: '', bankName: '' }
+          ? {
+              ...found,
+              cuitDni: '',
+              cbuAlias: '',
+              bankName: '',
+              accountHolder: hasPrivileged ? found.accountHolder : undefined,
+            }
           : null;
       }
       try {
@@ -1561,7 +1608,16 @@ export class ProviderStoreService {
           if (remoteData.active !== true || remoteData.status !== 'aprobado') {
             return null;
           }
-          const provider = mapRemoteToPublicProvider(remoteData, found.slug || clean);
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (remoteData.slug || querySlug).trim().toLowerCase(),
+            (remoteData.email || queryEmail).trim().toLowerCase(),
+            remoteData.id,
+          );
+          const provider = mapRemoteToPublicProvider(
+            remoteData,
+            found.slug || clean,
+            privilegedHolder,
+          );
           if (!remoteData.slug && provider.slug && remoteData.email && isSupabaseConfigured()) {
             void (this.supabase.from('prestadores') as any)
               .update({ slug: provider.slug })
@@ -1576,7 +1632,13 @@ export class ProviderStoreService {
       } catch (err) {
         console.warn('[ProviderStore] Error consultando perfil público remoto:', err);
         return found.status === 'aprobado' && (found.active ?? true)
-          ? { ...found, cuitDni: '', cbuAlias: '', bankName: '' }
+          ? {
+              ...found,
+              cuitDni: '',
+              cbuAlias: '',
+              bankName: '',
+              accountHolder: hasPrivileged ? found.accountHolder : undefined,
+            }
           : null;
       }
     }
@@ -1585,7 +1647,12 @@ export class ProviderStoreService {
       try {
         const remoteData = await queryRemotePublicProfile(clean, clean);
         if (remoteData && remoteData.active === true && remoteData.status === 'aprobado') {
-          const provider = mapRemoteToPublicProvider(remoteData, clean);
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (remoteData.slug || clean).trim().toLowerCase(),
+            (remoteData.email || clean).trim().toLowerCase(),
+            remoteData.id,
+          );
+          const provider = mapRemoteToPublicProvider(remoteData, clean, privilegedHolder);
           if (!remoteData.slug && provider.slug && remoteData.email && isSupabaseConfigured()) {
             void (this.supabase.from('prestadores') as any)
               .update({ slug: provider.slug })
@@ -1619,7 +1686,12 @@ export class ProviderStoreService {
               .replace(/(^-|-$)+/g, '') === clean,
         );
         if (matched) {
-          return matched;
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (matched.slug || clean).trim().toLowerCase(),
+            (matched.email || clean).trim().toLowerCase(),
+            matched.id,
+          );
+          return privilegedHolder ? { ...matched, accountHolder: privilegedHolder } : matched;
         }
       } catch (err) {
         console.warn('[ProviderStore] Error consultando perfil público:', err);

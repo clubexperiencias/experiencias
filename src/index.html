@@ -16,6 +16,7 @@
       content="experiencias.club, Experiencias Club, Turismo Catamarca, Puna de Atacama, Campo de Piedra Pómez, Volcán Galán, Seismiles, Kayak Catamarca, Viajes de Autor"
     />
     <meta name="author" content="EXPERIENCIAS.CLUB" />
+    <link rel="canonical" href="https://experiencias.club/" />
 
     <!-- Open Graph / Social -->
     <meta property="og:type" content="website" />
@@ -52,7 +53,33 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#0d0f14" />
+
+    <!-- Structured Data (Organization & WebSite) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "EXPERIENCIAS.CLUB",
+            "url": "https://experiencias.club/",
+            "logo": "https://experiencias.club/android-chrome-512x512.png",
+            "sameAs": ["https://www.instagram.com/experiencias.club/"],
+            "areaServed": {
+              "@type": "AdministrativeArea",
+              "name": "Catamarca, Argentina"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "name": "EXPERIENCIAS.CLUB",
+            "url": "https://experiencias.club/",
+            "inLanguage": "es-AR"
+          }
+        ]
+      }
+    </script>
 
     <!-- Google Fonts: Geist, Geist Mono & Material Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -62,7 +89,7 @@
       rel="stylesheet"
     />
     <link
-      href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round"
+      href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round&display=swap"
       rel="stylesheet"
     />
 

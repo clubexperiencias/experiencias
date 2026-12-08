@@ -42,6 +42,7 @@ export interface FaqItem {
 export class FaqComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly faqJsonLdId = 'faq-page-jsonld';
 
   readonly breadcrumbs: BreadcrumbItem[] = [
     { label: 'Inicio', url: '/' },
@@ -61,6 +62,7 @@ export class FaqComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       this.clearConstructionTimer();
       this.clearManifestoTimer();
+      this.removeFaqJsonLd();
     });
 
     // Detectar navegaciones a '/faq' (incluso si el usuario ya está en '/faq')
@@ -106,6 +108,33 @@ export class FaqComponent implements OnInit {
 
   ngOnInit(): void {
     this.triggerConstructionNotice();
+    this.injectFaqJsonLd();
+  }
+
+  private injectFaqJsonLd(): void {
+    if (typeof document === 'undefined') return;
+    this.removeFaqJsonLd();
+    const script = document.createElement('script');
+    script.id = this.faqJsonLdId;
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: this.faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+    document.head.appendChild(script);
+  }
+
+  private removeFaqJsonLd(): void {
+    if (typeof document === 'undefined') return;
+    document.getElementById(this.faqJsonLdId)?.remove();
   }
 
   triggerConstructionNotice(): void {
@@ -246,9 +275,9 @@ export class FaqComponent implements OnInit {
       category: 'reservas',
       question: '¿Cómo se paga la reserva?',
       answer:
-        'Buscamos que reserves con tranquilidad y con precios claros. Al reservar en la plataforma abonás el valor total de la tarifa (aplicando los descuentos o packs vigentes) mediante transferencia bancaria directa al prestador sin recargo, o de forma online a través de Mercado Pago (débito, crédito o dinero en cuenta) sumando el recargo configurado —por ejemplo, con el 12% por defecto, una reserva de $60.000 ARS totaliza $67.200 ARS—. Siempre ves el desglose exacto antes de confirmar el pago.',
+        'Buscamos que reserves con tranquilidad y con precios claros. Al reservar en la plataforma abonás el valor total de la tarifa (aplicando los descuentos o packs vigentes) mediante transferencia bancaria directa al prestador sin recargo; y cuando el prestador tiene su cuenta de Mercado Pago vinculada, también podés pagar online con Mercado Pago (débito, crédito o dinero en cuenta) sumando el recargo configurado —por ejemplo, con el 12% por defecto, una reserva de $60.000 ARS totaliza $67.200 ARS—. Siempre ves el desglose exacto antes de confirmar el pago.',
       highlight:
-        'Valor total de la tarifa: transferencia bancaria sin recargo o Mercado Pago con el recargo configurado.',
+        'Valor total de la tarifa: transferencia bancaria sin recargo, o Mercado Pago (cuando el prestador tiene cuenta vinculada) con el recargo configurado.',
     },
     {
       id: 'beneficios-reservar-plataforma',

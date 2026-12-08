@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /prestador
+Disallow: /perfil
+Disallow: /ingresar
+Disallow: /login
+Disallow: /comprobantes
+
+Sitemap: https://experiencias.club/sitemap.xml

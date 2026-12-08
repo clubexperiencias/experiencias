@@ -2203,6 +2203,73 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(details.taxId).toBe('20-38628297-9');
       expect(details.entity).toBe('Uala Bank S.A.U');
     });
+
+    it('should load account_holder in getPublicProvider only for a privileged session and fall back cleanly when no row is returned', async () => {
+      const publicProfileRow = {
+        id: '11111111-2222-3333-4444-555555555555',
+        email: 'patricio@club.com',
+        name: 'Patricio Facundo Díaz Tillar',
+        agency: 'Alquileres de Kayak e hidropedales',
+        slug: 'alquileres-kayak',
+        active: true,
+        status: 'aprobado',
+      };
+
+      const makeChain = (result: any) => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        or: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue(result),
+      });
+
+      // 1. Privileged session with privileged account_holder row returned
+      vi.spyOn(expService, 'hasPrivilegedSession').mockReturnValue(true);
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'perfiles_publicos') {
+          return makeChain({ data: publicProfileRow, error: null });
+        }
+        if (table === 'prestadores') {
+          return makeChain({
+            data: { account_holder: 'Patricio Titular Privilegiado' },
+            error: null,
+          });
+        }
+        return makeChain({ data: null, error: null });
+      });
+
+      const privilegedProv = await store.getPublicProvider('alquileres-kayak');
+      expect(privilegedProv?.accountHolder).toBe('Patricio Titular Privilegiado');
+
+      // 2. Privileged session when prestadores returns no row (RLS) -> fallback preserved
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'perfiles_publicos') {
+          return makeChain({ data: publicProfileRow, error: null });
+        }
+        return makeChain({ data: null, error: null });
+      });
+
+      const fallbackProv = await store.getPublicProvider('alquileres-kayak');
+      expect(fallbackProv?.accountHolder).toBeUndefined();
+      expect(fallbackProv?.name).toBe('Patricio Facundo Díaz Tillar');
+
+      // 3. Anonymous session -> never queries prestadores for account_holder and omits it
+      vi.spyOn(expService, 'hasPrivilegedSession').mockReturnValue(false);
+      const fromSpy = vi.fn().mockImplementation((table: string) => {
+        if (table === 'perfiles_publicos') {
+          return makeChain({ data: publicProfileRow, error: null });
+        }
+        return makeChain({
+          data: { account_holder: 'Should Not Be Exposed' },
+          error: null,
+        });
+      });
+      mockSupabase.from = fromSpy;
+
+      const anonProv = await store.getPublicProvider('alquileres-kayak');
+      expect(anonProv?.accountHolder).toBeUndefined();
+      expect(fromSpy).not.toHaveBeenCalledWith('prestadores');
+    });
   });
 });
 

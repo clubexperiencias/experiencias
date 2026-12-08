@@ -36,7 +36,6 @@ import {
 } from '../../shared/components/breadcrumb/breadcrumb.component';
 import { ReceiptModalComponent } from '../../shared/components/receipt-modal/receipt-modal.component';
 import { ExperienceCardComponent } from '../../shared/components/experience-card/experience-card.component';
-import { ExperienceDrawerComponent } from '../../shared/components/experience-drawer/experience-drawer.component';
 import { ActivityCardComponent } from '../../shared/components/activity-card/activity-card.component';
 import {
   buildActivityGoogleCalendarUrl,
@@ -63,7 +62,6 @@ export interface CarouselExperienceItem {
     BreadcrumbComponent,
     ReceiptModalComponent,
     ExperienceCardComponent,
-    ExperienceDrawerComponent,
     ActivityCardComponent,
   ],
   templateUrl: './profile.component.html',

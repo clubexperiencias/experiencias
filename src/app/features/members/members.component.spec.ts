@@ -38,21 +38,20 @@ describe('MembersComponent (/socios)', () => {
     fixture.detectChanges();
   });
 
-  it('should create the component and display main title and 3 tiers', () => {
+  it('should create the component and display testimonials showcase and community wall titles', () => {
     expect(component).toBeTruthy();
-    const heading = fixture.nativeElement.querySelector('.section-main-title');
-    expect(heading).toBeTruthy();
-    expect(heading.textContent).toContain('Niveles de Socio del Club');
-
-    const tiers = fixture.nativeElement.querySelectorAll('.tier-card');
-    expect(tiers.length).toBe(3);
+    const headings = Array.from(
+      fixture.nativeElement.querySelectorAll('.section-main-title'),
+    ).map((el: any) => (el.textContent || '').trim());
+    expect(headings).toContain('Experiencias en Primera Persona');
+    expect(headings).toContain('Muro de Testimonios del Club');
   });
 
-  it('should link to /socios/fundadores from the founder tier CTA button', () => {
-    const founderBtn = fixture.nativeElement.querySelector('.founder-cta');
-    expect(founderBtn).toBeTruthy();
-    expect(founderBtn.getAttribute('routerlink') || founderBtn.getAttribute('href')).toBe(
-      '/socios/fundadores',
+  it('should link to /socios/emergentes from the join community CTA button', () => {
+    const joinBtn = fixture.nativeElement.querySelector('.join-cta-btn');
+    expect(joinBtn).toBeTruthy();
+    expect(joinBtn.getAttribute('routerlink') || joinBtn.getAttribute('href')).toBe(
+      '/socios/emergentes',
     );
   });
 
@@ -61,21 +60,13 @@ describe('MembersComponent (/socios)', () => {
     expect(brandLink.getAttribute('routerlink') || brandLink.getAttribute('href')).toBe('/');
   });
 
-  it('should link to /socios/emergentes from the emerging tier CTA button', () => {
-    const emergingBtn = fixture.nativeElement.querySelector('.tier-card .default-action');
-    expect(emergingBtn).toBeTruthy();
-    expect(emergingBtn.getAttribute('routerlink') || emergingBtn.getAttribute('href')).toBe(
-      '/socios/emergentes',
-    );
-  });
-
-  it('should link to /experiencias in the desktop nav and not include Prestadores', () => {
+  it('should link to /experiencias and /prestadores in the desktop nav', () => {
     const navLinks = fixture.nativeElement.querySelectorAll('.nav-actions a');
     const hrefs = Array.from(navLinks).map(
       (a: any) => a.getAttribute('routerlink') || a.getAttribute('href'),
     );
     expect(hrefs).toContain('/experiencias');
-    expect(hrefs).not.toContain('/prestadores');
+    expect(hrefs).toContain('/prestadores');
   });
 
   it('should preserve focus when keyboard-focused share card is replaced by arriving active testimonials', () => {

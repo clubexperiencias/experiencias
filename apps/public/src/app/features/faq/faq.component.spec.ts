@@ -169,4 +169,19 @@ describe('FaqComponent', () => {
     expect(document.activeElement).toBe(searchInput);
     expect(component.showConstructionNotice()).toBe(false);
   });
+
+  it('should inject FAQPage JSON-LD structured data on init and remove it on destroy', () => {
+    fixture.detectChanges();
+    const script = document.getElementById('faq-page-jsonld') as HTMLScriptElement | null;
+    expect(script).toBeTruthy();
+    expect(script?.type).toBe('application/ld+json');
+
+    const parsed = JSON.parse(script?.textContent || '{}');
+    expect(parsed['@type']).toBe('FAQPage');
+    expect(Array.isArray(parsed.mainEntity)).toBe(true);
+    expect(parsed.mainEntity.length).toBe(component.faqs.length);
+
+    fixture.destroy();
+    expect(document.getElementById('faq-page-jsonld')).toBeNull();
+  });
 });
