@@ -558,6 +558,34 @@
   border-top: 1px solid var(--glass-border);
 }
 
+.pay-transfer-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 1.65rem 1.2rem;
+  border-top: 1px solid var(--glass-border);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.pay-transfer-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 204, 0, 0.25);
+  border-top-color: #ffcc00;
+  animation: payTransferSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes payTransferSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .pay-transfer-box .pay-transfer-detail {
   flex-direction: column;
   align-items: flex-start;
@@ -651,12 +679,10 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.12) 50%,
-    transparent 80%
-  );
+  background: linear-gradient(115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.12) 50%,
+      transparent 80%);
   transform: translateX(-100%);
   animation: payDropzoneSheen 4.2s ease-in-out infinite;
   pointer-events: none;
@@ -668,11 +694,13 @@
 }
 
 @keyframes payDropzoneGlow {
+
   0%,
   100% {
     border-color: rgba(255, 212, 42, 0.52);
     box-shadow: 0 0 0 1px rgba(255, 212, 42, 0.1), 0 0 14px rgba(255, 212, 42, 0.12);
   }
+
   50% {
     border-color: rgba(255, 212, 42, 0.92);
     box-shadow: 0 0 0 2px rgba(255, 212, 42, 0.22), 0 0 26px rgba(255, 212, 42, 0.28);
@@ -680,10 +708,12 @@
 }
 
 @keyframes payDropzoneSheen {
+
   0%,
   55% {
     transform: translateX(-100%);
   }
+
   100% {
     transform: translateX(100%);
   }
@@ -721,6 +751,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .pay-dropzone,
   .pay-dropzone::before {
     animation: none;

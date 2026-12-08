@@ -18,11 +18,11 @@ const LEGACY_DEMO_TESTIMONIO_EMAILS = new Set([
   'patricio.mendez.sur@gmail.com',
 ]);
 
-const LEGACY_DEMO_TESTIMONIO_PREFIXES = [
-  'Ser Socio Fundador de Experiencias Club me permitió redescubrir Catamarca desde adentro.',
-  'La atención personalizada del Club y la seriedad de los prestadores marcan una diferencia rotunda.',
-  'Empecé como socio emergente reservando una travesía de senderismo en Belén',
-];
+const LEGACY_DEMO_TESTIMONIO_CONTENTS = new Set([
+  'Ser Socio Fundador de Experiencias Club me permitió redescubrir Catamarca desde adentro. La expedición a los Seismiles y el campamento astronómico en Antofagasta fueron impecables en logística, calidez humana y respeto por las comunidades locales.',
+  'La atención personalizada del Club y la seriedad de los prestadores marcan una diferencia rotunda. Los cupos exclusivos para socios plenos nos permitieron acceder a travesías 4x4 que no se consiguen en ninguna agencia tradicional.',
+  'Empecé como socio emergente reservando una travesía de senderismo en Belén y la experiencia superó todas mis expectativas. La plataforma es ágil, transparente y el contacto con el prestador fue inmediato. ¡Pronto pasaré a la membresía plena!',
+]);
 
 export function isLegacyDemoTestimonio(row: {
   id?: string | null;
@@ -35,8 +35,8 @@ export function isLegacyDemoTestimonio(row: {
   const email = (row.email || '').trim().toLowerCase();
   if (email && LEGACY_DEMO_TESTIMONIO_EMAILS.has(email)) return true;
 
-  const content = (row.content || '').trim();
-  if (content && LEGACY_DEMO_TESTIMONIO_PREFIXES.some((prefix) => content.startsWith(prefix))) {
+  const normalizedContent = (row.content || '').trim().replace(/\s+/g, ' ');
+  if (normalizedContent && LEGACY_DEMO_TESTIMONIO_CONTENTS.has(normalizedContent)) {
     return true;
   }
 

@@ -830,4 +830,81 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     );
     expect(blurredAfter.length).toBe(0);
   });
+
+  it('should keep payment sections locked when the default lodging stay is unavailable, and unlock when available', () => {
+    const store = TestBed.inject(ProviderStoreService);
+
+    // Default stay is available -> sections 2 & 3 unlocked
+    expect(component.isLodging()).toBe(true);
+    expect(component.isStep1Complete()).toBe(true);
+    expect(component.isSteps2And3Locked()).toBe(false);
+
+    // Default stay night is unavailable without touching date inputs
+    const todayCheckIn = component.checkInDate();
+    vi.spyOn(store, 'isStayAvailable').mockReturnValue({
+      available: false,
+      unavailableNights: [todayCheckIn],
+    });
+
+    const closedFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const closedComp = closedFixture.componentInstance;
+    closedFixture.detectChanges();
+
+    expect(closedComp.isLodging()).toBe(true);
+    expect(closedComp.form.controls.date.hasError('unavailableNights')).toBe(false);
+    expect(closedComp.isStep1Complete()).toBe(false);
+    expect(closedComp.isSteps2And3Locked()).toBe(true);
+  });
+
+  it('should show transfer details loader while resolving provider accountHolder and then render the real holder name', async () => {
+    const store = TestBed.inject(ProviderStoreService);
+    const expWithCbu: Experience = {
+      ...MOCK_LODGING_EXP,
+      id: 'exp-hidro-loader',
+      slug: 'cabana-del-valle',
+      providerId: 'prov-hidro-remote',
+      providerSlug: 'alquileres-kayak',
+      providerName: 'Alquileres de Kayak e hidropedales',
+      providerCbuAlias: '3840200500000056402423',
+      providerCuitDni: '20-38628297-9',
+      providerBankName: 'Uala Bank S.A.U',
+    };
+
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(expWithCbu);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(expWithCbu);
+    vi.spyOn(expService, 'hasPrivilegedSession').mockReturnValue(true);
+
+    let resolveProvider!: (p: any) => void;
+    vi.spyOn(store, 'getPublicProvider').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveProvider = resolve;
+        }),
+    );
+
+    const loaderFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const loaderComp = loaderFixture.componentInstance;
+    loaderComp.authReady.set(true);
+    loaderComp.paymentMethod.set('transfer');
+    loaderFixture.detectChanges();
+    loaderFixture.detectChanges();
+
+    expect(loaderComp.isLoadingTransferDetails()).toBe(true);
+    expect(loaderFixture.nativeElement.querySelector('.pay-transfer-loading')).toBeTruthy();
+
+    resolveProvider({
+      id: 'prov-hidro-remote',
+      email: 'patricio@club.com',
+      name: 'Patricio Facundo Díaz Tillar',
+      agency: 'Alquileres de Kayak e hidropedales',
+      slug: 'alquileres-kayak',
+      accountHolder: 'Patricio Facundo Díaz Tillar',
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    loaderFixture.detectChanges();
+
+    expect(loaderComp.isLoadingTransferDetails()).toBe(false);
+    expect(loaderFixture.nativeElement.querySelector('.pay-transfer-loading')).toBeNull();
+    expect(loaderComp.transferDestination.accountHolder).toBe('Patricio Facundo Díaz Tillar');
+  });
 });

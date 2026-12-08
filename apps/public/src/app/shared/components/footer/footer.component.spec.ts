@@ -36,38 +36,22 @@ describe('FooterComponent', () => {
     expect(becomeProviderLink?.getAttribute('routerLink')).toBe('/prestadores/emergentes');
   });
 
-  it('should render the black session strip with guest info when not logged in', () => {
+  it('should render the black experiences CTA strip linking to /experiencias', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const sessionBar = compiled.querySelector('.footer-session-bar');
-    expect(sessionBar).toBeTruthy();
-    expect(sessionBar?.textContent).not.toContain('Invitado');
-    expect(sessionBar?.textContent).toContain('Sin membresía activa');
-    const loginBtn = compiled.querySelector('.login-action');
-    expect(loginBtn).toBeTruthy();
-    expect(loginBtn?.getAttribute('routerLink')).toBe('/ingresar');
+    const ctaBar = compiled.querySelector('.footer-cta-bar');
+    expect(ctaBar).toBeTruthy();
+    expect(ctaBar?.textContent).not.toContain('Sin membresía activa');
+    const ctaBtn = compiled.querySelector('.footer-cta-btn');
+    expect(ctaBtn).toBeTruthy();
+    expect(ctaBtn?.getAttribute('routerLink') || ctaBtn?.getAttribute('href')).toBe('/experiencias');
+    expect(ctaBtn?.textContent).toContain('Explorar Experiencias');
   });
 
-  it('should render user email, membership tier and logout button when subscribed', () => {
-    (newsletter as any)._currentMember.set({
-      email: 'socio@example.com',
-      position: 12,
-      joinedAt: new Date().toISOString(),
-      membershipTier: 'emergente',
-      referralCode: 'CAT-TEST01',
-      referralsCount: 0,
-    });
+  it('should hide the experiences CTA strip when hideSessionBar is true', () => {
+    fixture.componentRef.setInput('hideSessionBar', true);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const sessionBar = compiled.querySelector('.footer-session-bar');
-    expect(sessionBar?.textContent).toContain('socio@example.com');
-    expect(sessionBar?.textContent).toContain('Socio Emergente');
-    const logoutBtn = compiled.querySelector('.logout-action') as HTMLButtonElement;
-    expect(logoutBtn).toBeTruthy();
-    expect(logoutBtn.textContent).toContain('Cerrar Sesión');
-
-    const logoutSpy = vi.spyOn(component, 'logout');
-    logoutBtn.click();
-    expect(logoutSpy).toHaveBeenCalled();
+    expect(compiled.querySelector('.footer-cta-bar')).toBeNull();
   });
 });

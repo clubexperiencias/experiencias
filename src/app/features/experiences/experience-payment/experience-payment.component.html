@@ -482,6 +482,12 @@
                   </div>
 
                   @if (paymentMethod() === 'transfer') {
+                  @if (isLoadingTransferDetails()) {
+                  <div class="pay-transfer-loading" role="status" aria-live="polite">
+                    <span class="pay-transfer-spinner" aria-hidden="true"></span>
+                    <span>Cargando datos de transferencia...</span>
+                  </div>
+                  } @else {
                   <div class="pay-transfer-row pay-cbu-row">
                     <span class="pay-label">CBU / CVU o Alias a transferir</span>
                     <div class="pay-cbu-inline-wrap">
@@ -511,6 +517,7 @@
                     <span class="pay-label">Entidad Bancaria o Billetera</span>
                     <strong>{{ transferDestination.entity }}</strong>
                   </div>
+                  }
                   }
                 </div>
 

@@ -213,8 +213,16 @@
                     @for (past of pastDatesHistory(); track past.dateKey) {
                       <div class="history-date-row">
                         <div class="history-date-main">
-                          <span class="history-date-label">{{ past.datePart | fecha: 'larga' }}</span>
-                          @if (past.timePart) {
+                          <span class="history-date-label">
+                            @if (past.endDatePart) {
+                              {{ past.datePart | fecha: 'larga' }} al {{ past.endDatePart | fecha: 'larga' }}
+                            } @else {
+                              {{ past.datePart | fecha: 'larga' }}
+                            }
+                          </span>
+                          @if (past.nightsCount) {
+                            <span class="date-chip-time">{{ past.nightsCount }} {{ past.nightsCount === 1 ? 'noche' : 'noches' }}</span>
+                          } @else if (past.timePart) {
                             <span class="date-chip-time">{{ past.timePart }} hs</span>
                           }
                           <span class="history-members-pill">

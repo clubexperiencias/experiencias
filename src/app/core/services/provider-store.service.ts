@@ -91,6 +91,7 @@ export class ProviderStoreService {
     this.loadStoredRequests(),
   );
   private readonly _deletedProviderIds = signal<Set<string>>(this.loadDeletedProviderIds());
+  private activeProposalLoads = 0;
   private readonly _isLoadingProposals = signal<boolean>(false);
   readonly isLoadingProposals = this._isLoadingProposals.asReadonly();
 
@@ -1491,6 +1492,7 @@ export class ProviderStoreService {
       cuitDni: '',
       cbuAlias: '',
       bankName: '',
+      accountHolder: remoteData.account_holder || undefined,
       verified: true,
       status: remoteData.status || 'aprobado',
       role: 'prestador',
@@ -4513,6 +4515,7 @@ export class ProviderStoreService {
 
   async loadProposalsFromSupabase(providerEmail?: string): Promise<void> {
     if (!isSupabaseConfigured()) return;
+    this.activeProposalLoads += 1;
     this._isLoadingProposals.set(true);
     try {
       const statusFilter = ['pendiente', 'rechazada', 'publicada'];
@@ -4716,7 +4719,10 @@ export class ProviderStoreService {
     } catch (err) {
       console.warn('[ProviderStore] Excepción al cargar propuestas de Supabase:', err);
     } finally {
-      this._isLoadingProposals.set(false);
+      this.activeProposalLoads = Math.max(0, this.activeProposalLoads - 1);
+      if (this.activeProposalLoads === 0) {
+        this._isLoadingProposals.set(false);
+      }
     }
   }
 
@@ -5249,6 +5255,7 @@ export class ProviderStoreService {
 
   getPublicPaymentDetails(
     experience?: ProviderExperience | Experience | null,
+    resolvedProvider?: ProviderUser | null,
   ): PublicPaymentDestination {
     const club = this.expService.getClubProfile();
     const isClub =
@@ -5272,9 +5279,21 @@ export class ProviderStoreService {
 
     const hasPrivileged = this.expService.hasPrivilegedSession();
     if (hasPrivileged && experience.providerCbuAlias) {
+      const provider =
+        resolvedProvider ||
+        (experience.providerId ? this.getProviderById(experience.providerId) : undefined) ||
+        (experience.providerEmail ? this.getProviderByEmail(experience.providerEmail) : undefined) ||
+        (experience.providerSlug ? this.getProviderBySlug(experience.providerSlug) : undefined);
+
+      const resolvedAccountHolder =
+        provider?.accountHolder?.trim() ||
+        provider?.name?.trim() ||
+        experience.providerName ||
+        BANK_TRANSFER_DESTINATION.accountHolder;
+
       return {
         cbu: experience.providerCbuAlias,
-        accountHolder: experience.providerName || BANK_TRANSFER_DESTINATION.accountHolder,
+        accountHolder: resolvedAccountHolder,
         taxId: experience.providerCuitDni || BANK_TRANSFER_DESTINATION.taxId,
         entity: experience.providerBankName || BANK_TRANSFER_DESTINATION.entity,
         isOfficialClub: false,

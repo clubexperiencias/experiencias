@@ -45,7 +45,7 @@ describe('WaitlistComponent All Desktop Modals & Navigation', () => {
     expect(loginBtn.getAttribute('routerlink') || loginBtn.getAttribute('href')).toBe('/ingresar');
   });
 
-  it('should show Mi Perfil in header and Cerrar Sesión in footer when subscribed', () => {
+  it('should show Mi Perfil in header and experiences CTA bar in footer when subscribed', () => {
     (component.newsletter as any)._currentMember.set({
       email: 'socio@experiencias.club',
       fullName: 'Socio Test',
@@ -59,14 +59,10 @@ describe('WaitlistComponent All Desktop Modals & Navigation', () => {
     expect(profileBtn).toBeTruthy();
     expect(profileBtn.textContent).toContain('Mi Perfil');
 
-    const logoutBtn = fixture.nativeElement.querySelector('.footer-session-bar .logout-btn') as HTMLElement;
-    expect(logoutBtn).toBeTruthy();
-    expect(logoutBtn.textContent).toContain('Cerrar Sesión');
-
-    logoutBtn.click();
-    fixture.detectChanges();
-
-    expect(component.newsletter.isSubscribed()).toBe(false);
+    const footerCtaBtn = fixture.nativeElement.querySelector('.footer-cta-bar .footer-cta-btn') as HTMLElement;
+    expect(footerCtaBtn).toBeTruthy();
+    expect(footerCtaBtn.textContent).toContain('Explorar Experiencias');
+    expect(footerCtaBtn.getAttribute('routerlink') || footerCtaBtn.getAttribute('href')).toBe('/experiencias');
   });
 
   it('should show Mi Perfil in mobile menu when subscribed', () => {

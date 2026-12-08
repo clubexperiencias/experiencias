@@ -23,11 +23,13 @@ export class FooterComponent {
   @Input() landscape?: FooterLandscape;
   @Input() hideSessionBar = false;
 
-  get shouldHideSessionBar(): boolean {
+  get shouldHideExperiencesBar(): boolean {
     if (this.hideSessionBar) return true;
-    const url = this.router.url || '';
+    const url = (this.router.url || '').split('?')[0].split('#')[0];
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
     return (
+      url === '/experiencias' ||
+      pathname === '/experiencias' ||
       url.startsWith('/ingresar') ||
       url.startsWith('/login') ||
       url.startsWith('/perfil') ||

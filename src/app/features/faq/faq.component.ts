@@ -238,16 +238,17 @@ export class FaqComponent implements OnInit {
       category: 'prestadores',
       question: '¿Cómo sé que los prestadores son seguros y confiables?',
       answer:
-        'Cada prestador que ves en la plataforma pasa por un proceso de validación local: verificamos que cuente con habilitación provincial vigente de Turismo Activo (Ley N° 5.713) y/o registro en el Portal Municipal de Prestadores Turísticos (NRPMPT) de San Fernando del Valle de Catamarca. Además, las calificaciones y comentarios publicados pertenecen únicamente a viajeros y residentes que realizaron efectivamente la experiencia.',
+        'Cada prestador que ves en la plataforma pasa por un proceso de validación local: verificamos que cuente con habilitación provincial vigente de Turismo Activo (Ley N° 5.713) y/o registro en el Portal Municipal de Prestadores Turísticos (NRPMPT) de San Fernando del Valle de Catamarca. Además, las calificaciones y comentarios publicados pertenecen únicamente a viajeros y residentes que cuentan con un pago aprobado en la plataforma.',
       highlight: 'Prestadores validados con habilitación provincial (Ley N° 5.713) y/o NRPMPT.',
     },
     {
       id: 'sena-blindada-pagos',
       category: 'reservas',
-      question: '¿Cómo se paga la reserva y qué es la "Seña Blindada"?',
+      question: '¿Cómo se paga la reserva?',
       answer:
-        'Buscamos que reserves con tranquilidad y con precios claros. En experiencias de $50.000 ARS o más, asegurás tu lugar online abonando únicamente una seña del 25% más un 5% de Cargo de Protección y Seguro a través de Mercado Pago (débito, crédito o dinero en cuenta), y abonás el 75% restante directamente al prestador el día de la actividad (en efectivo, transferencia o QR). En propuestas locales de menor valor (hasta $30.000 ARS, como salidas en el Dique El Jumeal), el pago se realiza 100% online para que llegues y disfrutes sin demoras.',
-      highlight: 'Seña del 25% + 5% de Protección online en experiencias desde $50.000 ARS.',
+        'Buscamos que reserves con tranquilidad y con precios claros. Al reservar en la plataforma abonás el valor total de la tarifa (aplicando los descuentos o packs vigentes) mediante transferencia bancaria directa al prestador sin recargo, o de forma online a través de Mercado Pago (débito, crédito o dinero en cuenta) sumando el recargo configurado —por ejemplo, con el 12% por defecto, una reserva de $60.000 ARS totaliza $67.200 ARS—. Siempre ves el desglose exacto antes de confirmar el pago.',
+      highlight:
+        'Valor total de la tarifa: transferencia bancaria sin recargo o Mercado Pago con el recargo configurado.',
     },
     {
       id: 'beneficios-reservar-plataforma',
