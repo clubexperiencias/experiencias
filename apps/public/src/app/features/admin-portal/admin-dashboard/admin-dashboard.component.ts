@@ -255,6 +255,44 @@ export class AdminDashboardComponent {
       .slice(0, 5);
   });
 
+  readonly isMembersLoading = computed(() =>
+    typeof this.store.isLoadingMembers === 'function' ? this.store.isLoadingMembers() : false,
+  );
+
+  readonly isSubmissionsLoading = computed(() =>
+    typeof this.store.isLoadingSubmissions === 'function'
+      ? this.store.isLoadingSubmissions()
+      : false,
+  );
+
+  readonly isApplicationsLoading = computed(() =>
+    typeof this.store.isLoadingApplications === 'function'
+      ? this.store.isLoadingApplications()
+      : false,
+  );
+
+  readonly isExperienceRequestsLoading = computed(() => {
+    const proposalsLoading =
+      typeof this.store.providerStore?.isLoadingProposals === 'function'
+        ? this.store.providerStore.isLoadingProposals()
+        : false;
+    const expsLoading =
+      typeof this.isExperiencesLoading === 'function' ? this.isExperiencesLoading() : false;
+    return this.isApplicationsLoading() || proposalsLoading || expsLoading;
+  });
+
+  readonly isDiscountsLoading = computed(() =>
+    typeof this.discountService?.loading === 'function' ? this.discountService.loading() : false,
+  );
+
+  readonly isTopProvidersLoading = computed(() => {
+    const ratingsLoading =
+      typeof this.ratingService?.isLoading === 'function' ? this.ratingService.isLoading() : false;
+    const expsLoading =
+      typeof this.isExperiencesLoading === 'function' ? this.isExperiencesLoading() : false;
+    return this.isApplicationsLoading() || ratingsLoading || expsLoading;
+  });
+
   readonly isFavoritedLoading = computed(() => {
     const expsLoading = typeof this.isExperiencesLoading === 'function' ? this.isExperiencesLoading() : false;
     const membersLoading = typeof this.store.isLoadingMembers === 'function' ? this.store.isLoadingMembers() : false;

@@ -1508,5 +1508,63 @@ describe('AdminExperiencesComponent - Mercado Pago Precedence', () => {
       expect(component.isLoadingDetailFavorites()).toBe(false);
     });
   });
+
+  describe('upcomingDates and pastDatesHistory', () => {
+    it('excludes past dates from upcomingDates and lists only past dates with at least 1 registered member in pastDatesHistory', () => {
+      const exp = {
+        id: 'exp-kayak-hist',
+        slug: 'kayak-hist',
+        title: 'Kayak Dique',
+        dates: ['2020-01-01', '2020-01-05 09:00', '2099-12-20', '2099-12-21 15:00'],
+      } as Experience;
+
+      (mockAdminStore as any).submissions = signal([
+        {
+          id: 'sub-1',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-01-05 09:00',
+          participants: 2,
+          fullName: 'Ana Pérez',
+          email: 'ana@club.com',
+          status: 'aprobado',
+        },
+        {
+          id: 'sub-2',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2020-01-01',
+          participants: 1,
+          fullName: 'Rechazado Test',
+          email: 'rej@club.com',
+          status: 'rechazado',
+        },
+        {
+          id: 'sub-3',
+          experienceId: 'exp-kayak-hist',
+          experienceTitle: 'Kayak Dique',
+          date: '2099-12-20',
+          participants: 1,
+          fullName: 'Socio Futuro',
+          email: 'futuro@club.com',
+          status: 'aprobado',
+        },
+      ]);
+
+      component.editingExperience.set(exp);
+
+      expect(component.upcomingDates()).toEqual(['2099-12-20', '2099-12-21 15:00']);
+      expect(component.pastDatesHistory()).toEqual([
+        {
+          dateKey: '2020-01-05 09:00',
+          datePart: '2020-01-05',
+          timePart: '09:00',
+          participantsCount: 2,
+          bookingsCount: 1,
+          memberNames: ['Ana Pérez'],
+        },
+      ]);
+    });
+  });
 });
 

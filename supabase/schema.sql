@@ -4879,4 +4879,9 @@ WHERE LOWER(TRIM(email)) IN (
   'marcos.alvarez.cat@gmail.com',
   'lucia.guerrero.cordoba@gmail.com',
   'patricio.mendez.sur@gmail.com'
+)
+OR id IN (
+  'c16b277c-ad53-4245-94dc-e236d2e43e18',
+  'a11ac956-7d0f-4e55-a0ee-26c768a1f45f',
+  '5c531f95-a93a-4978-98bf-1365c732ddf1'
 );

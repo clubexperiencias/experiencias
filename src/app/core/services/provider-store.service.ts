@@ -91,6 +91,8 @@ export class ProviderStoreService {
     this.loadStoredRequests(),
   );
   private readonly _deletedProviderIds = signal<Set<string>>(this.loadDeletedProviderIds());
+  private readonly _isLoadingProposals = signal<boolean>(false);
+  readonly isLoadingProposals = this._isLoadingProposals.asReadonly();
 
   private lastSessionRestoreTime = 0;
   private readonly SESSION_RESTORE_TTL_MS = 60_000;
@@ -4511,6 +4513,7 @@ export class ProviderStoreService {
 
   async loadProposalsFromSupabase(providerEmail?: string): Promise<void> {
     if (!isSupabaseConfigured()) return;
+    this._isLoadingProposals.set(true);
     try {
       const statusFilter = ['pendiente', 'rechazada', 'publicada'];
       let expQuery = (this.supabase.from('experiencias') as any)
@@ -4712,6 +4715,8 @@ export class ProviderStoreService {
       }
     } catch (err) {
       console.warn('[ProviderStore] Excepción al cargar propuestas de Supabase:', err);
+    } finally {
+      this._isLoadingProposals.set(false);
     }
   }
 

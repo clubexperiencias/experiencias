@@ -17,7 +17,12 @@ import {
 import { ProviderExperience, ProviderUser } from '../../../core/models/bank-transfer.model';
 import { isClubExperience } from '../../../core/models/club-profile.model';
 import { ArsPipe, FechaPipe } from '../../../shared/pipes/format.pipes';
-import { getLocalTodayIso } from '../../../shared/utils/date.util';
+import {
+  extractDatePart,
+  extractTimePart,
+  getLocalTodayIso,
+  isValidDateOrDateTimeKey,
+} from '../../../shared/utils/date.util';
 import {
   exportExperiencesToCsv,
   getPublicExperienceUrl,
@@ -249,7 +254,108 @@ export class AdminExperiencesComponent implements OnInit {
   readonly upcomingDates = computed<string[]>(() => {
     const e = this.editingExperience();
     if (!e || !e.dates) return [];
-    return e.dates;
+    const today = getLocalTodayIso();
+    return e.dates
+      .filter((d) => {
+        if (!d) return false;
+        const trimmed = String(d).trim();
+        if (!isValidDateOrDateTimeKey(trimmed)) return false;
+        return extractDatePart(trimmed) >= today;
+      })
+      .sort();
+  });
+
+  readonly upcomingDateItems = computed<
+    Array<{ raw: string; datePart: string; timePart: string | null }>
+  >(() =>
+    this.upcomingDates().map((raw) => ({
+      raw,
+      datePart: extractDatePart(raw),
+      timePart: extractTimePart(raw),
+    })),
+  );
+
+  readonly pastDatesHistory = computed<
+    Array<{
+      dateKey: string;
+      datePart: string;
+      timePart: string | null;
+      participantsCount: number;
+      bookingsCount: number;
+      memberNames: string[];
+    }>
+  >(() => {
+    const e = this.editingExperience();
+    if (!e) return [];
+
+    const submissions =
+      typeof this.adminStore.submissions === 'function' ? this.adminStore.submissions() : [];
+    if (!Array.isArray(submissions) || submissions.length === 0) return [];
+
+    const today = getLocalTodayIso();
+    const candidateKeys = new Set<string>();
+    const addKey = (val?: string | null) => {
+      const clean = (val || '').trim().toLowerCase();
+      if (!clean) return;
+      candidateKeys.add(clean);
+      const stripped = clean.replace(/^exp-/, '');
+      candidateKeys.add(stripped);
+      candidateKeys.add(`exp-${stripped}`);
+    };
+    addKey(e.id);
+    addKey(e.slug);
+    addKey(e.initialSlug);
+    if (Array.isArray(e.slugAliases)) {
+      for (const alias of e.slugAliases) addKey(alias);
+    }
+    const normalizedExpTitle = (e.title || '').trim().toLowerCase();
+
+    const byDate = new Map<
+      string,
+      {
+        datePart: string;
+        timePart: string | null;
+        participantsCount: number;
+        bookingsCount: number;
+        memberNames: string[];
+      }
+    >();
+
+    for (const sub of submissions) {
+      if (!sub || sub.status === 'rechazado') continue;
+      const subExpId = (sub.experienceId || '').trim().toLowerCase();
+      const subExpTitle = (sub.experienceTitle || '').trim().toLowerCase();
+      const matchesExp =
+        (subExpId !== '' && candidateKeys.has(subExpId)) ||
+        (normalizedExpTitle !== '' && subExpTitle === normalizedExpTitle);
+      if (!matchesExp) continue;
+
+      const rawDate = (sub.date || '').trim();
+      if (!isValidDateOrDateTimeKey(rawDate)) continue;
+      const datePart = extractDatePart(rawDate);
+      if (datePart >= today) continue;
+
+      const timePart = extractTimePart(rawDate);
+      const existing = byDate.get(rawDate) ?? {
+        datePart,
+        timePart,
+        participantsCount: 0,
+        bookingsCount: 0,
+        memberNames: [],
+      };
+      existing.participantsCount += Math.max(1, Number(sub.participants) || 1);
+      existing.bookingsCount += 1;
+      const memberLabel = (sub.fullName || sub.email || '').trim();
+      if (memberLabel && !existing.memberNames.includes(memberLabel)) {
+        existing.memberNames.push(memberLabel);
+      }
+      byDate.set(rawDate, existing);
+    }
+
+    return Array.from(byDate.entries())
+      .map(([dateKey, info]) => ({ dateKey, ...info }))
+      .filter((item) => item.bookingsCount > 0)
+      .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
   });
 
   readonly detailFeaturedPhotos = computed(() => {

@@ -6,6 +6,43 @@ import { MembershipTier } from '../models/waitlist.model';
 
 const STORAGE_TESTIMONIOS_KEY = 'experiencias_club_testimonios_v1';
 
+const LEGACY_DEMO_TESTIMONIO_IDS = new Set([
+  'c16b277c-ad53-4245-94dc-e236d2e43e18',
+  'a11ac956-7d0f-4e55-a0ee-26c768a1f45f',
+  '5c531f95-a93a-4978-98bf-1365c732ddf1',
+]);
+
+const LEGACY_DEMO_TESTIMONIO_EMAILS = new Set([
+  'marcos.alvarez.cat@gmail.com',
+  'lucia.guerrero.cordoba@gmail.com',
+  'patricio.mendez.sur@gmail.com',
+]);
+
+const LEGACY_DEMO_TESTIMONIO_PREFIXES = [
+  'Ser Socio Fundador de Experiencias Club me permitió redescubrir Catamarca desde adentro.',
+  'La atención personalizada del Club y la seriedad de los prestadores marcan una diferencia rotunda.',
+  'Empecé como socio emergente reservando una travesía de senderismo en Belén',
+];
+
+export function isLegacyDemoTestimonio(row: {
+  id?: string | null;
+  email?: string | null;
+  content?: string | null;
+}): boolean {
+  const id = (row.id || '').trim().toLowerCase();
+  if (id && LEGACY_DEMO_TESTIMONIO_IDS.has(id)) return true;
+
+  const email = (row.email || '').trim().toLowerCase();
+  if (email && LEGACY_DEMO_TESTIMONIO_EMAILS.has(email)) return true;
+
+  const content = (row.content || '').trim();
+  if (content && LEGACY_DEMO_TESTIMONIO_PREFIXES.some((prefix) => content.startsWith(prefix))) {
+    return true;
+  }
+
+  return false;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -80,19 +117,21 @@ export class TestimoniosService {
         if (!error && Array.isArray(data)) {
           if (generation !== this.loadGeneration) return;
 
-          const mapped: SocioTestimonio[] = data.map((row: any) => ({
-            id: row.id,
-            authorDisplay: row.author_display || 'Socio del Club',
-            membershipTier: (row.membership_tier as MembershipTier) || 'emergente',
-            tierLabel: row.tier_label || formatTierLabel(row.membership_tier),
-            memberSince: row.member_since,
-            content: row.content,
-            paymentsCount: Number(row.payments_count) || 0,
-            featured: Boolean(row.featured),
-            active: row.active !== false,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at,
-          }));
+          const mapped: SocioTestimonio[] = data
+            .filter((row: any) => !isLegacyDemoTestimonio(row))
+            .map((row: any) => ({
+              id: row.id,
+              authorDisplay: row.author_display || 'Socio del Club',
+              membershipTier: (row.membership_tier as MembershipTier) || 'emergente',
+              tierLabel: row.tier_label || formatTierLabel(row.membership_tier),
+              memberSince: row.member_since,
+              content: row.content,
+              paymentsCount: Number(row.payments_count) || 0,
+              featured: Boolean(row.featured),
+              active: row.active !== false,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at,
+            }));
 
           this.testimonios.set(mapped);
           this.syncLocalUserTestimonio();
@@ -109,19 +148,21 @@ export class TestimoniosService {
         if (!tableErr && Array.isArray(tableData)) {
           if (generation !== this.loadGeneration) return;
 
-          const mapped: SocioTestimonio[] = tableData.map((row: any) => ({
-            id: row.id,
-            authorDisplay: 'Socio del Club',
-            membershipTier: (row.membership_tier as MembershipTier) || 'emergente',
-            tierLabel: formatTierLabel(row.membership_tier),
-            memberSince: row.created_at,
-            content: row.content,
-            paymentsCount: 0,
-            featured: Boolean(row.featured),
-            active: row.active !== false,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at,
-          }));
+          const mapped: SocioTestimonio[] = tableData
+            .filter((row: any) => !isLegacyDemoTestimonio(row))
+            .map((row: any) => ({
+              id: row.id,
+              authorDisplay: 'Socio del Club',
+              membershipTier: (row.membership_tier as MembershipTier) || 'emergente',
+              tierLabel: formatTierLabel(row.membership_tier),
+              memberSince: row.created_at,
+              content: row.content,
+              paymentsCount: 0,
+              featured: Boolean(row.featured),
+              active: row.active !== false,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at,
+            }));
 
           this.testimonios.set(mapped);
           this.syncLocalUserTestimonio();

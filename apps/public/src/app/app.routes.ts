@@ -64,7 +64,7 @@ const adminChildRoutes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
   {
     path: 'dashboard',
-    title: 'Portal de Admin del Club de Experiencias',
+    title: 'Portal de Admin | EXPERIENCIAS.CLUB',
     loadComponent: () =>
       import('./features/admin-portal/admin-dashboard/admin-dashboard.component').then(
         (m) => m.AdminDashboardComponent,
@@ -96,7 +96,7 @@ const adminChildRoutes: Routes = [
   },
   {
     path: 'comprobantes',
-    title: 'Portal de Admin del Club de Experiencias',
+    title: 'Portal de Admin | EXPERIENCIAS.CLUB',
     loadComponent: () =>
       import('./features/admin-portal/admin-receipts/admin-receipts.component').then(
         (m) => m.AdminReceiptsComponent,
@@ -141,7 +141,7 @@ const adminChildRoutes: Routes = [
   },
   {
     path: 'experiencias',
-    title: 'Portal de Admin del Club de Experiencias',
+    title: 'Portal de Admin | EXPERIENCIAS.CLUB',
     loadComponent: () =>
       import('./features/admin-portal/admin-experiences/admin-experiences.component').then(
         (m) => m.AdminExperiencesComponent,
@@ -265,7 +265,7 @@ const adminRoutes: Routes = [
   },
   {
     path: '',
-    title: 'Portal de Admin del Club de Experiencias',
+    title: 'Portal de Admin | EXPERIENCIAS.CLUB',
     canActivate: [lazyAdminGuard],
     canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>
@@ -353,7 +353,7 @@ const providerRoutes: Routes = [
   },
   {
     path: '',
-    title: 'Portal de Prestadores del Club de Experiencias',
+    title: 'Portal de Prestadores | EXPERIENCIAS.CLUB',
     canActivate: [lazyProviderGuard],
     canActivateChild: [lazyProviderChildGuard],
     loadComponent: () =>
@@ -625,7 +625,7 @@ const publicRoutes: Routes = [
   },
   {
     path: 'admin',
-    title: 'Portal de Admin del Club de Experiencias',
+    title: 'Portal de Admin | EXPERIENCIAS.CLUB',
     canActivate: [lazyAdminGuard],
     canActivateChild: [lazyAdminChildGuard],
     loadComponent: () =>

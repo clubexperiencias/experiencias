@@ -354,7 +354,7 @@ export class BreadcrumbComponent implements OnInit {
   readonly supportWhatsappUrl =
     'https://wa.me/5493515490431?text=' +
     encodeURIComponent(
-      'Hola! Tengo una duda y necesito asistencia con el Club de Experiencias, ¿me podrían ayudar?',
+      'Hola! Tengo una duda y necesito asistencia con EXPERIENCIAS.CLUB, ¿me podrían ayudar?',
     );
 
   readonly instagramUrl = 'https://www.instagram.com/experiencias.club/';

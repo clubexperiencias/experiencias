@@ -1306,6 +1306,10 @@
   box-sizing: border-box;
 }
 
+.testimonials-showcase-card .showcase-add-card .add-testimonial-body {
+  max-width: 560px;
+}
+
 .testimonials-showcase-card .showcase-add-card .add-testimonial-desc {
   max-width: 560px;
 }
@@ -1961,16 +1965,5 @@
 
   .skeleton-testimonial-card.hide-mobile {
     display: none;
-  }
-}
-
-/* Notificación Flotante: Plataforma en Construcción (Posición ajustada más abajo en /socios) */
-.fav-toast-banner.is-construction-toast {
-  bottom: 2rem !important;
-}
-
-@media (max-width: 640px) {
-  .fav-toast-banner.is-construction-toast {
-    bottom: 1rem !important;
   }
 }

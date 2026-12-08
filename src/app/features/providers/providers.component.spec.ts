@@ -23,7 +23,7 @@ describe('ProvidersComponent', () => {
     expect(component).toBeTruthy();
     const heading = fixture.nativeElement.querySelector('.section-main-title');
     expect(heading).toBeTruthy();
-    expect(heading.textContent).toContain('Sé Parte del Club de Experiencias');
+    expect(heading.textContent).toContain('Sé Parte de EXPERIENCIAS.CLUB');
   });
 
   it('should not contain Panel de Gestión in the benefits', () => {

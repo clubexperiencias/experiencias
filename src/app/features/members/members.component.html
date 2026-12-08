@@ -112,15 +112,19 @@
             </div>
           </div>
           } @else {
-          <!-- Card para compartir testimonio (visible únicamente cuando no hay destacados o no cargan) -->
+          <!-- Estado vacío: aún no hay testimonios de Socios Plenos ni Fundadores -->
           <div class="showcase-add-wrap">
             <article class="testimonial-card add-testimonial-card showcase-add-card" (click)="onAddTestimonialClick()"
               role="button" tabindex="0" (keydown.enter)="onAddTestimonialClick()"
               (keydown.space)="onAddTestimonialClick()" title="Compartí tu testimonio en el Club">
+              <div class="add-testimonial-header">
+                <span class="add-testimonial-badge">EXCLUSIVO SOCIOS PLENOS Y FUNDADORES</span>
+              </div>
               <div class="add-testimonial-body">
-                <h3 class="add-testimonial-title">¿Sos socio del Club?</h3>
+                <h3 class="add-testimonial-title">Aún no hay testimonios de Socios Plenos ni Fundadores</h3>
                 <p class="add-testimonial-desc">
-                  Compartí tu vivencia e inspirá a la comunidad con tu relato.
+                  Todavía no se publicaron relatos de Socios Plenos o Fundadores del Club, por eso por el momento no se
+                  muestra ningún testimonio destacado aquí.
                 </p>
               </div>
 
@@ -137,7 +141,7 @@
           <div class="join-card-content">
             <div class="join-text-wrap">
               <span class="section-kicker">CONVOCATORIA ABIERTA</span>
-              <h3 class="join-title">¿Querés ser socio del Club de Experiencias?</h3>
+              <h3 class="join-title">¿Querés ser socio de EXPERIENCIAS.CLUB?</h3>
               <p class="join-description">
                 Sumate a nuestra comunidad de socios. Accedé a cupos prioritarios de los mejores prestadores de
                 Catamarca
@@ -215,7 +219,7 @@
           <div class="join-card-content">
             <div class="join-text-wrap">
               <span class="section-kicker">CONVOCATORIA ABIERTA</span>
-              <h3 class="join-title">¿Querés ser socio del Club de Experiencias?</h3>
+              <h3 class="join-title">¿Querés ser socio de EXPERIENCIAS.CLUB?</h3>
               <p class="join-description">
                 Sumate a nuestra comunidad de socios. Accedé a cupos prioritarios de los mejores prestadores de
                 Catamarca
@@ -235,30 +239,4 @@
 
   <!-- Footer Compartido -->
   <app-footer />
-
-  <!-- Notificación Flotante: Plataforma en Construcción (Estilo Toast Favoritos) -->
-  @if (showConstructionNotice()) {
-  <aside class="fav-toast-banner is-construction-toast" role="status" aria-live="polite">
-    <div class="fav-toast-progress-track" aria-hidden="true">
-      <div class="fav-toast-progress-fill"></div>
-    </div>
-    <div class="fav-toast-left">
-      <div class="fav-toast-icon-circle is-construction-circle">
-        <mat-icon>construction</mat-icon>
-      </div>
-      <div class="fav-toast-info">
-        <strong class="fav-toast-heading">¡Plataforma en Construcción!</strong>
-        <p class="fav-toast-text">
-          Estamos en plena etapa de desarrollo: las reseñas y vivencias de socios mostradas son a modo de demo.
-        </p>
-      </div>
-    </div>
-
-    <div class="fav-toast-actions">
-      <button type="button" class="fav-toast-btn" (click)="dismissConstructionNotice()" title="Cerrar notificación">
-        <span>Entendido</span>
-      </button>
-    </div>
-  </aside>
-  }
 </div>

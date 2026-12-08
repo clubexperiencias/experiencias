@@ -99,7 +99,12 @@
           </a>
         </div>
 
-        @if (recentMembers().length === 0) {
+        @if (isMembersLoading() && recentMembers().length === 0) {
+          <div class="dash-loading-wrap">
+            <div class="dash-spinner"></div>
+            <span>Cargando nómina de socios...</span>
+          </div>
+        } @else if (recentMembers().length === 0) {
           <p class="empty-text">No hay miembros registrados todavía.</p>
         } @else {
           <div class="table-wrap">
@@ -178,7 +183,12 @@
           </a>
         </div>
 
-        @if (recentSubmissions().length === 0) {
+        @if (isSubmissionsLoading() && recentSubmissions().length === 0) {
+          <div class="dash-loading-wrap">
+            <div class="dash-spinner"></div>
+            <span>Cargando comprobantes...</span>
+          </div>
+        } @else if (recentSubmissions().length === 0) {
           <p class="empty-text">No hay comprobantes enviados recientemente.</p>
         } @else {
           <div class="table-wrap">
@@ -261,7 +271,12 @@
           </a>
         </div>
 
-        @if (recentDashboardProviders().length === 0) {
+        @if (isApplicationsLoading() && recentDashboardProviders().length === 0) {
+          <div class="dash-loading-wrap">
+            <div class="dash-spinner"></div>
+            <span>Cargando prestadores y postulaciones...</span>
+          </div>
+        } @else if (recentDashboardProviders().length === 0) {
           <p class="empty-text">No hay prestadores ni postulaciones registradas todavía.</p>
         } @else {
           <div class="table-wrap">
@@ -370,7 +385,12 @@
           </div>
         </div>
 
-        @if (pendingExperienceRequests().length === 0) {
+        @if (isExperienceRequestsLoading() && pendingExperienceRequests().length === 0) {
+          <div class="dash-loading-wrap">
+            <div class="dash-spinner"></div>
+            <span>Cargando solicitudes de experiencias...</span>
+          </div>
+        } @else if (pendingExperienceRequests().length === 0) {
           <p class="empty-text">No hay solicitudes de experiencias pendientes de revisión.</p>
         } @else {
           <div class="table-wrap">
@@ -628,7 +648,17 @@
               </tr>
             </thead>
             <tbody>
-              @for (disc of recentDiscounts(); track disc.id) {
+              @if (isDiscountsLoading() && recentDiscounts().length === 0) {
+                <tr>
+                  <td colspan="7" class="empty-cell">
+                    <div class="dash-loading-wrap" style="padding: 1.5rem 1rem;">
+                      <div class="dash-spinner"></div>
+                      <span>Cargando descuentos...</span>
+                    </div>
+                  </td>
+                </tr>
+              } @else {
+                @for (disc of recentDiscounts(); track disc.id) {
                 <tr>
                   <td>
                     <span class="discount-code-pill" [class.code-auto]="disc.isAutomatic">
@@ -690,6 +720,7 @@
                   </td>
                 </tr>
               }
+              }
             </tbody>
           </table>
         </div>
@@ -727,7 +758,17 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (prov of topRatedProviders(); track prov.slug; let idx = $index) {
+                  @if (isTopProvidersLoading()) {
+                    <tr>
+                      <td colspan="3" class="empty-cell">
+                        <div class="dash-loading-wrap" style="padding: 1.5rem 1rem;">
+                          <div class="dash-spinner"></div>
+                          <span style="font-size: 0.8rem; margin-top: 0.5rem; color: rgba(255, 255, 255, 0.65);">Cargando prestadores...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  } @else {
+                    @for (prov of topRatedProviders(); track prov.slug; let idx = $index) {
                     <tr>
                       <td>
                         <span class="rank-pos-pill">
@@ -765,6 +806,7 @@
                     <tr>
                       <td colspan="3" class="empty-cell">Sin prestadores verificados aún</td>
                     </tr>
+                  }
                   }
                 </tbody>
               </table>

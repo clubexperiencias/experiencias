@@ -187,13 +187,43 @@
                 </div>
               </div>
 
-              @if (upcomingDates().length > 0) {
+              @if (upcomingDateItems().length > 0) {
                 <div class="fiche-dates-section">
                   <h4 class="fiche-subhead-title">Fechas de Salida Programadas</h4>
                   <div class="dates-chips-grid">
-                    @for (d of upcomingDates(); track d) {
+                    @for (item of upcomingDateItems(); track item.raw) {
                       <div class="date-chip-item">
-                        <span class="date-chip-text">{{ d | fecha: 'larga' }}</span>
+                        <span class="date-chip-text">{{ item.datePart | fecha: 'larga' }}</span>
+                        @if (item.timePart) {
+                          <span class="date-chip-time">{{ item.timePart }} hs</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (pastDatesHistory().length > 0) {
+                <div class="fiche-dates-section fiche-history-section">
+                  <div class="fiche-history-head">
+                    <h4 class="fiche-subhead-title">Historial de Salidas Realizadas</h4>
+                    <span class="fiche-history-hint">Solo fechas pasadas con al menos 1 socio registrado</span>
+                  </div>
+                  <div class="history-dates-list">
+                    @for (past of pastDatesHistory(); track past.dateKey) {
+                      <div class="history-date-row">
+                        <div class="history-date-main">
+                          <span class="history-date-label">{{ past.datePart | fecha: 'larga' }}</span>
+                          @if (past.timePart) {
+                            <span class="date-chip-time">{{ past.timePart }} hs</span>
+                          }
+                          <span class="history-members-pill">
+                            {{ past.participantsCount }} {{ past.participantsCount === 1 ? 'socio' : 'socios' }}
+                          </span>
+                        </div>
+                        @if (past.memberNames.length > 0) {
+                          <span class="history-member-names">{{ past.memberNames.join(' · ') }}</span>
+                        }
                       </div>
                     }
                   </div>

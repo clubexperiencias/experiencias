@@ -413,6 +413,36 @@ export class ExperiencePaymentComponent implements OnInit {
     return day.slots;
   });
 
+  readonly isStep1Complete = computed<boolean>(() => {
+    if (this.isBookingBlocked()) return false;
+    const val = this.formValue();
+    const participants = Number(val.participants) || 0;
+    if (participants < 1) return false;
+
+    if (this.isLodging()) {
+      return (
+        Boolean(this.checkInDate()) &&
+        Boolean(this.checkOutDate()) &&
+        this.isCheckOutValid() &&
+        Boolean(val.date?.trim()) &&
+        !this.form.controls.date.hasError('unavailableNights')
+      );
+    }
+
+    if (this.hasNoFixedDates()) {
+      return Boolean(val.date?.trim());
+    }
+
+    const selectedDate = (val.date || '').trim();
+    if (!selectedDate) return false;
+    const match = this.dateOptions().find((opt) => opt.date === selectedDate && !opt.isSoldOut);
+    return Boolean(match);
+  });
+
+  readonly isSteps2And3Locked = computed<boolean>(
+    () => this.isBookingBlocked() || !this.isStep1Complete(),
+  );
+
   selectDay(dayPart: string): void {
     const day = this.dayOptions().find((d) => d.datePart === dayPart);
     if (!day || day.isSoldOut) return;

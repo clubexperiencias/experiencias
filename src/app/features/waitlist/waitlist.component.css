@@ -330,7 +330,7 @@ mat-icon.arrow-icon {
   align-items: center;
   justify-content: center;
   gap: 0.85rem;
-  margin-top: 3.1rem;
+  margin-top: 1.15rem;
   width: 100%;
 }
 
@@ -3602,7 +3602,7 @@ mat-icon.arrow-icon {
   .hero-google-row {
     flex-direction: column;
     gap: 0.45rem;
-    margin-top: 2.65rem;
+    margin-top: 1rem;
   }
 
   .pill-form {

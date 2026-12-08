@@ -4,11 +4,11 @@ import { Meta, Title } from '@angular/platform-browser';
 import { filter } from 'rxjs';
 
 const DEFAULT_PAGE_METADATA = {
-  section: 'Expediciones privadas en Catamarca',
+  section: 'Expediciones y travesías en Catamarca',
   description:
-    'Expediciones andinas y travesías náuticas en Catamarca. Descubrí experiencias privadas y sumate.',
+    'EXPERIENCIAS.CLUB: expediciones andinas y travesías náuticas en Catamarca con prestadores locales habilitados. Descubrí tu próxima experiencia.',
   image: '/assets/images/catamarca-style.png',
-  imageAlt: 'Experiencias y expediciones en Catamarca',
+  imageAlt: 'EXPERIENCIAS.CLUB — Expediciones y travesías en Catamarca',
 };
 
 @Component({
@@ -18,7 +18,7 @@ const DEFAULT_PAGE_METADATA = {
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('Club de Experiencias · Catamarca');
+  protected readonly title = signal('EXPERIENCIAS.CLUB · Catamarca');
   private readonly router = inject(Router);
   private readonly meta = inject(Meta);
   private readonly pageTitle = inject(Title);
@@ -156,14 +156,14 @@ export class App {
       (isLocalHost && (search.includes('portal=prestador') || search.includes('prestador=true')));
 
     const metadata = this.getPageMetadata(url);
-    let title = `Club de Experiencias | ${metadata.section}`;
+    let title = `EXPERIENCIAS.CLUB | ${metadata.section}`;
     let themeColor = '#ffffff';
 
     if (isAdminHost) {
-      title = 'Portal de Admin del Club de Experiencias';
+      title = 'Portal de Admin | EXPERIENCIAS.CLUB';
       themeColor = '#ff5f00';
     } else if (isProviderHost) {
-      title = 'Portal de Prestadores del Club de Experiencias';
+      title = 'Portal de Prestadores | EXPERIENCIAS.CLUB';
       themeColor = '#00388f';
     }
 
@@ -244,9 +244,9 @@ export class App {
     if (path.startsWith('/socios/emergentes') || path === '/emergentes') {
       return {
         section: 'Socio Emergente',
-        description: 'Activá tu membresía emergente en el Club de Experiencias.',
+        description: 'Activá tu cuenta de socio emergente en EXPERIENCIAS.CLUB.',
         image: '/assets/images/catamarca-style.png',
-        imageAlt: 'Socio Emergente',
+        imageAlt: 'Socio Emergente · EXPERIENCIAS.CLUB',
       };
     }
     if (path.startsWith('/comprobantes')) {
@@ -263,15 +263,15 @@ export class App {
         description:
           'Gestioná tus experiencias, fechas, comprobantes e inscriptos desde el portal de prestadores.',
         image: '/assets/images/logo-club-experiencias.png',
-        imageAlt: 'Portal de prestadores del Club de Experiencias',
+        imageAlt: 'Portal de prestadores · EXPERIENCIAS.CLUB',
       };
     }
     if (path.startsWith('/socios')) {
       return {
-        section: 'Socios del Club',
-        description: 'Conocé los niveles de socio y accedé a experiencias privadas en Catamarca.',
+        section: 'Comunidad de Socios',
+        description: 'Conocé la comunidad de socios y reservá experiencias en Catamarca en EXPERIENCIAS.CLUB.',
         image: '/assets/images/catamarca-style.png',
-        imageAlt: 'Socios del Club de Experiencias',
+        imageAlt: 'Socios de EXPERIENCIAS.CLUB',
       };
     }
     return DEFAULT_PAGE_METADATA;

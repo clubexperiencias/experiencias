@@ -228,82 +228,82 @@ export class FaqComponent implements OnInit {
     {
       id: 'que-es-el-club',
       category: 'experiencias',
-      question: '¿Qué es EXPERIENCIAS.CLUB?',
+      question: '¿Qué es EXPERIENCIAS.CLUB y qué actividades puedo reservar?',
       answer:
-        'EXPERIENCIAS.CLUB es una comunidad de exploradores y montañistas diseñada para descubrir los destinos más imponentes y vírgenes de Catamarca (Puna, Volcán Galán, Balcón del Pissis, Dunas de Tatón, Laguna Blanca y más). Conectamos directamente a socios con prestadores y guías locales matriculados, garantizando seguridad, impacto positivo y tarifas preferenciales sin intermediarios innecesarios.',
-      highlight: 'Comunidad andina oficial con curaduría y prestadores locales certificados.',
+        'Somos la plataforma local nacida en Catamarca que te conecta de forma directa con prestadores habilitados —sin intermediarios tradicionales— para vivir expediciones andinas en 4x4, travesías náuticas (kayak y Stand Up Paddle en el Dique El Jumeal), trekking, city tours y propuestas gastronómicas regionales. Podés elegir experiencias privadas para tu grupo o sumarte a salidas compartidas ya programadas.',
+      highlight: 'Conexión directa con prestadores habilitados de Catamarca, sin intermediarios.',
     },
     {
-      id: 'niveles-de-socio',
-      category: 'membresias',
-      question: '¿Cuáles son los niveles de socio y cómo se diferencian?',
+      id: 'prestadores-seguros',
+      category: 'prestadores',
+      question: '¿Cómo sé que los prestadores son seguros y confiables?',
       answer:
-        'Existen tres grados de participación:\n\n• Socio Emergente (Nivel 1): Registro 100% gratuito. Te asigna tu número oficial de socio, credencial digital y acceso anticipado 24h a cupos en preventa.\n\n• Socio Pleno (Nivel 2): Membresía activa con 10% OFF directo en todas las expediciones, cupo prioritario asegurado, salidas exclusivas y regalos de temporada. Inicialmente cuenta con cuota de adquisición bonificada con cupón promocional.\n\n• Socio Fundador (Nivel 3): Cupo exclusivo vitalicio para los primeros 60 socios con 20% OFF de por vida, regalos andinos y trato prioritario histórico.',
-      highlight: 'Podés sumarte gratis como Socio Emergente en menos de un minuto.',
+        'Cada prestador que ves en la plataforma pasa por un proceso de validación local: verificamos que cuente con habilitación provincial vigente de Turismo Activo (Ley N° 5.713) y/o registro en el Portal Municipal de Prestadores Turísticos (NRPMPT) de San Fernando del Valle de Catamarca. Además, las calificaciones y comentarios publicados pertenecen únicamente a viajeros y residentes que realizaron efectivamente la experiencia.',
+      highlight: 'Prestadores validados con habilitación provincial (Ley N° 5.713) y/o NRPMPT.',
     },
     {
-      id: 'fechas-a-coordinar',
+      id: 'sena-blindada-pagos',
+      category: 'reservas',
+      question: '¿Cómo se paga la reserva y qué es la "Seña Blindada"?',
+      answer:
+        'Buscamos que reserves con tranquilidad y con precios claros. En experiencias de $50.000 ARS o más, asegurás tu lugar online abonando únicamente una seña del 25% más un 5% de Cargo de Protección y Seguro a través de Mercado Pago (débito, crédito o dinero en cuenta), y abonás el 75% restante directamente al prestador el día de la actividad (en efectivo, transferencia o QR). En propuestas locales de menor valor (hasta $30.000 ARS, como salidas en el Dique El Jumeal), el pago se realiza 100% online para que llegues y disfrutes sin demoras.',
+      highlight: 'Seña del 25% + 5% de Protección online en experiencias desde $50.000 ARS.',
+    },
+    {
+      id: 'beneficios-reservar-plataforma',
+      category: 'reservas',
+      question: '¿Por qué me conviene reservar por EXPERIENCIAS.CLUB en lugar de coordinar por fuera?',
+      answer:
+        'Al reservar dentro de la plataforma activás beneficios concretos que no existen en un arreglo informal por chat: tu seña cuenta con Garantía Climática, incluís la gestión de tu Seguro de Accidentes Personales antes de iniciar la salida, recibís un voucher claro con punto de encuentro en mapa y recordatorios automáticos por WhatsApp, accedés al álbum de fotos HD de tu jornada y sumás un 5% en créditos para usar en otra experiencia dentro de los siguientes 90 días.',
+      highlight: 'Garantía Climática, seguro incluido, fotos HD y 5% en créditos para próximas salidas.',
+    },
+    {
+      id: 'seguro-accidentes-personales',
       category: 'experiencias',
-      question: '¿Qué significa que una expedición tenga "Fechas y Salidas a Coordinar"?',
+      question: '¿Las actividades incluyen seguro de accidentes personales?',
       answer:
-        'Muchas travesías de alta montaña y expediciones remotas dependen de factores meteorológicos o se arman a medida para grupos reducidos. Al reservar una experiencia con fechas a coordinar, congelás tu arancel con tarifa de socio y luego coordinás con el prestador la fecha exacta que mejor se adapte a tu viaje y a la ventana de buen tiempo.',
-      highlight: 'Asegurás tu lugar y acordás la fecha con total flexibilidad.',
+        'Sí. En las actividades de turismo activo y aventura cargamos tu nombre completo y DNI antes de salir para respaldar tu participación con Seguro de Accidentes Personales (cobertura de muerte, invalidez y asistencia médico-farmacéutica por reintegro a través de aseguradoras autorizadas por la SSN, en línea con la Ley N° 5.713). Al completar tu reserva recibís tu comprobante digital directamente en tu WhatsApp.',
+      highlight: 'Seguro de Accidentes Personales gestionado antes de cada salida con comprobante digital.',
+    },
+    {
+      id: 'salidas-compartidas',
+      category: 'experiencias',
+      question: 'Viajo solo o en pareja, ¿tengo que pagar una camioneta 4x4 completa?',
+      answer:
+        '¡No hace falta! Además de nuestras expediciones privadas a medida, podés anotarte en las Salidas Compartidas hacia destinos como Campo de Piedra Pómez, Ruta de los Seismiles, Balcón del Pissis o Ruinas del Shincal, pagando únicamente por tu plaza. En cada fecha ves en tiempo real cuántos lugares disponibles quedan para completar el grupo; si 48 horas antes no se alcanza el cupo mínimo, podés reprogramar sin cargo o recibir el reintegro del 100% de tu seña.',
+      highlight: 'Sumate a Salidas Compartidas pagando solo tu plaza, con cupos en tiempo real.',
     },
     {
       id: 'clima-suspension',
-      category: 'experiencias',
-      question: '¿Qué sucede si las condiciones climáticas impiden la salida?',
-      answer:
-        'En montaña y travesías andinas la seguridad de cada persona es la prioridad número uno. Si por alertas de viento zonda, temporal o cortes de paso una salida debe posponerse, se coordina una reprogramación de común acuerdo. En caso de no poder reprogramar, tu saldo queda totalmente acreditado para otra experiencia o se reintegra según las políticas del prestador.',
-      highlight: 'Seguridad absoluta y garantía de reprogramación sin penalidades.',
-    },
-    {
-      id: 'reserva-pasos',
       category: 'reservas',
-      question: '¿Cómo hago para reservar una experiencia?',
+      question: '¿Qué pasa si hay mal clima o viento y se suspende la actividad?',
       answer:
-        '1. Ingresá a la sección Experiencias (/experiencias) y elegí la expedición que querés realizar.\n2. Presioná "Reservar Experiencia".\n3. Seleccioná la fecha deseada (o modalidad a coordinar), la cantidad de lugares y tus datos de contacto.\n4. Si tenés un cupón de descuento, ingresalo en la casilla promocional.\n5. Aboná mediante transferencia bancaria al CBU oficial (subiendo el comprobante) o a través de Mercado Pago.\n6. Recibirás la confirmación inmediata en tu correo y en tu perfil de socio.',
-      highlight: 'Confirmación digital con recibo y contacto directo con el guía.',
-    },
-    {
-      id: 'cupon-descuento',
-      category: 'reservas',
-      question: '¿Cómo aplico un código de descuento promocional?',
-      answer:
-        'Al momento de pagar tu experiencia o de activar tu membresía de Socio Pleno, verás una casilla titulada "Código Promocional". Escribí el código provisto para tu membresía o promoción especial y presioná "Aplicar Código". El sistema recalculará automáticamente el monto con el beneficio correspondiente.',
-      highlight: 'Validación instantánea en pantalla antes de finalizar el pago.',
-    },
-    {
-      id: 'cancelar-pausar-suscripcion',
-      category: 'membresias',
-      question: '¿Puedo pausar o cancelar mi suscripción de Socio Pleno cuando quiera?',
-      answer:
-        'Sí, absolutamente. En EXPERIENCIAS.CLUB no creemos en la permanencia obligatoria. Podés pausar tu membresía durante los meses que no viajes o cancelarla en cualquier momento desde /socios/plenos o desde la pestaña de gestión en tu Perfil de Socio.',
-      highlight: 'Sin permanencia obligatoria ni trámites engorrosos.',
-    },
-    {
-      id: 'ser-prestador',
-      category: 'prestadores',
-      question: '¿Cómo puedo sumarme como prestador o guía local?',
-      answer:
-        'Si brindás servicios de turismo aventura, 4x4, trekking, cabalgatas, náutica o alojamiento de montaña en Catamarca, podés postularte en /prestadores/emergentes o a través de nuestro portal de prestadores. Nuestro equipo de curaduría evalúa tu documentación, vehículos, seguros y habilitaciones provinciales/nacionales para integrarte a la red.',
-      highlight: 'Formá parte de la red oficial y recibí reservas directas sin comisiones abusivas.',
+        'En la montaña y en el agua, la seguridad está siempre primero. Si el prestador suspende la salida por viento fuerte en el Dique El Jumeal, tormentas, nieve o condiciones climáticas en altura, se activa automáticamente tu Garantía Climática: elegís reprogramar para la próxima fecha disponible sin costo adicional o solicitás la devolución total de lo abonado online.',
+      highlight: 'Garantía Climática: reprogramación sin cargo o devolución del 100% de lo abonado online.',
     },
     {
       id: 'equipamiento-necesario',
       category: 'experiencias',
-      question: '¿Qué indumentaria o equipamiento debo llevar?',
+      question: '¿Qué está incluido en cada experiencia y qué necesito llevar?',
       answer:
-        'En la ficha detallada de cada experiencia encontrarás el apartado "Detalles de la Experiencia" con dos listas claras: los servicios e indumentaria provista por el prestador (ej. bastones, chalecos, cascos, vianda) y qué debés llevar vos (calzado de trekking con buen agarre, abrigo en capas, cortavientos, anteojos UV y protector solar).',
-      highlight: 'Revisá la sección de Equipamiento antes de cada salida.',
+        'En cada ficha vas a ver detallado qué incluye la tarifa (guía habilitado, traslado, embarcación o equipamiento técnico) y qué gastos corren por cuenta del viajero (como almuerzos o entradas a áreas protegidas). Por ejemplo, si visitás el Campo de Piedra Pómez, tené en cuenta que el ingreso se abona exclusivamente por medios electrónicos —no se acepta efectivo— con tarifas diferenciadas para residentes catamarqueños, argentinos y extranjeros. Para salidas náuticas en El Jumeal, te sugerimos llevar ropa cómoda para mojar, una muda de recambio, zapatillas que puedan mojarse, toalla, botella de agua, gorra y protector solar.',
+      highlight: 'Detalle transparente de servicios provistos, entradas y equipamiento sugerido en cada ficha.',
     },
     {
-      id: 'metodos-de-pago',
-      category: 'reservas',
-      question: '¿Cuáles son los métodos de pago aceptados?',
+      id: 'beneficios-residentes',
+      category: 'membresias',
+      question: 'Vivo en Catamarca, ¿hay descuentos o beneficios para residentes?',
       answer:
-        'Aceptamos Transferencia Bancaria Directa (CBU / Alias oficial del club, validado mediante comprobante adjunto), dinero en cuenta de Mercado Pago y tarjetas de crédito o débito a través de la pasarela segura.',
-      highlight: 'Pagos protegidos con acreditación transparente.',
+        '¡Sí! Como residente catamarqueño podés acceder a los beneficios del Club Catamarca: promociones especiales entre semana (de martes a jueves en el Dique El Jumeal y propuestas del Valle Central), escapadas de fin de semana aprovechando tarifas diferenciales para locales y un 5% en créditos tras cada experiencia completada para probar otra actividad diferente. Además, al dejarnos una breve reseña luego de tu salida, desbloqueás tus fotos en alta calidad y un código de 10% de regalo para compartir con un amigo.',
+      highlight: 'Promociones Club Catamarca entre semana, 5% en créditos y 10% de regalo para un amigo.',
+    },
+    {
+      id: 'ser-prestador',
+      category: 'prestadores',
+      question: 'Tengo un emprendimiento turístico o un alojamiento, ¿cómo me sumo a EXPERIENCIAS.CLUB?',
+      answer:
+        'Si sos prestador de actividades habilitado (con registro vigente bajo Ley N° 5.713 / NRPMPT): te activamos en 48 horas vinculando tu cuenta de Mercado Pago. En las reservas generadas por nuestra plataforma retenés el 92,4% de tu tarifa (solo 6% de comisión con Seña Blindada) y, si usás tu enlace personal para gestionar a tus propios clientes de Instagram, WhatsApp o Google Maps, la comisión para vos es del 0%.\n\nSi administrás un hotel, apart o cabaña: te armamos sin costo una Guía Digital de Bienvenida con código QR (con tu marca, clave de Wi-Fi y recomendaciones locales) y recibís un 5% de comisión mensual liquidado puntualmente el día 5 de cada mes con detalle transparente por cada reserva de $50.000 ARS o más realizada por tus huéspedes.',
+      highlight: 'Activación en 48h con Mercado Pago, 0% en clientes propios y 5% mensual para alojamientos.',
     },
   ];
 
