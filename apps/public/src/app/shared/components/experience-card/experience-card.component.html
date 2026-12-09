@@ -43,6 +43,9 @@
       <span class="exp-region-tag" [class.is-enabled-tag]="!experience.isLocked">
         {{ experience.region }}
       </span>
+      @if (isPast()) {
+        <span class="exp-past-tag">Finalizada</span>
+      }
 
       <!-- En carousel, el botón de favoritos va dentro del media block -->
       @if (variant === 'carousel') {

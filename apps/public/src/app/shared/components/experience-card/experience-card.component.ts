@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { Experience } from '../../../core/models/experience.model';
+import { Experience, isPastExperience } from '../../../core/models/experience.model';
 import { DEFAULT_CLUB_PROFILE, isClubExperience } from '../../../core/models/club-profile.model';
 import { FavoritesService } from '../../../core/services/favorites.service';
 import { ProviderStoreService, slugify } from '../../../core/services/provider-store.service';
@@ -32,6 +32,10 @@ export class ExperienceCardComponent {
   @Output() toggleDetails = new EventEmitter<Experience>();
   @Output() closeDetails = new EventEmitter<Experience>();
   @Output() favoriteToggled = new EventEmitter<{ experience: Experience; event?: Event }>();
+
+  isPast(): boolean {
+    return isPastExperience(this.experience);
+  }
 
   isFavorited(): boolean {
     if (typeof this.isFavoriteOverride === 'boolean') {

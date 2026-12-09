@@ -149,4 +149,28 @@ describe('ExperienceDetailComponent (/experiencias/:slug)', () => {
       expect.objectContaining({ replaceUrl: true }),
     );
   });
+
+  it('should disable Reservar Experiencia buttons and hide upcoming dates for past experiences', () => {
+    const pastExp = {
+      ...KAYAK_DEFAULT_EXPERIENCE,
+      slug: 'kayak',
+      displayLocation: 'pasadas' as const,
+      dates: ['2020-01-01'],
+      datesOnRequest: false,
+      blockBookingWithoutDates: true,
+    };
+    (component.experienceService as any)._experiences.set([pastExp]);
+    fixture.detectChanges();
+
+    expect(component.isPast()).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.cta-blue-btn').length).toBe(0);
+    const disabledBtns = fixture.nativeElement.querySelectorAll('.cta-past-disabled-btn');
+    expect(disabledBtns.length).toBe(2);
+    disabledBtns.forEach((btn: HTMLButtonElement) => {
+      expect(btn.disabled).toBe(true);
+    });
+    const stickyDisabled = fixture.nativeElement.querySelector('.sticky-bar-cta.is-past-disabled') as HTMLButtonElement | null;
+    expect(stickyDisabled).toBeTruthy();
+    expect(stickyDisabled?.disabled).toBe(true);
+  });
 });

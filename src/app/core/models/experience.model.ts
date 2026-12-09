@@ -128,11 +128,106 @@ export const ALTITUDE_OPTIONS: readonly AltitudeOption[] = [
   { value: 6893, label: '6.893 msnm (+6.000 Cumbre Ojos del Salado / Monte Pissis)' },
 ];
 
+export const PROVIDER_SLUG_CHANGE_COOLDOWN_DAYS = 7;
+export const PROVIDER_SLUG_CHANGE_COOLDOWN_MS =
+  PROVIDER_SLUG_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+
+export function getProviderSlugCooldownState(
+  slugChangedAt?: string | null,
+  nowMs: number = Date.now(),
+): {
+  isLocked: boolean;
+  remainingMs: number;
+  remainingDays: number;
+  lastChangedAt: Date | null;
+  nextAllowedAt: Date | null;
+} {
+  if (!slugChangedAt) {
+    return {
+      isLocked: false,
+      remainingMs: 0,
+      remainingDays: 0,
+      lastChangedAt: null,
+      nextAllowedAt: null,
+    };
+  }
+  const changedMs = Date.parse(slugChangedAt);
+  if (!Number.isFinite(changedMs)) {
+    return {
+      isLocked: false,
+      remainingMs: 0,
+      remainingDays: 0,
+      lastChangedAt: null,
+      nextAllowedAt: null,
+    };
+  }
+  const lastChangedAt = new Date(changedMs);
+  const nextAllowedMs = changedMs + PROVIDER_SLUG_CHANGE_COOLDOWN_MS;
+  const remainingMs = Math.max(0, nextAllowedMs - nowMs);
+  if (remainingMs <= 0) {
+    return {
+      isLocked: false,
+      remainingMs: 0,
+      remainingDays: 0,
+      lastChangedAt,
+      nextAllowedAt: null,
+    };
+  }
+  return {
+    isLocked: true,
+    remainingMs,
+    remainingDays: Math.ceil(remainingMs / (24 * 60 * 60 * 1000)),
+    lastChangedAt,
+    nextAllowedAt: new Date(nextAllowedMs),
+  };
+}
+
+export interface ExperienceSlugRedirect {
+  oldSlug: string;
+  experienceId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export function isPastExperience(
+  exp: Pick<
+    Experience,
+    'displayLocation' | 'dates' | 'datesOnRequest' | 'blockBookingWithoutDates' | 'category'
+  > | null | undefined,
+  todayIso?: string,
+): boolean {
+  if (!exp) return false;
+  if (exp.displayLocation === 'pasadas') return true;
+  if (exp.category === 'hospedajes') return false;
+  const rawDates = Array.isArray(exp.dates) ? exp.dates : [];
+  if (rawDates.length === 0) return false;
+
+  const resolvedToday =
+    todayIso ||
+    (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+
+  const dateParts = rawDates
+    .map((entry) => {
+      const m = String(entry || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
+      return m ? m[1] : '';
+    })
+    .filter(Boolean);
+
+  if (dateParts.length === 0) return false;
+  if (dateParts.some((d) => d >= resolvedToday)) return false;
+
+  return exp.blockBookingWithoutDates === true || exp.datesOnRequest === false;
+}
+
 export interface Experience {
   id: string;
   slug: string;
   initialSlug?: string;
   slugAliases?: string[];
+  slugChangedAt?: string;
   title: string;
   shortTitle?: string;
   kicker?: string;
@@ -171,7 +266,7 @@ export interface Experience {
   }[];
   status?: 'publicada' | 'borrador' | 'oculta' | 'pendiente' | 'rechazada';
   category?: 'expediciones' | 'hospedajes' | string;
-  displayLocation?: 'destacada' | 'catalogo' | 'no_listada';
+  displayLocation?: 'destacada' | 'catalogo' | 'pasadas' | 'no_listada';
   publicUrl?: string;
   isExclusiveClub: boolean;
   isLocked?: boolean;

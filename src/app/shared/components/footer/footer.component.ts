@@ -1,5 +1,7 @@
 import { Component, Input, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { NewsletterService } from '../../../core/services/newsletter.service';
 
 export interface FooterLandscape {
@@ -18,6 +20,13 @@ export interface FooterLandscape {
 })
 export class FooterComponent {
   private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   readonly newsletter = inject(NewsletterService);
 
   @Input() landscape?: FooterLandscape;
@@ -25,11 +34,16 @@ export class FooterComponent {
 
   get shouldHideExperiencesBar(): boolean {
     if (this.hideSessionBar) return true;
-    const url = (this.router.url || '').split('?')[0].split('#')[0];
-    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const normalize = (value: string) => value.split('?')[0].split('#')[0].replace(/\/+$/, '');
+    const url = normalize(this.currentUrl() || this.router.url || '');
+    const pathname = typeof window !== 'undefined' ? normalize(window.location.pathname) : '';
     return (
       url === '/experiencias' ||
       pathname === '/experiencias' ||
+      url === '/pago' ||
+      url.endsWith('/pago') ||
+      pathname === '/pago' ||
+      pathname.endsWith('/pago') ||
       url.startsWith('/ingresar') ||
       url.startsWith('/login') ||
       url.startsWith('/perfil') ||

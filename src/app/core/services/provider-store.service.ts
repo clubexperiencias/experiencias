@@ -40,7 +40,11 @@ import {
   discountAmount,
   findDiscountCode,
 } from '../models/bank-transfer.model';
-import { Experience, isPricingPackValidForDate } from '../models/experience.model';
+import {
+  Experience,
+  getProviderSlugCooldownState,
+  isPricingPackValidForDate,
+} from '../models/experience.model';
 import { calculateDiscountAmount } from '../models/discount.model';
 import { DiscountService } from './discount.service';
 import { TransactionalEmailService } from './transactional-email.service';
@@ -1859,6 +1863,7 @@ export class ProviderStoreService {
       slug: req.slug || slugify(req.title) || req.id,
       initialSlug: req.initialSlug,
       slugAliases: req.slugAliases,
+      slugChangedAt: req.slugChangedAt,
       title: req.title,
       description: req.subheading || '',
       category: req.category || 'expediciones',
@@ -2198,7 +2203,12 @@ export class ProviderStoreService {
         if (r.id !== id && r.id !== finalExp.id && r.slug !== finalExp.slug) return r;
         proposalUpdated = true;
         let nextNotes = r.notes;
-        if (finalExp.datesOnRequest !== undefined || finalExp.blockBookingWithoutDates !== undefined) {
+        if (
+          finalExp.datesOnRequest !== undefined ||
+          finalExp.blockBookingWithoutDates !== undefined ||
+          finalExp.slugChangedAt !== undefined ||
+          (finalExp.slugAliases && finalExp.slugAliases.length > 0)
+        ) {
           try {
             let notesObj: Record<string, any> = {};
             if (typeof r.notes === 'object' && r.notes !== null && !Array.isArray(r.notes)) {
@@ -2217,6 +2227,12 @@ export class ProviderStoreService {
             if (finalExp.blockBookingWithoutDates !== undefined) {
               notesObj['block_booking_without_dates'] = finalExp.blockBookingWithoutDates;
             }
+            if (finalExp.slugChangedAt) {
+              notesObj['slug_changed_at'] = finalExp.slugChangedAt;
+            }
+            if (finalExp.slugAliases && finalExp.slugAliases.length > 0) {
+              notesObj['slug_aliases'] = finalExp.slugAliases;
+            }
             nextNotes = JSON.stringify(notesObj);
           } catch {
             // retain existing notes
@@ -2224,6 +2240,9 @@ export class ProviderStoreService {
         }
         return {
           ...r,
+          slug: finalExp.slug || r.slug,
+          slugAliases: finalExp.slugAliases ?? r.slugAliases,
+          slugChangedAt: finalExp.slugChangedAt ?? r.slugChangedAt,
           title: finalExp.title,
           subheading: finalExp.description || r.subheading,
           category: finalExp.category || r.category,
@@ -2309,7 +2328,102 @@ export class ProviderStoreService {
     const localBefore = this._experiences().find((e) => e.id === id || e.slug === id);
     const previousExp = localBefore ?? this.getExperienceById(id) ?? this.getExperienceBySlug(id);
     const proposalBefore = this.findProposalRequestByKey(id);
-    const updated = this.updateExperience(id, updates);
+    const expMatchBefore =
+      this.expService.getExperienceById(id) ||
+      (previousExp?.slug ? this.expService.getExperienceBySlug(previousExp.slug) : undefined);
+
+    const effectiveUpdates: Partial<Omit<ProviderExperience, 'id' | 'createdAt'>> = { ...updates };
+    let slugChanged = false;
+    let previousSlugForRedirect = '';
+
+    if (updates.slug !== undefined) {
+      const normalizedNextSlug = slugify(String(updates.slug || ''));
+      const normalizedPrevSlug = (
+        previousExp?.slug ||
+        expMatchBefore?.slug ||
+        proposalBefore?.slug ||
+        ''
+      )
+        .trim()
+        .toLowerCase();
+
+      if (normalizedNextSlug && normalizedNextSlug !== normalizedPrevSlug) {
+        const lastChangedAt =
+          previousExp?.slugChangedAt ||
+          expMatchBefore?.slugChangedAt ||
+          proposalBefore?.slugChangedAt;
+        const cooldown = getProviderSlugCooldownState(lastChangedAt);
+        if (cooldown.isLocked) {
+          throw new Error(
+            `Podés cambiar el slug de tu experiencia una sola vez cada 7 días (disponible nuevamente en ${cooldown.remainingDays} ${cooldown.remainingDays === 1 ? 'día' : 'días'}).`,
+          );
+        }
+        if (normalizedNextSlug.length > 40) {
+          throw new Error('El slug no puede superar los 40 caracteres.');
+        }
+        if (RESERVED_EXPERIENCE_SLUGS.has(normalizedNextSlug)) {
+          throw new Error('Ese slug está reservado por el sistema. Elegí otro.');
+        }
+
+        const ownIds = new Set(
+          [id, previousExp?.id, expMatchBefore?.id, proposalBefore?.id]
+            .filter((val): val is string => Boolean(val))
+            .map((val) => val.toLowerCase()),
+        );
+        const matchesOtherSlug = (
+          itemId: string | undefined,
+          itemSlug: string | undefined,
+          itemInitialSlug: string | undefined,
+          itemAliases: string[] | undefined,
+        ): boolean => {
+          if (itemId && ownIds.has(itemId.toLowerCase())) return false;
+          if (itemSlug && itemSlug.trim().toLowerCase() === normalizedNextSlug) return true;
+          if (this.expService.isSlugExpiredInRedirects(normalizedNextSlug, itemId)) return false;
+          const historicalCandidates = [itemInitialSlug, ...(itemAliases || [])]
+            .filter((s): s is string => Boolean(s))
+            .map((s) => s.trim().toLowerCase());
+          return historicalCandidates.includes(normalizedNextSlug);
+        };
+
+        const hasConflict =
+          this.expService.isSlugReservedByActiveRedirect(normalizedNextSlug, ownIds) ||
+          this.expService
+            .experiences()
+            .some((e) => matchesOtherSlug(e.id, e.slug, e.initialSlug, e.slugAliases)) ||
+          this._experienceRequests().some((r) =>
+            matchesOtherSlug(r.id, r.slug, r.initialSlug, r.slugAliases),
+          ) ||
+          this._experiences().some((e) =>
+            matchesOtherSlug(e.id, e.slug, e.initialSlug, e.slugAliases),
+          );
+
+        if (hasConflict) {
+          throw new Error('Ese slug ya está en uso por otra experiencia. Elegí otro.');
+        }
+
+        const aliasSet = new Set(
+          [
+            ...(previousExp?.slugAliases || []),
+            ...(expMatchBefore?.slugAliases || []),
+            ...(proposalBefore?.slugAliases || []),
+            normalizedPrevSlug,
+          ]
+            .filter(Boolean)
+            .map((s) => s.trim().toLowerCase()),
+        );
+        aliasSet.delete(normalizedNextSlug);
+
+        effectiveUpdates.slug = normalizedNextSlug;
+        effectiveUpdates.slugAliases = Array.from(aliasSet);
+        effectiveUpdates.slugChangedAt = new Date().toISOString();
+        previousSlugForRedirect = normalizedPrevSlug;
+        slugChanged = true;
+      } else {
+        delete effectiveUpdates.slug;
+      }
+    }
+
+    const updated = this.updateExperience(id, effectiveUpdates);
     const proposalApplied = proposalBefore
       ? this._experienceRequests().find((r) => r.id === proposalBefore.id)
       : undefined;
@@ -2320,10 +2434,13 @@ export class ProviderStoreService {
         previousExp,
         Boolean(localBefore),
         updated,
-        Object.keys(updates) as Array<keyof ProviderExperience>,
+        Object.keys(effectiveUpdates) as Array<keyof ProviderExperience>,
       );
       if (proposalBefore && proposalApplied) {
         const proposalKeys: ReadonlyArray<keyof ExperienceProposalRequest> = [
+          'slug',
+          'slugAliases',
+          'slugChangedAt',
           'title',
           'subheading',
           'category',
@@ -2357,19 +2474,28 @@ export class ProviderStoreService {
     };
 
     const expMatch =
-      this.expService.getExperienceById(id) || this.expService.getExperienceBySlug(updated.slug);
+      expMatchBefore ||
+      this.expService.getExperienceById(id) ||
+      this.expService.getExperienceBySlug(updated.slug);
     if (expMatch) {
       try {
         const mappedStatus =
-          updates.status === 'publicada' ||
-            updates.status === 'oculta' ||
-            updates.status === 'borrador'
-            ? updates.status
-            : updates.status === 'pendiente_publicacion'
+          effectiveUpdates.status === 'publicada' ||
+            effectiveUpdates.status === 'oculta' ||
+            effectiveUpdates.status === 'borrador'
+            ? effectiveUpdates.status
+            : effectiveUpdates.status === 'pendiente_publicacion'
               ? 'pendiente'
               : undefined;
         await this.expService.updateExperience({
           id: expMatch.id,
+          ...(slugChanged
+            ? {
+                slug: updated.slug,
+                slugAliases: updated.slugAliases,
+                slugChangedAt: updated.slugChangedAt,
+              }
+            : {}),
           title: updated.title,
           description: updated.description,
           category: updated.category,
@@ -2380,6 +2506,7 @@ export class ProviderStoreService {
           durationLabel: updated.durationLabel,
           altitudeMeters: updated.altitudeMeters,
           priceArs: updated.priceArs,
+          priceUsd: Math.round((Number(updated.priceArs) || 0) / (getStoredUsdExchangeRate() || 1000)),
           maxSpotsPerGroup: updated.capacityPerDate,
           dates: updated.dates,
           coverImage: updated.coverImage,
@@ -2404,6 +2531,7 @@ export class ProviderStoreService {
     } else if (proposalBefore && isSupabaseConfigured()) {
       try {
         const proposalPayload: Record<string, any> = {
+          ...(slugChanged ? { slug: updated.slug } : {}),
           title: updated.title,
           description: updated.description,
           category: updated.category || 'expediciones',
@@ -2413,6 +2541,7 @@ export class ProviderStoreService {
           duration_label: updated.durationLabel,
           altitude_meters: updated.altitudeMeters ?? 850,
           price_ars: updated.priceArs,
+          price_usd: Math.round((Number(updated.priceArs) || 0) / (getStoredUsdExchangeRate() || 1000)),
           capacity_per_date: updated.capacityPerDate,
           dates: updated.dates,
           cover_image: updated.coverImage,
@@ -2474,7 +2603,11 @@ export class ProviderStoreService {
         if (updates.pricingPacks !== undefined) {
           proposalPayload['pricing_packs'] = updated.pricingPacks ?? [];
         }
-        if (updated.datesOnRequest !== undefined || updated.blockBookingWithoutDates !== undefined) {
+        if (
+          updated.datesOnRequest !== undefined ||
+          updated.blockBookingWithoutDates !== undefined ||
+          slugChanged
+        ) {
           let proposalNotesObj: Record<string, any> = {};
           const currentNotes = proposalBefore.notes || (updated as any).notes;
           if (currentNotes) {
@@ -2498,6 +2631,14 @@ export class ProviderStoreService {
           }
           if (updated.blockBookingWithoutDates !== undefined) {
             proposalNotesObj['block_booking_without_dates'] = updated.blockBookingWithoutDates;
+          }
+          if (slugChanged) {
+            if (updated.slugChangedAt) {
+              proposalNotesObj['slug_changed_at'] = updated.slugChangedAt;
+            }
+            if (updated.slugAliases && updated.slugAliases.length > 0) {
+              proposalNotesObj['slug_aliases'] = updated.slugAliases;
+            }
           }
           proposalPayload['notes'] = JSON.stringify(proposalNotesObj);
         }
@@ -2525,6 +2666,13 @@ export class ProviderStoreService {
         }
         if (!Array.isArray(data) || data.length === 0) {
           throw new Error('No se pudo actualizar la propuesta en el servidor.');
+        }
+        if (slugChanged && previousSlugForRedirect) {
+          void this.expService.registerSlugRedirect(
+            previousSlugForRedirect,
+            proposalBefore.id,
+            updated.slug,
+          );
         }
       } catch (err) {
         rollbackAll();
@@ -4499,7 +4647,10 @@ export class ProviderStoreService {
           difficulty: (newReq.difficulty || 'Moderada').split('(')[0].trim() || 'Moderada',
           duration_label: newReq.duration || '4 horas',
           price_ars: newReq.priceArs,
-          price_usd: newReq.priceUsd || null,
+          price_usd:
+            newReq.priceUsd && newReq.priceUsd > 0
+              ? newReq.priceUsd
+              : Math.round((Number(newReq.priceArs) || 0) / (getStoredUsdExchangeRate() || 1000)),
           capacity_per_date: newReq.capacity || 12,
           best_season: newReq.season || 'Todo el año',
           dates: newReq.dates ? [newReq.dates] : [],
@@ -4650,6 +4801,7 @@ export class ProviderStoreService {
 
           let parsedInitialSlug: string | undefined = undefined;
           let parsedSlugAliases: string[] = [];
+          let parsedSlugChangedAt: string | undefined = undefined;
           let parsedDatesOnRequest: boolean | undefined = undefined;
           let parsedBlockBookingWithoutDates: boolean | undefined = undefined;
           if (row.notes) {
@@ -4659,6 +4811,8 @@ export class ProviderStoreService {
                 else if (row.notes.initialSlug) parsedInitialSlug = String(row.notes.initialSlug);
                 const aliases = row.notes.slug_aliases || row.notes.slugAliases;
                 if (Array.isArray(aliases)) parsedSlugAliases = aliases.map(String);
+                const changedAt = row.notes.slug_changed_at || row.notes.slugChangedAt;
+                if (changedAt) parsedSlugChangedAt = String(changedAt);
                 if (typeof row.notes.dates_on_request === 'boolean') parsedDatesOnRequest = row.notes.dates_on_request;
                 else if (typeof row.notes.datesOnRequest === 'boolean') parsedDatesOnRequest = row.notes.datesOnRequest;
                 if (typeof row.notes.block_booking_without_dates === 'boolean') parsedBlockBookingWithoutDates = row.notes.block_booking_without_dates;
@@ -4671,6 +4825,8 @@ export class ProviderStoreService {
                   else if (p.initialSlug) parsedInitialSlug = String(p.initialSlug);
                   const aliases = p.slug_aliases || p.slugAliases;
                   if (Array.isArray(aliases)) parsedSlugAliases = aliases.map(String);
+                  const changedAt = p.slug_changed_at || p.slugChangedAt;
+                  if (changedAt) parsedSlugChangedAt = String(changedAt);
                   if (typeof p.dates_on_request === 'boolean') parsedDatesOnRequest = p.dates_on_request;
                   else if (typeof p.datesOnRequest === 'boolean') parsedDatesOnRequest = p.datesOnRequest;
                   if (typeof p.block_booking_without_dates === 'boolean') parsedBlockBookingWithoutDates = p.block_booking_without_dates;
@@ -4687,6 +4843,7 @@ export class ProviderStoreService {
             slug: row.slug || undefined,
             initialSlug: parsedInitialSlug || undefined,
             slugAliases: parsedSlugAliases.length > 0 ? parsedSlugAliases : undefined,
+            slugChangedAt: parsedSlugChangedAt || undefined,
             providerId: row.provider_id || '',
             providerName: row.provider_name || '',
             providerAgency: row.provider_agency || '',

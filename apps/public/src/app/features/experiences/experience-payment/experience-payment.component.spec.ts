@@ -317,7 +317,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     component.checkOutDate.set('2026-12-13');
     component.receiptFile.set(new File(['dummy'], 'receipt.png', { type: 'image/png' }));
 
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
     const store = TestBed.inject(ProviderStoreService);
     vi.spyOn(store, 'submitTransfer').mockRejectedValue(
       new Error('No se pudo subir el archivo a Supabase Storage: new row violates row-level security policy'),
@@ -905,5 +905,107 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     expect(loaderComp.isLoadingTransferDetails()).toBe(false);
     expect(loaderFixture.nativeElement.querySelector('.pay-transfer-loading')).toBeNull();
     expect(loaderComp.transferDestination.accountHolder).toBe('Patricio Facundo Díaz Tillar');
+  });
+
+  it('should redirect /:slug/pago back to /:slug when the experience is past', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const pastExp: Experience = {
+      ...MOCK_LODGING_EXP,
+      id: 'exp-past-redirect',
+      slug: 'cabana-del-valle',
+      category: 'expediciones',
+      displayLocation: 'pasadas',
+      dates: ['2020-01-01'],
+      datesOnRequest: false,
+      blockBookingWithoutDates: true,
+    };
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(pastExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(pastExp);
+
+    const pastFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    pastFixture.detectChanges();
+    TestBed.flushEffects();
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      ['/experiencias', 'cabana-del-valle'],
+      expect.objectContaining({ replaceUrl: true }),
+    );
+  });
+
+  it('should disable Aplicar discount button until at least one non-space character is entered and cap input at 15 characters', () => {
+    const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const discComp = discFixture.componentInstance;
+    discComp.authReady.set(true);
+    discFixture.detectChanges();
+
+    const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
+    const applyBtn = discFixture.nativeElement.querySelector('.pay-discount-apply') as HTMLButtonElement | null;
+
+    expect(inputEl).toBeTruthy();
+    expect(applyBtn).toBeTruthy();
+    expect(inputEl?.getAttribute('maxlength')).toBe('15');
+    expect(applyBtn?.disabled).toBe(true);
+
+    // Whitespace-only keeps button disabled
+    discComp.onDiscountInput('   ');
+    discFixture.detectChanges();
+    expect(applyBtn?.disabled).toBe(true);
+
+    // Non-empty enables button and clamps to 15 chars
+    discComp.onDiscountInput('CODIGODEDESCUENTOLARGO123');
+    discFixture.detectChanges();
+    expect(discComp.discountInput()).toBe('CODIGODEDESCUEN');
+    expect(discComp.discountInput().length).toBe(15);
+    expect(applyBtn?.disabled).toBe(false);
+  });
+
+  it('should sequentially pulse each available date for 1s and + Más fechas for 2s in a loop until a date is selected', () => {
+    vi.useFakeTimers();
+    try {
+      const multiWeekExp: Experience = {
+        ...MOCK_LODGING_EXP,
+        id: 'exp-anim-dates',
+        slug: 'cabana-del-valle',
+        category: 'expediciones',
+        dates: ['2099-07-01', '2099-07-03', '2099-07-15'],
+      };
+      vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(multiWeekExp);
+      vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(multiWeekExp);
+
+      const animFixture = TestBed.createComponent(ExperiencePaymentComponent);
+      const animComp = animFixture.componentInstance;
+      animComp.authReady.set(true);
+      animFixture.detectChanges();
+      TestBed.flushEffects();
+
+      // Week 1 shows 2099-07-01, 2099-07-03, plus __load_more__ (because 2099-07-15 is in a later week)
+      expect(animComp.pulsingDateKey()).toBe('2099-07-01');
+
+      // After 1s -> advances to second date
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('2099-07-03');
+
+      // After 1s -> advances to + Más fechas card
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('__load_more__');
+
+      // After 1s on + Más fechas -> STILL pulsing (2s duration)
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('__load_more__');
+
+      // After 2nd second on + Más fechas -> loops back to first date
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('2099-07-01');
+
+      // Selecting a date immediately stops the attention animation
+      animComp.selectDay('2099-07-01');
+      animFixture.detectChanges();
+      TestBed.flushEffects();
+      expect(animComp.pulsingDateKey()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,9 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Experience, ExperienceAlbumPhoto } from '../models/experience.model';
+import {
+  Experience,
+  ExperienceAlbumPhoto,
+  ExperienceSlugRedirect,
+  PROVIDER_SLUG_CHANGE_COOLDOWN_MS,
+} from '../models/experience.model';
 import { SUPABASE_CLIENT, isSupabaseConfigured } from '../supabase/supabase.client';
 import {
   ClubProfile,
   DEFAULT_CLUB_PROFILE,
+  getStoredUsdExchangeRate,
   isClubExperience,
 } from '../models/club-profile.model';
 
@@ -12,6 +18,7 @@ export const STORAGE_KEY = 'club_experiencias_catalog_v1';
 export const PRIVILEGED_STORAGE_KEY = 'club_experiencias_privileged_v1';
 export const PRIVILEGED_OWNER_KEY = 'club_experiencias_privileged_v1_owner';
 export const DELETED_STORAGE_KEY = 'club_experiencias_deleted_ids_v1';
+export const SLUG_REDIRECTS_STORAGE_KEY = 'club_experiencias_slug_redirects_v1';
 export const RESERVED_EXPERIENCE_SLUGS = new Set([
   'fotos',
   'prestadores',
@@ -292,15 +299,171 @@ export const DEFAULT_EXPERIENCES: Experience[] = [];
 export class ExperienceService {
   private readonly supabase = inject(SUPABASE_CLIENT);
   private readonly _experiences = signal<Experience[]>(this.loadInitialExperiences());
+  private readonly _slugRedirects = signal<ExperienceSlugRedirect[]>(this.loadStoredSlugRedirects());
   private readonly _hasRemoteExperiences = signal(false);
   private readonly _isLoading = signal<boolean>(isSupabaseConfigured());
   private pendingLoadsCount = 0;
 
   readonly experiences = this._experiences.asReadonly();
+  readonly slugRedirects = this._slugRedirects.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
   readonly publishedExperiences = computed(() =>
     this._experiences().filter((e) => e.status === 'publicada'),
   );
+
+  private loadStoredSlugRedirects(): ExperienceSlugRedirect[] {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(SLUG_REDIRECTS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (r: any) =>
+            r &&
+            typeof r.oldSlug === 'string' &&
+            typeof r.experienceId === 'string' &&
+            typeof r.expiresAt === 'string',
+        )
+        .map((r: any) => ({
+          oldSlug: r.oldSlug.trim().toLowerCase(),
+          experienceId: String(r.experienceId),
+          createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
+          expiresAt: r.expiresAt,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  private persistSlugRedirects(list: ExperienceSlugRedirect[]): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(SLUG_REDIRECTS_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  getActiveSlugRedirect(
+    slug: string,
+    nowMs: number = Date.now(),
+  ): ExperienceSlugRedirect | undefined {
+    const clean = (slug || '').trim().toLowerCase();
+    if (!clean) return undefined;
+    return this._slugRedirects().find((r) => {
+      if (r.oldSlug !== clean) return false;
+      const expMs = Date.parse(r.expiresAt);
+      return Number.isFinite(expMs) && expMs > nowMs;
+    });
+  }
+
+  isSlugExpiredInRedirects(
+    slug: string,
+    experienceId?: string,
+    nowMs: number = Date.now(),
+  ): boolean {
+    const clean = (slug || '').trim().toLowerCase();
+    if (!clean) return false;
+    if (this.getActiveSlugRedirect(clean, nowMs)) return false;
+    return this._slugRedirects().some((r) => {
+      if (r.oldSlug !== clean) return false;
+      if (experienceId && r.experienceId !== experienceId) return false;
+      const expMs = Date.parse(r.expiresAt);
+      return Number.isFinite(expMs) && expMs <= nowMs;
+    });
+  }
+
+  isSlugReservedByActiveRedirect(
+    slug: string,
+    excludeExperienceIds?: Iterable<string>,
+    nowMs: number = Date.now(),
+  ): boolean {
+    const active = this.getActiveSlugRedirect(slug, nowMs);
+    if (!active) return false;
+    if (excludeExperienceIds) {
+      const excluded = new Set(Array.from(excludeExperienceIds).map((id) => id.toLowerCase()));
+      if (excluded.has(active.experienceId.toLowerCase())) return false;
+    }
+    return true;
+  }
+
+  async loadSlugRedirectsFromSupabase(): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+    try {
+      const { data, error } = await (this.supabase.from('experiencias_slug_redirects') as any)
+        .select('old_slug, experience_id, created_at, expires_at')
+        .gt('expires_at', new Date().toISOString());
+      if (error || !Array.isArray(data)) return;
+      const mapped: ExperienceSlugRedirect[] = data
+        .filter((r: any) => r?.old_slug && r?.experience_id && r?.expires_at)
+        .map((r: any) => ({
+          oldSlug: String(r.old_slug).trim().toLowerCase(),
+          experienceId: String(r.experience_id),
+          createdAt: String(r.created_at || new Date().toISOString()),
+          expiresAt: String(r.expires_at),
+        }));
+      this._slugRedirects.set(mapped);
+      this.persistSlugRedirects(mapped);
+    } catch {
+      // Fallback silencioso si la tabla aún no fue migrada en remoto
+    }
+  }
+
+  async registerSlugRedirect(
+    oldSlug: string,
+    experienceId: string,
+    newSlug?: string,
+    ttlMs: number = PROVIDER_SLUG_CHANGE_COOLDOWN_MS,
+  ): Promise<void> {
+    const cleanOld = (oldSlug || '').trim().toLowerCase();
+    const cleanNew = (newSlug || '').trim().toLowerCase();
+    if (!cleanOld || !experienceId || cleanOld === cleanNew) return;
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + ttlMs).toISOString();
+    const entry: ExperienceSlugRedirect = {
+      oldSlug: cleanOld,
+      experienceId,
+      createdAt: nowIso,
+      expiresAt: expiresIso,
+    };
+
+    const nextList = [
+      ...this._slugRedirects().filter((r) => {
+        if (r.oldSlug === cleanOld) return false;
+        if (cleanNew && r.oldSlug === cleanNew && r.experienceId === experienceId) return false;
+        return true;
+      }),
+      entry,
+    ];
+    this._slugRedirects.set(nextList);
+    this.persistSlugRedirects(nextList);
+
+    if (isSupabaseConfigured()) {
+      try {
+        await (this.supabase.from('experiencias_slug_redirects') as any).upsert(
+          {
+            old_slug: cleanOld,
+            experience_id: experienceId,
+            created_at: nowIso,
+            expires_at: expiresIso,
+          },
+          { onConflict: 'old_slug' },
+        );
+        if (cleanNew) {
+          await (this.supabase.from('experiencias_slug_redirects') as any)
+            .delete()
+            .eq('old_slug', cleanNew)
+            .eq('experience_id', experienceId);
+        }
+      } catch (err) {
+        console.warn('[ExperienceService] No se pudo registrar redirect temporal de slug:', err);
+      }
+    }
+  }
 
   getPublishedExperienceBySlug(slug: string): Experience | undefined {
     if (!slug) return undefined;
@@ -308,7 +471,15 @@ export class ExperienceService {
     const published = this.publishedExperiences();
     const exact = published.find((e: Experience) => (e.slug || '').trim().toLowerCase() === clean);
     if (exact) return exact;
+
+    const activeRedirect = this.getActiveSlugRedirect(clean);
+    if (activeRedirect) {
+      const target = published.find((e) => e.id === activeRedirect.experienceId);
+      if (target) return target;
+    }
+
     return published.find((e: Experience) => {
+      if (this.isSlugExpiredInRedirects(clean, e.id)) return false;
       const expSlug = (e.slug || '').trim().toLowerCase();
       const expId = (e.id || '').trim().toLowerCase();
       const initialSlug = (e.initialSlug || '').trim().toLowerCase();
@@ -438,7 +609,14 @@ export class ExperienceService {
     const exact = all.find((e) => (e.slug || '').trim().toLowerCase() === clean);
     if (exact) return exact;
 
+    const activeRedirect = this.getActiveSlugRedirect(clean);
+    if (activeRedirect) {
+      const target = all.find((e) => e.id === activeRedirect.experienceId);
+      if (target) return target;
+    }
+
     const matches = all.filter((e) => {
+      if (this.isSlugExpiredInRedirects(clean, e.id)) return false;
       const expSlug = (e.slug || '').trim().toLowerCase();
       const initialSlug = (e.initialSlug || '').trim().toLowerCase();
       const hasAlias =
@@ -579,6 +757,7 @@ export class ExperienceService {
       const isRenameInUse = (s: string) => {
         const sLower = s.toLowerCase();
         if (RESERVED_EXPERIENCE_SLUGS.has(sLower)) return true;
+        if (this.isSlugReservedByActiveRedirect(sLower, [targetId])) return true;
         return prevList.some((e) => {
           if (
             e.id === targetId ||
@@ -587,6 +766,7 @@ export class ExperienceService {
             return false;
           }
           if (e.slug && e.slug.toLowerCase() === sLower) return true;
+          if (this.isSlugExpiredInRedirects(sLower, e.id)) return false;
           if (e.initialSlug && e.initialSlug.toLowerCase() === sLower) return true;
           if (Array.isArray(e.slugAliases) && e.slugAliases.some((a) => a && a.toLowerCase() === sLower)) {
             return true;
@@ -670,6 +850,14 @@ export class ExperienceService {
 
     this._experiences.set(nextList);
     this.persistToLocalStorage(nextList);
+
+    if (
+      current.slug &&
+      resultingSlug &&
+      current.slug.trim().toLowerCase() !== resultingSlug.trim().toLowerCase()
+    ) {
+      void this.registerSlugRedirect(current.slug, merged.id, resultingSlug);
+    }
 
     if (isSupabaseConfigured()) {
       try {
@@ -849,6 +1037,7 @@ export class ExperienceService {
         if (merged.mpConnected !== undefined) notesObj['mp_connected'] = merged.mpConnected;
         if (merged.initialSlug) notesObj['initial_slug'] = merged.initialSlug;
         if (merged.slugAliases && merged.slugAliases.length > 0) notesObj['slug_aliases'] = merged.slugAliases;
+        if (merged.slugChangedAt) notesObj['slug_changed_at'] = merged.slugChangedAt;
         if (merged.datesOnRequest !== undefined) notesObj['dates_on_request'] = merged.datesOnRequest;
         if (merged.blockBookingWithoutDates !== undefined) notesObj['block_booking_without_dates'] = merged.blockBookingWithoutDates;
 
@@ -1099,9 +1288,12 @@ export class ExperienceService {
     const isSlugInUse = (s: string) => {
       const sLower = s.toLowerCase();
       if (RESERVED_EXPERIENCE_SLUGS.has(sLower)) return true;
+      const excludeIds = newExp.id ? [newExp.id, `exp-${newExp.id}`] : undefined;
+      if (this.isSlugReservedByActiveRedirect(sLower, excludeIds)) return true;
       return list.some((e) => {
         if (newExp.id && (e.id === newExp.id || e.id === `exp-${newExp.id}`)) return false;
         if (e.slug && e.slug.toLowerCase() === sLower) return true;
+        if (this.isSlugExpiredInRedirects(sLower, e.id)) return false;
         if (e.initialSlug && e.initialSlug.toLowerCase() === sLower) return true;
         if (Array.isArray(e.slugAliases) && e.slugAliases.some((a) => a && a.toLowerCase() === sLower)) {
           return true;
@@ -1880,7 +2072,10 @@ export class ExperienceService {
                   altitudeMeters: safeAltitude,
                   bestSeason: p.bestSeason || 'Todo el año',
                   priceArs: p.priceArs || 0,
-                  priceUsd: p.priceUsd || 70,
+                  priceUsd:
+                    p.priceUsd && p.priceUsd > 0
+                      ? p.priceUsd
+                      : Math.round((Number(p.priceArs) || 0) / (getStoredUsdExchangeRate() || 1000)),
                   maxSpotsPerGroup: p.capacityPerDate || 12,
                   dates: Array.isArray(p.dates) ? p.dates : [],
                   status: 'publicada',
@@ -2023,7 +2218,10 @@ export class ExperienceService {
                     altitudeMeters: rAltitudeMeters,
                     bestSeason: r.season || 'Todo el año',
                     priceArs: r.priceArs || 0,
-                    priceUsd: r.priceUsd || 70,
+                    priceUsd:
+                      r.priceUsd && r.priceUsd > 0
+                        ? r.priceUsd
+                        : Math.round((Number(r.priceArs) || 0) / (getStoredUsdExchangeRate() || 1000)),
                     promosAndPricing: r.promosAndPricing || undefined,
                     maxSpotsPerGroup: r.capacity || 12,
                     dates: Array.isArray(r.dates) ? r.dates : r.dates ? [r.dates] : [],
@@ -2526,6 +2724,7 @@ export class ExperienceService {
       }
 
       if (data && data.length > 0) {
+        void this.loadSlugRedirectsFromSupabase();
         let providerBankingMap = new Map<
           string,
           { cbu_alias?: string; cuit_dni?: string; bank_name?: string }
@@ -2700,7 +2899,10 @@ export class ExperienceService {
             promosAndPricing: exp.promos_and_pricing || undefined,
             pricingPacks: Array.isArray(exp.pricing_packs) && exp.pricing_packs.length > 0 ? exp.pricing_packs : undefined,
             priceArs: exp.price_ars,
-            priceUsd: exp.price_usd ?? 70,
+            priceUsd:
+              exp.price_usd !== null && exp.price_usd !== undefined
+                ? exp.price_usd
+                : Math.round((Number(exp.price_ars) || 0) / (clubProfile.usdExchangeRate || 1000)),
             maxSpotsPerGroup: exp.capacity_per_date || 12,
             coverImage: image,
             galleryImages: combinedGallery,
@@ -2834,6 +3036,23 @@ export class ExperienceService {
               } catch { }
               return undefined;
             })(),
+            slugChangedAt: (() => {
+              try {
+                if (exp.notes && typeof exp.notes === 'object' && !Array.isArray(exp.notes)) {
+                  const changedAt = (exp.notes as any).slug_changed_at || (exp.notes as any).slugChangedAt;
+                  if (changedAt) return String(changedAt);
+                }
+                if (typeof exp.notes === 'string') {
+                  const trimmed = exp.notes.trim();
+                  if (trimmed.startsWith('{')) {
+                    const p = JSON.parse(trimmed);
+                    const changedAt = p.slug_changed_at || p.slugChangedAt;
+                    if (changedAt) return String(changedAt);
+                  }
+                }
+              } catch { }
+              return undefined;
+            })(),
             mpConnected: (() => {
               if (!isClub) {
                 const provMp = (exp.provider_id ? providerMpMap.get(exp.provider_id) : undefined) || (email ? providerMpMap.get(email) : undefined);
@@ -2880,7 +3099,9 @@ export class ExperienceService {
             createdAt: exp.created_at || undefined,
             status: exp.status || 'publicada',
             category: exp.category || 'expediciones',
-            displayLocation: (exp.display_location as 'destacada' | 'catalogo' | 'no_listada') || 'destacada',
+            displayLocation:
+              (exp.display_location as 'destacada' | 'catalogo' | 'pasadas' | 'no_listada') ||
+              'destacada',
             publicUrl: exp.public_url || (exp.category === 'hospedajes' ? `https://experiencias.club/experiencias/hospedajes/${exp.slug}` : `https://experiencias.club/experiencias/${exp.slug}`),
             isExclusiveClub: true,
             isLocked: false,

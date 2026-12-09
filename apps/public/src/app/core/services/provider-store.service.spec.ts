@@ -2326,5 +2326,79 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(fromSpy).not.toHaveBeenCalledWith('prestadores');
     });
   });
+
+  describe('saveExperienceChanges - provider slug change cooldown (7 days)', () => {
+    it('should allow changing slug once, record slugChangedAt, and block a second change within 7 days', async () => {
+      const updateExpSpy = vi.spyOn(expService, 'updateExperience').mockResolvedValue(undefined as any);
+      vi.spyOn(expService, 'getExperienceById').mockReturnValue({
+        id: 'exp-slug-1',
+        slug: 'caminata-abc123',
+        title: 'Caminata',
+        description: 'Descripción de caminata',
+        region: 'Valle Central y Ambato',
+        difficulty: 'Baja',
+        durationDays: 1,
+        durationLabel: '3 horas',
+        altitudeMeters: 850,
+        priceArs: 10000,
+        priceUsd: 10,
+        maxSpotsPerGroup: 12,
+        coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
+        galleryImages: [],
+        highlights: [],
+        included: [],
+        isExclusiveClub: false,
+      } as any);
+
+      (store as any)._experiences.set([
+        {
+          id: 'exp-slug-1',
+          slug: 'caminata-abc123',
+          title: 'Caminata',
+          description: 'Descripción de caminata',
+          region: 'Valle Central y Ambato',
+          meetingPoint: 'Dique',
+          difficulty: 'Baja',
+          durationLabel: '3 horas',
+          priceArs: 10000,
+          capacityPerDate: 12,
+          dates: [],
+          status: 'publicada',
+          providerId: 'prov-1',
+          providerName: 'Prestador',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]);
+
+      // 1st change -> succeeds and stamps slugChangedAt
+      const updated = await store.saveExperienceChanges('exp-slug-1', {
+        slug: 'caminata-el-jumeal',
+      });
+      expect(updated.slug).toBe('caminata-el-jumeal');
+      expect(updated.slugChangedAt).toBeTruthy();
+      expect(updated.slugAliases).toContain('caminata-abc123');
+      expect(updateExpSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'exp-slug-1',
+          slug: 'caminata-el-jumeal',
+          slugChangedAt: updated.slugChangedAt,
+        }),
+      );
+
+      // 2nd change immediately -> blocked by 7-day cooldown
+      await expect(
+        store.saveExperienceChanges('exp-slug-1', { slug: 'otro-slug-nuevo' }),
+      ).rejects.toThrow(/una sola vez cada 7 días/i);
+
+      // Unrelated edit (e.g. priceArs) during cooldown -> still succeeds
+      const priceUpdated = await store.saveExperienceChanges('exp-slug-1', {
+        slug: 'caminata-el-jumeal',
+        priceArs: 12000,
+      });
+      expect(priceUpdated.priceArs).toBe(12000);
+      expect(priceUpdated.slug).toBe('caminata-el-jumeal');
+    });
+  });
 });
 

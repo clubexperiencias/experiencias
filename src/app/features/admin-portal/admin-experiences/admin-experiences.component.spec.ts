@@ -1685,5 +1685,63 @@ describe('AdminExperiencesComponent - Mercado Pago Precedence', () => {
       ]);
     });
   });
+
+  describe('USD price display and catalog/edit loaders', () => {
+    it('computes display USD dynamically from priceArs and exchange rate instead of stale 70 USD default', () => {
+      mockAdminStore.usdExchangeRate!.set(1000);
+      expect(
+        component.getDisplayPriceUsd({ priceArs: 10000, priceUsd: 70 }),
+      ).toBe(10);
+
+      mockAdminStore.usdExchangeRate!.set(1250);
+      expect(
+        component.getDisplayPriceUsd({ priceArs: 10000, priceUsd: 70 }),
+      ).toBe(8);
+    });
+
+    it('renders catalog refresh loader bar when reloading existing list and route loader when resolving edit route', () => {
+      mockAdminStore.usdExchangeRate!.set(1000);
+      const expSvc = (component as any).experienceService;
+      expSvc._experiences.set([
+        {
+          id: 'exp-caminata',
+          slug: 'caminata-cruz',
+          title: 'Caminata a la Cruz',
+          description: 'Caminata guiada',
+          region: 'Valle Central y Ambato',
+          difficulty: 'Baja',
+          durationDays: 1,
+          durationLabel: '3 horas',
+          altitudeMeters: 850,
+          priceArs: 10000,
+          priceUsd: 70,
+          maxSpotsPerGroup: 12,
+          coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
+          galleryImages: [],
+          highlights: [],
+          included: [],
+          status: 'publicada',
+          isExclusiveClub: true,
+        } as Experience,
+      ]);
+      expSvc._isLoading.set(true);
+      fixture.detectChanges();
+
+      const refreshBar = fixture.nativeElement.querySelector('.catalog-refresh-bar') as HTMLElement | null;
+      expect(refreshBar).toBeTruthy();
+      expect(refreshBar?.textContent).toContain('Actualizando catálogo de experiencias');
+
+      const usdCell = fixture.nativeElement.querySelector('.usd-label') as HTMLElement | null;
+      expect(usdCell?.textContent?.trim()).toBe('o $10 USD');
+
+      component.isResolvingRoute.set(true);
+      component.isResolvingEdit.set(true);
+      fixture.detectChanges();
+
+      const routeLoader = fixture.nativeElement.querySelector('.route-loading-card') as HTMLElement | null;
+      expect(routeLoader).toBeTruthy();
+      expect(routeLoader?.textContent).toContain('Cargando editor de experiencia');
+    });
+  });
 });
 

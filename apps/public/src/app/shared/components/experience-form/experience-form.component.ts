@@ -14,7 +14,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { StorageService } from '../../../core/services/storage.service';
@@ -27,6 +34,7 @@ import {
   Experience,
   ExperienceAlbumPhoto,
   ExperiencePricingPack,
+  getProviderSlugCooldownState,
 } from '../../../core/models/experience.model';
 import { ProviderExperience, ProviderUser } from '../../../core/models/bank-transfer.model';
 import { ExperiencePricingPacksEditorComponent } from '../experience-pricing-packs-editor/experience-pricing-packs-editor.component';
@@ -298,9 +306,67 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   readonly highlightsRaw = signal<string>('');
   readonly itinerary = signal<string>('');
 
+  private loadedOriginalSlug = '';
+  readonly loadedSlugChangedAt = signal<string | null>(null);
+
+  private readonly slugLengthValidator = (control: AbstractControl): ValidationErrors | null => {
+    const val = String(control.value || '');
+    if (val.length <= 40) return null;
+    if (this.mode === 'provider' && val === this.loadedOriginalSlug) return null;
+    return { maxlength: { requiredLength: 40, actualLength: val.length } };
+  };
+
+  get showSlugField(): boolean {
+    return this.mode === 'admin' || (this.mode === 'provider' && !this.isCreateMode);
+  }
+
+  get providerSlugCooldown() {
+    if (this.mode !== 'provider' || this.isCreateMode) {
+      return {
+        isLocked: false,
+        remainingMs: 0,
+        remainingDays: 0,
+        lastChangedAt: null,
+        nextAllowedAt: null,
+      };
+    }
+    return getProviderSlugCooldownState(this.loadedSlugChangedAt());
+  }
+
+  get isProviderSlugLocked(): boolean {
+    return this.providerSlugCooldown.isLocked;
+  }
+
+  private formatSlugCooldownDate(date: Date | null): string {
+    if (!date) return '';
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const yyyy = date.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  get providerSlugLastChangedDateLabel(): string {
+    return this.formatSlugCooldownDate(this.providerSlugCooldown.lastChangedAt);
+  }
+
+  get providerSlugNextChangeDateLabel(): string {
+    return this.formatSlugCooldownDate(this.providerSlugCooldown.nextAllowedAt);
+  }
+
+  private syncSlugControlLockState(): void {
+    const slugCtrl = this.form.controls.slug;
+    if (this.isProviderSlugLocked) {
+      if (slugCtrl.enabled) {
+        slugCtrl.disable({ emitEvent: false });
+      }
+    } else if (slugCtrl.disabled) {
+      slugCtrl.enable({ emitEvent: false });
+    }
+  }
+
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
-    slug: ['', [Validators.maxLength(40)]],
+    slug: ['', [this.slugLengthValidator]],
     category: ['expediciones', Validators.required],
     region: [this.regions[0], Validators.required],
     description: ['', [Validators.required, Validators.minLength(30), Validators.maxLength(2500)]],
@@ -443,13 +509,10 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['mode']) {
-      if (this.mode === 'provider') {
-        this.form.controls.slug.clearValidators();
-      } else {
-        this.form.controls.slug.setValidators([Validators.maxLength(40)]);
-      }
-      this.form.controls.slug.updateValueAndValidity();
+    if (changes['mode'] || changes['isCreateMode']) {
+      this.form.controls.slug.setValidators([this.slugLengthValidator]);
+      this.syncSlugControlLockState();
+      this.form.controls.slug.updateValueAndValidity({ emitEvent: false });
     }
     const experienceChanged = Boolean(changes['initialExperience']);
     if (experienceChanged) {
@@ -527,6 +590,8 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   populateForm(exp: Partial<Experience> | Partial<ProviderExperience> | any): void {
     this.hasUserSelectedProvider = false;
+    this.loadedOriginalSlug = String(exp.slug || '');
+    this.loadedSlugChangedAt.set(exp.slugChangedAt || null);
     const category = exp.category || 'expediciones';
     const region = exp.region || this.regions[0];
     const difficulty = this.normalizeDifficulty(exp.difficulty);
@@ -557,6 +622,8 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       status: exp.status || 'publicada',
       displayLocation: exp.displayLocation || 'destacada',
     });
+    this.syncSlugControlLockState();
+    this.form.controls.slug.updateValueAndValidity({ emitEvent: false });
 
     this.coverImageUrl.set(exp.coverImage || '');
     this.videoUrl.set(exp.videoUrl || exp.coverVideoUrl || '');
@@ -850,6 +917,9 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
 
   resetForm(): void {
     this.hasUserSelectedProvider = false;
+    this.loadedOriginalSlug = '';
+    this.loadedSlugChangedAt.set(null);
+    this.syncSlugControlLockState();
     this.selectedProviderId.set('custom');
     this.form.reset(
       {

@@ -31,6 +31,7 @@ import {
   validateReceiptFile,
 } from '../../../core/services/provider-store.service';
 import { ExperienceService } from '../../../core/services/experience.service';
+import { isPastExperience } from '../../../core/models/experience.model';
 import { HospedajesService } from '../../../core/services/hospedajes.service';
 import { AdminStoreService } from '../../../core/services/admin-store.service';
 import { isClubExperience, getStoredUsdExchangeRate } from '../../../core/models/club-profile.model';
@@ -394,6 +395,21 @@ export class ExperiencePaymentComponent implements OnInit {
     const visibleDays = new Set(this.visibleDateOptions().map((opt) => opt.datePart));
     return this.dayOptions().filter((day) => visibleDays.has(day.datePart));
   });
+
+  readonly dateAttentionItems = computed<Array<{ key: string; durationMs: number }>>(() => {
+    if (this.isLodging() || this.isBookingBlocked()) return [];
+    const days = this.visibleDayOptions();
+    if (days.length === 0) return [];
+    const items: Array<{ key: string; durationMs: number }> = days
+      .filter((day) => !day.isSoldOut)
+      .map((day) => ({ key: day.datePart, durationMs: 1000 }));
+    if (this.hasMoreWeeks()) {
+      items.push({ key: '__load_more__', durationMs: 2000 });
+    }
+    return items;
+  });
+
+  readonly pulsingDateKey = signal<string | null>(null);
 
   readonly selectedDayPart = computed<string>(() => {
     const val = this.formValue().date;
@@ -898,8 +914,18 @@ export class ExperiencePaymentComponent implements OnInit {
     }
   });
 
+  readonly DISCOUNT_CODE_MAX_LENGTH = 15;
+
+  onDiscountInput(rawValue: string): void {
+    const clamped = String(rawValue || '').slice(0, this.DISCOUNT_CODE_MAX_LENGTH);
+    this.discountInput.set(clamped);
+    if (!clamped.trim()) {
+      this.discountError.set(null);
+    }
+  }
+
   async applyDiscount(): Promise<void> {
-    const raw = this.discountInput().trim();
+    const raw = this.discountInput().trim().slice(0, this.DISCOUNT_CODE_MAX_LENGTH);
     if (!raw) {
       this.discountError.set('Ingresá un código.');
       return;
@@ -983,6 +1009,7 @@ export class ExperiencePaymentComponent implements OnInit {
   onDiscountKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
+    if (!this.discountInput().trim()) return;
     this.applyDiscount();
   }
 
@@ -1430,12 +1457,18 @@ export class ExperiencePaymentComponent implements OnInit {
       const currentSlug = this.slug();
       const exp = this.experience();
       if (!currentSlug || !exp?.slug) return;
+      const isHosp = this.isLodging() || exp.category === 'hospedajes';
+      const basePath = isHosp ? '/experiencias/hospedajes' : '/experiencias';
+      if (isPastExperience(exp)) {
+        void this.router.navigate([basePath, exp.slug], {
+          replaceUrl: true,
+        });
+        return;
+      }
       const cleanCurrent = currentSlug.trim().toLowerCase();
       const cleanCanonical = exp.slug.trim().toLowerCase();
       if (cleanCurrent !== cleanCanonical) {
-        const isHosp = this.isLodging() || exp.category === 'hospedajes';
-        const basePath = isHosp ? '/experiencias/hospedajes' : '/experiencias';
-        this.router.navigate([basePath, exp.slug, 'pago'], {
+        void this.router.navigate([basePath, exp.slug, 'pago'], {
           replaceUrl: true,
           queryParamsHandling: 'preserve',
         });
@@ -1460,6 +1493,49 @@ export class ExperiencePaymentComponent implements OnInit {
         }
         this.form.controls.date.updateValueAndValidity();
       }
+    });
+
+    // Animación secuencial en loop sobre las fechas disponibles cuando aún no se seleccionó ninguna
+    effect((onCleanup) => {
+      const items = this.dateAttentionItems();
+      const hasSelected = Boolean(this.selectedDayPart() || this.formValue().date);
+      if (typeof window === 'undefined' || hasSelected || items.length === 0) {
+        this.pulsingDateKey.set(null);
+        return;
+      }
+
+      if (items.length === 1) {
+        this.pulsingDateKey.set(items[0].key);
+        onCleanup(() => {
+          this.pulsingDateKey.set(null);
+        });
+        return;
+      }
+
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      let cancelled = false;
+      let currentIdx = 0;
+
+      const scheduleNext = () => {
+        if (cancelled) return;
+        const current = items[currentIdx];
+        this.pulsingDateKey.set(current.key);
+        timerId = setTimeout(() => {
+          currentIdx = (currentIdx + 1) % items.length;
+          scheduleNext();
+        }, current.durationMs);
+      };
+
+      scheduleNext();
+
+      onCleanup(() => {
+        cancelled = true;
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        this.pulsingDateKey.set(null);
+      });
     });
 
     // Pre-seleccionar fecha (y horario si corresponde) cuando viene desde ?date=... en la ficha de experiencia
@@ -1980,6 +2056,10 @@ export class ExperiencePaymentComponent implements OnInit {
     }
     this.form.markAllAsTouched();
     const exp = this.experience();
+    if (isPastExperience(exp)) {
+      this.submitError.set('Esta experiencia ya finalizó y no admite nuevas reservas.');
+      return;
+    }
     const file = this.receiptFile();
     if (!file) {
       this.receiptError.set('Adjuntá el comprobante de la transferencia.');

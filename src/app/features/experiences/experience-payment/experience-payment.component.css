@@ -334,6 +334,64 @@
   color: #ffffff;
 }
 
+@keyframes payDateAttentionPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: none;
+  }
+  50% {
+    transform: scale(1.045);
+    border-color: rgba(255, 212, 42, 0.65);
+    box-shadow: 0 4px 16px rgba(255, 212, 42, 0.16);
+  }
+}
+
+@keyframes payMoreDatesAttentionSway {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    box-shadow: none;
+  }
+  22% {
+    transform: scale(1.045) rotate(-1.8deg);
+    border-color: rgba(255, 212, 42, 0.72);
+    box-shadow: 0 5px 18px rgba(255, 212, 42, 0.2);
+  }
+  48% {
+    transform: scale(1.06) rotate(1.8deg);
+    border-color: rgba(255, 212, 42, 0.85);
+    box-shadow: 0 6px 22px rgba(255, 212, 42, 0.25);
+  }
+  74% {
+    transform: scale(1.035) rotate(-1.1deg);
+    border-color: rgba(255, 212, 42, 0.65);
+    box-shadow: 0 4px 14px rgba(255, 212, 42, 0.16);
+  }
+}
+
+.pay-date-tile.is-attention-pulse {
+  animation: payDateAttentionPulse 1s ease-in-out both;
+  z-index: 1;
+}
+
+.pay-load-more-tile.is-attention-pulse-more {
+  animation: payMoreDatesAttentionSway 2s ease-in-out both;
+  z-index: 1;
+}
+
+.pay-date-tile.is-attention-loop-single,
+.pay-load-more-tile.is-attention-loop-single {
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-date-tile.is-attention-pulse,
+  .pay-load-more-tile.is-attention-pulse-more {
+    animation: none;
+  }
+}
+
 .pay-date-day {
   font-weight: 600;
   text-transform: capitalize;
@@ -1139,9 +1197,15 @@
   color: #ffffff;
 }
 
-.pay-discount-apply:hover {
+.pay-discount-apply:hover:not(:disabled) {
   background: #ffdc33;
   border-color: #ffdc33;
+  color: #ffffff;
+}
+
+.pay-discount-apply:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
   color: #ffffff;
 }
 

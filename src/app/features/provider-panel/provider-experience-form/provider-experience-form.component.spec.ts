@@ -279,7 +279,7 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
     expect(component.saving()).toBe(false);
   });
 
-  it('should not include slug in loadedExperience in provider edit mode', async () => {
+  it('should load existing slug in provider edit mode without invalidating long legacy slugs', async () => {
     const existingExp = {
       id: 'exp-123',
       slug: 'ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo',
@@ -301,23 +301,29 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
     expect(component.editingExpSlug()).toBe('ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo');
     const loaded = component.loadedExperience();
     expect(loaded).toBeTruthy();
-    expect((loaded as any).slug).toBeUndefined();
-    // The slug does not invalidate provider form
+    expect(loaded?.slug).toBe('ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo');
+    // Unchanged legacy long slug does not invalidate provider form
     expect(component.expFormComponent?.form.controls.slug.valid).toBe(true);
+    expect(fixture.nativeElement.querySelector('#slug')).toBeTruthy();
   });
 
-  it('should not include slug in saveExperienceChanges updates when provider edits', async () => {
+  it('should forward slug in saveExperienceChanges only when provider actually changes it', async () => {
     component.isEditMode.set(true);
     component.editingExpId.set('exp-123');
-    component.loadedExperience.set({ id: 'exp-123' } as any);
+    component.editingExpSlug.set('cabalgata-original');
+    component.loadedExperience.set({ id: 'exp-123', slug: 'cabalgata-original' } as any);
 
-    const saveSpy = vi.spyOn(store, 'saveExperienceChanges').mockResolvedValue({ id: 'exp-123' } as any);
+    const saveSpy = vi.spyOn(store, 'saveExperienceChanges').mockResolvedValue({
+      id: 'exp-123',
+      slug: 'cabalgata-nueva',
+    } as any);
 
+    // 1. Unchanged slug -> omitted from updates
     await component.onSave({
       payload: {
         title: 'Cabalgata Modificada',
         shortTitle: 'Cabalgata Modificada',
-        slug: 'slug-ignorado-en-provider-edit',
+        slug: 'cabalgata-original',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -350,10 +356,52 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
       requestPublication: false,
     });
 
-    expect(saveSpy).toHaveBeenCalled();
-    const passedUpdates = saveSpy.mock.calls[0][1] as any;
-    expect(passedUpdates.slug).toBeUndefined();
-    expect(passedUpdates.title).toBe('Cabalgata Modificada');
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    const unchangedUpdates = saveSpy.mock.calls[0][1] as any;
+    expect(unchangedUpdates.slug).toBeUndefined();
+    expect(unchangedUpdates.title).toBe('Cabalgata Modificada');
+
+    // 2. Changed slug -> forwarded in updates
+    await component.onSave({
+      payload: {
+        title: 'Cabalgata Modificada',
+        shortTitle: 'Cabalgata Modificada',
+        slug: 'cabalgata-nueva',
+        description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
+        category: 'expediciones',
+        region: 'Valle Central y Ambato',
+        meetingPoint: 'Punto',
+        meetingPointUrl: '',
+        difficulty: 'Baja',
+        durationLabel: '2 horas',
+        altitudeMeters: 850,
+        priceArs: 50000,
+        capacityPerDate: 10,
+        dates: ['2026-12-20'],
+        pricingPacks: [],
+        coverImage: 'https://test.storage/cover.jpg',
+        videoUrl: '',
+        albumPhotos: [],
+        galleryImages: [],
+        included: [],
+        includedServices: '',
+        highlights: [],
+        participantRequirements: '',
+        itinerary: '',
+        providerName: 'Prestador',
+        providerPhone: '',
+        providerCbuAlias: '',
+        providerCuitDni: '',
+        providerBankName: '',
+        status: 'borrador',
+        displayLocation: 'destacada',
+      },
+      requestPublication: false,
+    });
+
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+    const changedUpdates = saveSpy.mock.calls[1][1] as any;
+    expect(changedUpdates.slug).toBe('cabalgata-nueva');
   });
 
   it('should block publication submission when dates are empty and datesOnRequest is false', async () => {
@@ -507,7 +555,7 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
     expect(component.expFormComponent?.datesOnRequest()).toBe(true);
   });
 
-  it('should not include slug in loadedExperience in provider edit mode', async () => {
+  it('should load existing slug in provider edit mode without invalidating long legacy slugs', async () => {
     const existingExp = {
       id: 'exp-123',
       slug: 'ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo',
@@ -529,23 +577,29 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
     expect(component.editingExpSlug()).toBe('ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo');
     const loaded = component.loadedExperience();
     expect(loaded).toBeTruthy();
-    expect((loaded as any).slug).toBeUndefined();
-    // The slug does not invalidate provider form
+    expect(loaded?.slug).toBe('ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo');
+    // Unchanged legacy long slug does not invalidate provider form
     expect(component.expFormComponent?.form.controls.slug.valid).toBe(true);
+    expect(fixture.nativeElement.querySelector('#slug')).toBeTruthy();
   });
 
-  it('should not include slug in saveExperienceChanges updates when provider edits', async () => {
+  it('should forward slug in saveExperienceChanges only when provider actually changes it', async () => {
     component.isEditMode.set(true);
     component.editingExpId.set('exp-123');
-    component.loadedExperience.set({ id: 'exp-123' } as any);
+    component.editingExpSlug.set('cabalgata-original');
+    component.loadedExperience.set({ id: 'exp-123', slug: 'cabalgata-original' } as any);
 
-    const saveSpy = vi.spyOn(store, 'saveExperienceChanges').mockResolvedValue({ id: 'exp-123' } as any);
+    const saveSpy = vi.spyOn(store, 'saveExperienceChanges').mockResolvedValue({
+      id: 'exp-123',
+      slug: 'cabalgata-nueva',
+    } as any);
 
+    // 1. Unchanged slug -> omitted from updates
     await component.onSave({
       payload: {
         title: 'Cabalgata Modificada',
         shortTitle: 'Cabalgata Modificada',
-        slug: 'slug-ignorado-en-provider-edit',
+        slug: 'cabalgata-original',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -578,10 +632,52 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
       requestPublication: false,
     });
 
-    expect(saveSpy).toHaveBeenCalled();
-    const passedUpdates = saveSpy.mock.calls[0][1] as any;
-    expect(passedUpdates.slug).toBeUndefined();
-    expect(passedUpdates.title).toBe('Cabalgata Modificada');
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    const unchangedUpdates = saveSpy.mock.calls[0][1] as any;
+    expect(unchangedUpdates.slug).toBeUndefined();
+    expect(unchangedUpdates.title).toBe('Cabalgata Modificada');
+
+    // 2. Changed slug -> forwarded in updates
+    await component.onSave({
+      payload: {
+        title: 'Cabalgata Modificada',
+        shortTitle: 'Cabalgata Modificada',
+        slug: 'cabalgata-nueva',
+        description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
+        category: 'expediciones',
+        region: 'Valle Central y Ambato',
+        meetingPoint: 'Punto',
+        meetingPointUrl: '',
+        difficulty: 'Baja',
+        durationLabel: '2 horas',
+        altitudeMeters: 850,
+        priceArs: 50000,
+        capacityPerDate: 10,
+        dates: ['2026-12-20'],
+        pricingPacks: [],
+        coverImage: 'https://test.storage/cover.jpg',
+        videoUrl: '',
+        albumPhotos: [],
+        galleryImages: [],
+        included: [],
+        includedServices: '',
+        highlights: [],
+        participantRequirements: '',
+        itinerary: '',
+        providerName: 'Prestador',
+        providerPhone: '',
+        providerCbuAlias: '',
+        providerCuitDni: '',
+        providerBankName: '',
+        status: 'borrador',
+        displayLocation: 'destacada',
+      },
+      requestPublication: false,
+    });
+
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+    const changedUpdates = saveSpy.mock.calls[1][1] as any;
+    expect(changedUpdates.slug).toBe('cabalgata-nueva');
   });
 
   it('should block publication submission when dates are empty and datesOnRequest is false', async () => {

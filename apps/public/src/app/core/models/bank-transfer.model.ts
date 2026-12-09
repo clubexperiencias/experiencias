@@ -67,6 +67,7 @@ export interface ProviderExperience {
   slug: string;
   initialSlug?: string;
   slugAliases?: string[];
+  slugChangedAt?: string;
   title: string;
   shortTitle?: string;
   description: string;

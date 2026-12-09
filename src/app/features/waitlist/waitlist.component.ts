@@ -105,13 +105,6 @@ export class WaitlistComponent implements OnInit {
     return rawName.split(/\s+/)[0] || '';
   });
 
-  readonly memberTierLabel = computed(() => {
-    const tier = this.newsletter.currentMember()?.membershipTier as string | undefined;
-    if (tier === 'fundador') return 'Socio Fundador';
-    if (tier === 'activo' || tier === 'pleno') return 'Socio Pleno';
-    return 'Socio Emergente';
-  });
-
 
 
   // Menú desplegable de perfil de usuario

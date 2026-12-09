@@ -272,14 +272,14 @@ CREATE TABLE IF NOT EXISTS public.experiencias (
                            ),
   duration_label           TEXT NOT NULL DEFAULT '4 horas',
   price_ars                INTEGER NOT NULL DEFAULT 65000 CHECK (price_ars >= 0),
-  price_usd                INTEGER DEFAULT 70,
+  price_usd                INTEGER,
   capacity_per_date        INTEGER NOT NULL DEFAULT 12 CHECK (capacity_per_date >= 1),
   dates                    JSONB NOT NULL DEFAULT '[]'::jsonb,
   date_slots               JSONB NOT NULL DEFAULT '[]'::jsonb,
   status                   TEXT NOT NULL DEFAULT 'publicada'
                            CHECK (status IN ('borrador', 'pendiente', 'publicada', 'oculta', 'rechazada')),
   display_location         TEXT NOT NULL DEFAULT 'catalogo'
-                           CHECK (display_location IN ('catalogo', 'destacada', 'no_listada')),
+                           CHECK (display_location IN ('catalogo', 'destacada', 'pasadas', 'no_listada')),
   category                 TEXT NOT NULL DEFAULT 'expediciones',
   public_url               TEXT DEFAULT '',
   cover_image              TEXT DEFAULT '/assets/images/kayak-club-de-experiencias.jpg',
@@ -371,6 +371,18 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+DO $$
+BEGIN
+  ALTER TABLE public.experiencias DROP CONSTRAINT IF EXISTS experiencias_display_location_check;
+  ALTER TABLE public.experiencias
+    ADD CONSTRAINT experiencias_display_location_check CHECK (
+      display_location IN ('catalogo', 'destacada', 'pasadas', 'no_listada')
+    );
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END;
+$$;
+
 -- Backfill histórico: asegurar que las experiencias oficiales del Club tengan is_club_experience = true
 -- preservando false para experiencias expresamente de prestadores externos
 UPDATE public.experiencias
@@ -392,6 +404,73 @@ CREATE INDEX IF NOT EXISTS idx_experiencias_category ON public.experiencias(cate
 CREATE INDEX IF NOT EXISTS idx_experiencias_display ON public.experiencias(display_location, is_locked, status);
 CREATE INDEX IF NOT EXISTS idx_experiencias_provider_id ON public.experiencias(provider_id);
 CREATE INDEX IF NOT EXISTS idx_experiencias_favorites ON public.experiencias(favorites_count DESC);
+
+-- 2.8b experiencias_slug_redirects (Redirecciones temporales de slugs anteriores por 7 días)
+CREATE TABLE IF NOT EXISTS public.experiencias_slug_redirects (
+  old_slug       TEXT PRIMARY KEY,
+  experience_id  TEXT NOT NULL REFERENCES public.experiencias(id) ON DELETE CASCADE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at     TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '7 days')
+);
+
+CREATE INDEX IF NOT EXISTS idx_exp_slug_redirects_exp_id
+  ON public.experiencias_slug_redirects(experience_id);
+CREATE INDEX IF NOT EXISTS idx_exp_slug_redirects_expires_at
+  ON public.experiencias_slug_redirects(expires_at);
+
+ALTER TABLE public.experiencias_slug_redirects ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT ON public.experiencias_slug_redirects TO anon, authenticated;
+GRANT ALL ON public.experiencias_slug_redirects TO authenticated;
+GRANT ALL ON public.experiencias_slug_redirects TO service_role;
+
+DROP POLICY IF EXISTS "Lectura publica de redirects de slug vigentes" ON public.experiencias_slug_redirects;
+CREATE POLICY "Lectura publica de redirects de slug vigentes"
+  ON public.experiencias_slug_redirects
+  FOR SELECT
+  TO anon, authenticated
+  USING (expires_at > now());
+
+DROP POLICY IF EXISTS "Gestion de redirects de slug por dueno o admin" ON public.experiencias_slug_redirects;
+CREATE POLICY "Gestion de redirects de slug por dueno o admin"
+  ON public.experiencias_slug_redirects
+  FOR ALL
+  TO authenticated
+  USING (
+    expires_at <= now()
+    OR EXISTS (
+      SELECT 1 FROM public.administradores
+      WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND active = true
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.experiencias e
+      LEFT JOIN public.prestadores p ON p.id = e.provider_id
+      WHERE e.id = experiencias_slug_redirects.experience_id
+        AND (
+          LOWER(COALESCE(e.provider_email, '')) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+          OR p.auth_user_id = auth.uid()
+        )
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.administradores
+      WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND active = true
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.experiencias e
+      LEFT JOIN public.prestadores p ON p.id = e.provider_id
+      WHERE e.id = experiencias_slug_redirects.experience_id
+        AND (
+          LOWER(COALESCE(e.provider_email, '')) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+          OR p.auth_user_id = auth.uid()
+        )
+    )
+  );
 
 -- 2.9 pagos_transferencias (Registro de Comprobantes de Pago)
 CREATE TABLE IF NOT EXISTS public.pagos_transferencias (

@@ -2079,4 +2079,41 @@ describe('ExperienceService', () => {
       expect(exp?.mpCollectorId).toBeUndefined();
     });
   });
+
+  describe('7-day slug redirects table (experiencias_slug_redirects)', () => {
+    it('should resolve old slug during 7 days, block reuse while active, and release it once expired', async () => {
+      const exp = {
+        ...service.experiences()[0],
+        id: 'exp-redir-1',
+        slug: 'nuevo-slug-kayak',
+        initialSlug: 'viejo-slug-kayak',
+        slugAliases: ['viejo-slug-kayak'],
+        status: 'publicada' as const,
+      };
+      (service as any)._experiences.set([exp]);
+
+      // Register active 7-day redirect
+      await service.registerSlugRedirect('viejo-slug-kayak', 'exp-redir-1', 'nuevo-slug-kayak');
+
+      expect(service.getPublishedExperienceBySlug('viejo-slug-kayak')?.id).toBe('exp-redir-1');
+      expect(service.isSlugReservedByActiveRedirect('viejo-slug-kayak', ['exp-other'])).toBe(true);
+      expect(service.isSlugReservedByActiveRedirect('viejo-slug-kayak', ['exp-redir-1'])).toBe(false);
+
+      // Simulate expiry (> 7 days passed)
+      const expiredIso = new Date(Date.now() - 60_000).toISOString();
+      (service as any)._slugRedirects.set([
+        {
+          oldSlug: 'viejo-slug-kayak',
+          experienceId: 'exp-redir-1',
+          createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+          expiresAt: expiredIso,
+        },
+      ]);
+
+      expect(service.getPublishedExperienceBySlug('viejo-slug-kayak')).toBeUndefined();
+      expect(service.getExperienceBySlug('viejo-slug-kayak')).toBeUndefined();
+      expect(service.isSlugReservedByActiveRedirect('viejo-slug-kayak', ['exp-other'])).toBe(false);
+      expect(service.isSlugExpiredInRedirects('viejo-slug-kayak', 'exp-redir-1')).toBe(true);
+    });
+  });
 });

@@ -146,7 +146,24 @@ export class AdminExperiencesComponent implements OnInit {
 
   readonly experiences = this.experienceService.experiences;
   readonly isExperiencesLoading = this.experienceService.isLoading;
+  readonly isCatalogLoading = computed(
+    () =>
+      this.isExperiencesLoading() ||
+      Boolean(this.adminStore.providerStore.isLoadingProposals?.()),
+  );
+  readonly isResolvingRoute = signal(false);
+  readonly isResolvingEdit = signal(false);
   readonly activeTab = signal<ExperienceTab>('all');
+
+  getDisplayPriceUsd(exp: Pick<Experience, 'priceArs' | 'priceUsd'> | null | undefined): number {
+    if (!exp) return 0;
+    const ars = Number(exp.priceArs) || 0;
+    if (ars > 0) {
+      const rate = Number(this.usdExchangeRate()) || 1000;
+      return Math.round(ars / rate);
+    }
+    return Math.max(0, Math.round(Number(exp.priceUsd) || 0));
+  }
   readonly searchQuery = signal<string>('');
 
   readonly allCount = computed(() => this.experienceService.experiences().length);
@@ -500,6 +517,45 @@ export class AdminExperiencesComponent implements OnInit {
       });
   }
 
+  private resolveLocalExperienceBySlug(slug: string): {
+    exp: Experience | undefined;
+    matchingReq: ExperienceProposalRequest | undefined;
+  } {
+    let exp =
+      this.experienceService.getExperienceBySlug(slug) ||
+      this.experienceService.getExperienceById(slug);
+    let matchingReq: ExperienceProposalRequest | undefined;
+
+    if (!exp) {
+      matchingReq = this.findMatchingProposal({ id: slug, slug, title: slug });
+      if (!matchingReq && this.adminStore.providerStore.experiences) {
+        const cleanSlug = slug.replace(/^(?:exp|req)-/, '').toLowerCase();
+        const provExp = this.adminStore.providerStore.experiences().find(
+          (p) =>
+            p.id === slug ||
+            p.slug === slug ||
+            p.id.replace(/^(?:exp|req)-/, '').toLowerCase() === cleanSlug ||
+            (p.title && slugify(p.title) === cleanSlug),
+        );
+        if (provExp) {
+          matchingReq = this.findMatchingProposal({
+            id: provExp.id,
+            slug: provExp.slug,
+            title: provExp.title,
+          });
+          if (!matchingReq) {
+            exp = this.mapProviderExpToExperience(provExp);
+          }
+        }
+      }
+      if (matchingReq && !exp) {
+        exp = this.mapProposalToExperience(matchingReq);
+      }
+    }
+
+    return { exp, matchingReq };
+  }
+
   private async syncRouteState(url: string, slugParam?: string | null): Promise<void> {
     const rawPath = url.split('?')[0].split('#')[0];
     const isNew = rawPath.endsWith('/nueva');
@@ -507,6 +563,8 @@ export class AdminExperiencesComponent implements OnInit {
     const slug = slugParam !== undefined ? slugParam : this.route.snapshot.paramMap.get('slug');
 
     if (isNew || slug === 'nueva') {
+      this.isResolvingRoute.set(false);
+      this.isResolvingEdit.set(false);
       this.notFound.set(false);
       this.isRouteDetailMode.set(false);
       this.isRouteEditMode.set(false);
@@ -518,47 +576,36 @@ export class AdminExperiencesComponent implements OnInit {
     this.isRouteCreateMode.set(false);
     if (slug) {
       this.notFound.set(false);
-      await this.experienceService.remoteLoadPromise;
-      if (this.route.snapshot.paramMap.get('slug') !== slug) {
-        return;
-      }
-      let exp =
-        this.experienceService.getExperienceBySlug(slug) ||
-        this.experienceService.getExperienceById(slug);
+      let { exp, matchingReq } = this.resolveLocalExperienceBySlug(slug);
 
-      let matchingReq: ExperienceProposalRequest | undefined;
       if (!exp) {
-        matchingReq = this.findMatchingProposal({ id: slug, slug, title: slug });
-        if (!matchingReq) {
-          try {
-            await this.adminStore.providerStore.loadProposalsFromSupabase();
-          } catch {
-            // fallback si supabase no está disponible
-          }
+        this.isResolvingRoute.set(true);
+        this.isResolvingEdit.set(isEdit);
+        try {
+          await this.experienceService.remoteLoadPromise;
           if (this.route.snapshot.paramMap.get('slug') !== slug) {
             return;
           }
-          matchingReq = this.findMatchingProposal({ id: slug, slug, title: slug });
-        }
-        if (!matchingReq && this.adminStore.providerStore.experiences) {
-          const cleanSlug = slug.replace(/^(?:exp|req)-/, '').toLowerCase();
-          const provExp = this.adminStore.providerStore.experiences().find(
-            (p) =>
-              p.id === slug ||
-              p.slug === slug ||
-              p.id.replace(/^(?:exp|req)-/, '').toLowerCase() === cleanSlug ||
-              (p.title && slugify(p.title) === cleanSlug),
-          );
-          if (provExp) {
-            matchingReq = this.findMatchingProposal({ id: provExp.id, slug: provExp.slug, title: provExp.title });
-            if (!matchingReq) {
-              exp = this.mapProviderExpToExperience(provExp);
+          ({ exp, matchingReq } = this.resolveLocalExperienceBySlug(slug));
+
+          if (!exp) {
+            try {
+              await this.adminStore.providerStore.loadProposalsFromSupabase();
+            } catch {
+              // fallback si supabase no está disponible
             }
+            if (this.route.snapshot.paramMap.get('slug') !== slug) {
+              return;
+            }
+            ({ exp, matchingReq } = this.resolveLocalExperienceBySlug(slug));
+          }
+        } finally {
+          if (this.route.snapshot.paramMap.get('slug') === slug) {
+            this.isResolvingRoute.set(false);
           }
         }
-        if (matchingReq && !exp) {
-          exp = this.mapProposalToExperience(matchingReq);
-        }
+      } else {
+        this.isResolvingRoute.set(false);
       }
 
       if (this.route.snapshot.paramMap.get('slug') !== slug) {
@@ -608,6 +655,8 @@ export class AdminExperiencesComponent implements OnInit {
         this.isRouteDetailMode.set(false);
       }
     } else {
+      this.isResolvingRoute.set(false);
+      this.isResolvingEdit.set(false);
       this.isRouteEditMode.set(false);
       this.isRouteDetailMode.set(false);
       this.notFound.set(false);
@@ -789,7 +838,7 @@ export class AdminExperiencesComponent implements OnInit {
   readonly editRequirementsRaw = signal('');
   readonly editIncludedRaw = signal('');
   readonly editStatus = signal<'publicada' | 'oculta' | 'borrador' | 'pendiente' | 'rechazada'>('publicada');
-  readonly editDisplayLocation = signal<'destacada' | 'catalogo' | 'no_listada'>('destacada');
+  readonly editDisplayLocation = signal<'destacada' | 'catalogo' | 'pasadas' | 'no_listada'>('destacada');
   readonly editProviderName = signal('');
   readonly editProviderId = signal('');
   readonly editProviderPhone = signal('');
@@ -2225,7 +2274,10 @@ export class AdminExperiencesComponent implements OnInit {
       altitudeMeters: Number(req.altitude?.replace(/\D/g, '')) || 850,
       bestSeason: req.season || 'Todo el año',
       priceArs: req.priceArs,
-      priceUsd: req.priceUsd ?? 70,
+      priceUsd:
+        req.priceUsd && req.priceUsd > 0
+          ? req.priceUsd
+          : Math.round((Number(req.priceArs) || 0) / (Number(this.usdExchangeRate()) || 1000)),
       promosAndPricing: req.promosAndPricing || undefined,
       maxSpotsPerGroup: req.capacity || 12,
       dates: rawDates,
@@ -2278,7 +2330,7 @@ export class AdminExperiencesComponent implements OnInit {
       altitudeMeters: p.altitudeMeters || 850,
       bestSeason: 'Todo el año',
       priceArs: p.priceArs,
-      priceUsd: 70,
+      priceUsd: Math.round((Number(p.priceArs) || 0) / (Number(this.usdExchangeRate()) || 1000)),
       pricingPacks: p.pricingPacks,
       maxSpotsPerGroup: p.capacityPerDate || 12,
       dates: p.dates || [],

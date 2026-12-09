@@ -15,6 +15,14 @@
             Volver a Experiencias
           </a>
         </div>
+      } @else if (isResolvingRoute()) {
+        <!-- Modo Carga de Ruta de Ficha / Edición -->
+        <div class="route-loading-card" role="status" aria-live="polite">
+          <div class="route-loading-spinner" aria-hidden="true"></div>
+          <p class="route-loading-text">
+            {{ isResolvingEdit() ? 'Cargando editor de experiencia...' : 'Cargando ficha de la experiencia...' }}
+          </p>
+        </div>
       } @else if ((isRouteEditMode() || isRouteCreateMode()) && editingExperience(); as exp) {
         <!-- Modo Edición / Creación en Subruta: /experiencias/:slug/editar o /experiencias/nueva -->
         <div class="edit-page-card">
@@ -174,8 +182,8 @@
                   <span class="price-title">ARANCEL OFICIAL DE PUBLICACIÓN</span>
                   <div class="price-figures">
                     <span class="ars-price">{{ exp.priceArs | ars }}</span>
-                    @if (exp.priceUsd) {
-                      <span class="usd-price">USD {{ exp.priceUsd }}</span>
+                    @if (getDisplayPriceUsd(exp) > 0) {
+                      <span class="usd-price">USD {{ getDisplayPriceUsd(exp) }}</span>
                     }
                   </div>
                   <span class="price-note">
@@ -752,10 +760,10 @@
           </div>
         </div>
 
-        @if (isExperiencesLoading() && allCount() === 0) {
-          <div class="empty-box" style="margin: 1.5rem; padding: 3rem 1.5rem; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.85rem;">
-            <div style="width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, 0.12); border-top-color: #ff5f00; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
-            <p style="color: rgba(255, 255, 255, 0.7); font-size: 0.9rem; margin: 0;">Cargando catálogo de experiencias...</p>
+        @if (isCatalogLoading() && allCount() === 0) {
+          <div class="route-loading-card is-inline" role="status" aria-live="polite">
+            <div class="route-loading-spinner" aria-hidden="true"></div>
+            <p class="route-loading-text">Cargando catálogo de experiencias...</p>
           </div>
         } @else if (filteredExperiences().length === 0) {
           <div class="empty-box" style="margin: 1.5rem; padding: 2.5rem 1.5rem; text-align: center;">
@@ -766,6 +774,12 @@
             </p>
           </div>
         } @else {
+        @if (isCatalogLoading()) {
+          <div class="catalog-refresh-bar" role="status" aria-live="polite">
+            <span class="loading-spinner-sm" aria-hidden="true"></span>
+            <span>Actualizando catálogo de experiencias...</span>
+          </div>
+        }
         <div class="table-responsive">
           <table class="admin-exp-table">
             <thead>
@@ -831,7 +845,7 @@
                   <td>
                     <div class="price-cell">
                       <strong class="text-blue">{{ exp.priceArs | ars }}</strong>
-                      <span class="usd-label">o &#36;{{ exp.priceUsd }} USD</span>
+                      <span class="usd-label">o &#36;{{ getDisplayPriceUsd(exp) }} USD</span>
                     </div>
                   </td>
 

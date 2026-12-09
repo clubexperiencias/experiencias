@@ -258,6 +258,28 @@
           }
         </div>
 
+        <!-- ═══════════════ CARD 5: EXPERIENCIAS PASADAS (ARCHIVO SIN RESERVAS) ═══════════════ -->
+        @if (pastExperiences().length > 0) {
+        <section class="exp-section-card past-experiences-section" aria-labelledby="past-experiences-heading">
+          <div class="card-inner-header catalog-header-block">
+            <span class="section-kicker">EXPERIENCIAS PASADAS</span>
+            <h2 id="past-experiences-heading" class="card-heading">Salidas Ya Realizadas</h2>
+            <p class="card-subheading">
+              Experiencias que ya tuvieron lugar y no cuentan con nuevas fechas disponibles por el momento.
+              Podés consultar sus fichas y álbumes de fotos.
+            </p>
+          </div>
+
+          <div class="experiences-horizontal-list past-experiences-list">
+            @for (exp of pastExperiences(); track exp.id) {
+            <app-experience-card [experience]="exp" variant="standard"
+              [isExpanded]="selectedExperience()?.id === exp.id" (toggleDetails)="toggleExperienceDetails($event)"
+              (closeDetails)="closeExperienceDetails()" />
+            }
+          </div>
+        </section>
+        }
+
         <app-founder-ad />
       </div>
     </main>

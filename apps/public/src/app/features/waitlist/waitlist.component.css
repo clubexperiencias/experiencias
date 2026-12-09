@@ -441,11 +441,15 @@ mat-icon.arrow-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
   min-height: 54px;
   box-sizing: border-box;
   border-radius: 2px;
   padding: 0 1.5rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.08);
   color: #ffffff;
   font-family: var(--font-sans);
   font-size: 0.95rem;
@@ -460,28 +464,7 @@ mat-icon.arrow-icon {
     box-shadow 0.2s ease;
 }
 
-.hero-member-primary-btn {
-  background: rgba(255, 95, 0, 0.9);
-  border: 1px solid rgba(255, 190, 145, 0.55);
-  box-shadow: 0 4px 18px rgba(255, 95, 0, 0.35);
-}
-
-.hero-member-primary-btn:hover {
-  background: #ff5f00;
-  border-color: #ffffff;
-  color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(255, 95, 0, 0.5);
-}
-
-.hero-member-secondary-btn {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.08);
-}
-
+.hero-member-primary-btn:hover,
 .hero-member-secondary-btn:hover {
   background: rgba(255, 255, 255, 0.24);
   border-color: #ffffff;
@@ -493,18 +476,6 @@ mat-icon.arrow-icon {
 .hero-member-primary-btn:active,
 .hero-member-secondary-btn:active {
   transform: translateY(0);
-}
-
-.hero-action-icon,
-mat-icon.hero-action-icon {
-  width: 19px !important;
-  height: 19px !important;
-  font-size: 19px !important;
-  line-height: 19px !important;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .spinner {

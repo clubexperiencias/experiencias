@@ -1304,6 +1304,12 @@
   min-width: 0;
   min-height: 220px;
   box-sizing: border-box;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.testimonials-showcase-card .showcase-add-card:hover,
+.testimonials-showcase-card .showcase-add-card:focus-visible {
+  background: rgba(15, 23, 42, 0.45);
 }
 
 .testimonials-showcase-card .showcase-add-card .add-testimonial-body {
@@ -1711,12 +1717,13 @@
   transition: color 0.2s ease, transform 0.2s ease;
 }
 
-.add-testimonial-card:hover .add-testimonial-cta-btn {
+.add-testimonial-card:hover .add-testimonial-cta-btn,
+.add-testimonial-card:focus-visible .add-testimonial-cta-btn {
   background: transparent !important;
   color: rgba(255, 212, 42, 0.95) !important;
   transform: translateY(-1px);
   box-shadow: none !important;
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 @media (max-width: 768px) {

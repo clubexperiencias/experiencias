@@ -80,8 +80,7 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
         this.editingExpId.set(exp.id);
         this.editingExpSlug.set(exp.slug || exp.id);
         this.currentStatus.set(exp.status || 'borrador');
-        const { slug: _slug, ...expWithoutSlug } = exp;
-        this.loadedExperience.set(expWithoutSlug as ProviderExperience);
+        this.loadedExperience.set(exp);
       } else {
         this.notFound.set(true);
       }
@@ -368,8 +367,7 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
       this.editingExpId.set(exp.id);
       this.editingExpSlug.set(exp.slug || exp.id);
       this.currentStatus.set(exp.status || 'borrador');
-      const { slug: _slug, ...expWithoutSlug } = exp;
-      this.loadedExperience.set(expWithoutSlug as ProviderExperience);
+      this.loadedExperience.set(exp);
     } else if (!loadOk) {
       this.loadError.set(true);
     } else {
@@ -391,9 +389,17 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
 
     try {
       if (this.isEditMode() && this.editingExpId()) {
-        const { slug: _slug, ...payloadWithoutSlug } = payload;
-        await this.store.saveExperienceChanges(this.editingExpId()!, {
+        const { slug: submittedSlug, ...payloadWithoutSlug } = payload;
+        const currentSlug = (this.loadedExperience()?.slug || this.editingExpSlug() || '')
+          .trim()
+          .toLowerCase();
+        const normalizedSubmittedSlug = (submittedSlug || '').trim().toLowerCase();
+        const includeSlugChange =
+          Boolean(normalizedSubmittedSlug) && normalizedSubmittedSlug !== currentSlug;
+
+        const saved = await this.store.saveExperienceChanges(this.editingExpId()!, {
           ...payloadWithoutSlug,
+          ...(includeSlugChange ? { slug: normalizedSubmittedSlug } : {}),
           dates: payload.dates,
           datesOnRequest: payload.datesOnRequest ?? (payload.dates.length === 0),
           blockBookingWithoutDates: payload.blockBookingWithoutDates,
@@ -409,6 +415,9 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
               }
             : {}),
         });
+        if (saved?.slug) {
+          this.editingExpSlug.set(saved.slug);
+        }
       } else {
         const currentProv = this.store.currentProvider();
         const providerId = currentProv?.id || 'prov-default';

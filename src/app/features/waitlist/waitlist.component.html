@@ -35,19 +35,17 @@
           <div class="hero-member-welcome" id="waitlist-member-welcome">
             <p class="hero-member-greeting">
               @if (memberFirstName()) {
-              Hola, <strong>{{ memberFirstName() }}</strong> · {{ memberTierLabel() }}
+              Hola, <strong>{{ memberFirstName() }}</strong>! Te damos la bienvenida
               } @else {
-              Bienvenido de vuelta · {{ memberTierLabel() }}
+              Hola! Te damos la bienvenida
               }
             </p>
             <div class="hero-member-actions">
               <a routerLink="/experiencias" class="hero-member-primary-btn">
-                <mat-icon class="hero-action-icon">explore</mat-icon>
-                <span>Explorar experiencias</span>
+                <span>Explorá experiencias</span>
               </a>
               <a routerLink="/perfil" class="hero-member-secondary-btn">
-                <mat-icon class="hero-action-icon">person</mat-icon>
-                <span>Ir a mi perfil</span>
+                <span>Andá a tu perfil</span>
               </a>
             </div>
           </div>
