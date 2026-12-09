@@ -146,8 +146,7 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
 
     const title = formVal.title || reqForm.title || '';
     const slug = formVal.slug || '';
-    const tagline = formVal.tagline || reqForm.title || '';
-    const description = formVal.description || reqForm.subheading || '';
+    const description = formVal.description || reqForm.subheading || formVal.tagline || '';
     const category = formVal.category || reqForm.category || 'expediciones';
     const region = formVal.region || reqForm.region || 'Valle Central y Ambato';
     const difficulty = formVal.difficulty || reqForm.difficulty || 'Ninguna';
@@ -216,7 +215,6 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
 
     const hasMeaningfulContent = Boolean(
       title.trim() ||
-      tagline.trim() ||
       description.trim() ||
       meetingPoint.trim() ||
       meetingPointUrl.trim() ||
@@ -236,7 +234,6 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
         id: '',
         slug,
         title,
-        tagline,
         description,
         category,
         region,
@@ -285,7 +282,6 @@ export class ProviderExperienceFormComponent implements OnInit, AfterViewInit {
       const val = formComp.form.getRawValue();
       const hasContent = Boolean(
         val.title?.trim() ||
-        val.tagline?.trim() ||
         val.description?.trim() ||
         val.meetingPoint?.trim() ||
         val.meetingPointUrl?.trim() ||

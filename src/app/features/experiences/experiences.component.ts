@@ -120,7 +120,6 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     id: 'exp-coming-soon',
     slug: 'proximamente',
     title: 'Nueva experiencia en Catamarca',
-    tagline: 'Estamos preparando una nueva salida para compartir con el Club.',
     description: 'Muy pronto vas a poder conocer todos los detalles de esta experiencia.',
     region: 'Catamarca',
     difficulty: 'Moderada',
@@ -143,7 +142,6 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     id: 'exp-coming-soon-catalog',
     slug: 'proximamente-valle-catamarca',
     title: 'Nueva experiencia en Catamarca',
-    tagline: 'Estamos preparando una nueva salida para compartir con el Club.',
     description:
       'Muy pronto vas a poder conocer todos los detalles de esta experiencia exclusiva en Catamarca con guías habilitados y cupos reservados para socios.',
     region: 'Valle Central y Ambato',
@@ -283,14 +281,13 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
       // 1. Filtro de Texto (título, subtítulo, prestador, punto de encuentro o descripción)
       if (query) {
         const titleMatch = this.normalizeText(exp.title).includes(query);
-        const taglineMatch = this.normalizeText(exp.tagline).includes(query);
         const providerMatch =
           this.normalizeText(exp.providerName).includes(query) ||
           this.normalizeText(exp.providerAgency).includes(query);
         const meetingMatch = this.normalizeText(exp.meetingPoint).includes(query);
         const descMatch = this.normalizeText(exp.description).includes(query);
 
-        if (!titleMatch && !taglineMatch && !providerMatch && !meetingMatch && !descMatch) {
+        if (!titleMatch && !providerMatch && !meetingMatch && !descMatch) {
           return false;
         }
       }

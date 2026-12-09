@@ -164,7 +164,6 @@ export class ProviderExperiencesComponent implements OnInit {
         if (!query) return true;
         return (
           exp.title.toLowerCase().includes(query) ||
-          exp.tagline.toLowerCase().includes(query) ||
           exp.region.toLowerCase().includes(query) ||
           exp.difficulty.toLowerCase().includes(query) ||
           exp.description.toLowerCase().includes(query)

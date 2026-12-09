@@ -48,7 +48,11 @@ export class App {
         this.updatePageMetadata(event.urlAfterRedirects);
       });
 
-    this.updatePageMetadata(this.router.url);
+    const initialUrl =
+      this.router.url === '/' && typeof window !== 'undefined' && window.location?.pathname
+        ? window.location.pathname
+        : this.router.url;
+    this.updatePageMetadata(initialUrl);
 
     if (typeof document !== 'undefined') {
       const updateSpanishValidity = (event: Event) => {
@@ -157,7 +161,7 @@ export class App {
 
     const metadata = this.getPageMetadata(url);
     let title = `EXPERIENCIAS.CLUB | ${metadata.section}`;
-    let themeColor = '#ffffff';
+    let themeColor = '#0d0f14';
 
     if (isAdminHost) {
       title = 'Portal de Admin | EXPERIENCIAS.CLUB';
@@ -191,8 +195,23 @@ export class App {
       });
     }
 
-    const absoluteUrl =
-      typeof window !== 'undefined' ? new URL(url, window.location.origin).href : url;
+    const cleanPath = (url.split('?')[0].split('#')[0] || '/').replace(/\/+$/, '') || '/';
+    const canonicalUrl =
+      typeof window !== 'undefined'
+        ? new URL(cleanPath, window.location.origin).href
+        : `https://experiencias.club${cleanPath}`;
+
+    if (isBrowser) {
+      let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (!canonicalEl) {
+        canonicalEl = document.createElement('link');
+        canonicalEl.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalEl);
+      }
+      canonicalEl.setAttribute('href', canonicalUrl);
+    }
+
+    const absoluteUrl = canonicalUrl;
     const absoluteImage =
       typeof window !== 'undefined'
         ? new URL(metadata.image, window.location.origin).href

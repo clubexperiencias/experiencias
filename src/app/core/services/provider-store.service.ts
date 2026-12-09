@@ -1478,7 +1478,51 @@ export class ProviderStoreService {
     const clean = (slugOrId || '').trim().toLowerCase();
     if (!clean) return null;
 
-    const mapRemoteToPublicProvider = (remoteData: any, fallbackSlug: string): ProviderUser => ({
+    const hasPrivileged = this.expService.hasPrivilegedSession();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const loadPrivilegedAccountHolder = async (
+      querySlug: string,
+      queryEmail: string,
+      providerId?: string,
+    ): Promise<string | undefined> => {
+      if (!hasPrivileged || !isSupabaseConfigured()) return undefined;
+      try {
+        const cleanId = (providerId || '').trim();
+        const cleanEmail = (queryEmail || '').trim().toLowerCase();
+        const cleanSlug = (querySlug || '').trim().toLowerCase();
+
+        let query = (this.supabase.from('prestadores') as any)
+          .select('account_holder')
+          .eq('active', true)
+          .eq('status', 'aprobado');
+
+        if (cleanId && uuidRegex.test(cleanId)) {
+          query = query.eq('id', cleanId);
+        } else if (cleanEmail) {
+          query = query.eq('email', cleanEmail);
+        } else if (cleanSlug) {
+          query = query.eq('slug', cleanSlug);
+        } else {
+          return undefined;
+        }
+
+        const { data, error } = await query.limit(1).maybeSingle();
+
+        if (!error && data?.account_holder && String(data.account_holder).trim()) {
+          return String(data.account_holder).trim();
+        }
+      } catch {
+        // Fallback seguro: conservar comportamiento público cuando no hay acceso privilegiado
+      }
+      return undefined;
+    };
+
+    const mapRemoteToPublicProvider = (
+      remoteData: any,
+      fallbackSlug: string,
+      privilegedAccountHolder?: string,
+    ): ProviderUser => ({
       id: remoteData.id || `prov-${remoteData.email.replace(/[^a-z0-9]+/g, '-')}`,
       email: remoteData.email,
       name: remoteData.name || remoteData.agency || remoteData.email,
@@ -1492,7 +1536,9 @@ export class ProviderStoreService {
       cuitDni: '',
       cbuAlias: '',
       bankName: '',
-      accountHolder: remoteData.account_holder || undefined,
+      accountHolder: hasPrivileged
+        ? privilegedAccountHolder || (remoteData.account_holder ? String(remoteData.account_holder).trim() : undefined)
+        : undefined,
       verified: true,
       status: remoteData.status || 'aprobado',
       role: 'prestador',
@@ -1549,7 +1595,13 @@ export class ProviderStoreService {
     if (found) {
       if (!isSupabaseConfigured()) {
         return found.status === 'aprobado' && (found.active ?? true)
-          ? { ...found, cuitDni: '', cbuAlias: '', bankName: '' }
+          ? {
+              ...found,
+              cuitDni: '',
+              cbuAlias: '',
+              bankName: '',
+              accountHolder: hasPrivileged ? found.accountHolder : undefined,
+            }
           : null;
       }
       try {
@@ -1561,7 +1613,16 @@ export class ProviderStoreService {
           if (remoteData.active !== true || remoteData.status !== 'aprobado') {
             return null;
           }
-          const provider = mapRemoteToPublicProvider(remoteData, found.slug || clean);
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (remoteData.slug || '').trim().toLowerCase(),
+            (remoteData.email || '').trim().toLowerCase(),
+            remoteData.id,
+          );
+          const provider = mapRemoteToPublicProvider(
+            remoteData,
+            found.slug || clean,
+            privilegedHolder,
+          );
           if (!remoteData.slug && provider.slug && remoteData.email && isSupabaseConfigured()) {
             void (this.supabase.from('prestadores') as any)
               .update({ slug: provider.slug })
@@ -1576,7 +1637,13 @@ export class ProviderStoreService {
       } catch (err) {
         console.warn('[ProviderStore] Error consultando perfil público remoto:', err);
         return found.status === 'aprobado' && (found.active ?? true)
-          ? { ...found, cuitDni: '', cbuAlias: '', bankName: '' }
+          ? {
+              ...found,
+              cuitDni: '',
+              cbuAlias: '',
+              bankName: '',
+              accountHolder: hasPrivileged ? found.accountHolder : undefined,
+            }
           : null;
       }
     }
@@ -1585,7 +1652,12 @@ export class ProviderStoreService {
       try {
         const remoteData = await queryRemotePublicProfile(clean, clean);
         if (remoteData && remoteData.active === true && remoteData.status === 'aprobado') {
-          const provider = mapRemoteToPublicProvider(remoteData, clean);
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (remoteData.slug || '').trim().toLowerCase(),
+            (remoteData.email || '').trim().toLowerCase(),
+            remoteData.id,
+          );
+          const provider = mapRemoteToPublicProvider(remoteData, clean, privilegedHolder);
           if (!remoteData.slug && provider.slug && remoteData.email && isSupabaseConfigured()) {
             void (this.supabase.from('prestadores') as any)
               .update({ slug: provider.slug })
@@ -1619,7 +1691,12 @@ export class ProviderStoreService {
               .replace(/(^-|-$)+/g, '') === clean,
         );
         if (matched) {
-          return matched;
+          const privilegedHolder = await loadPrivilegedAccountHolder(
+            (matched.slug || '').trim().toLowerCase(),
+            (matched.email || '').trim().toLowerCase(),
+            matched.id,
+          );
+          return privilegedHolder ? { ...matched, accountHolder: privilegedHolder } : matched;
         }
       } catch (err) {
         console.warn('[ProviderStore] Error consultando perfil público:', err);
@@ -1783,7 +1860,6 @@ export class ProviderStoreService {
       initialSlug: req.initialSlug,
       slugAliases: req.slugAliases,
       title: req.title,
-      tagline: req.subheading || req.title,
       description: req.subheading || '',
       category: req.category || 'expediciones',
       region: req.region || 'Catamarca',
@@ -2149,7 +2225,7 @@ export class ProviderStoreService {
         return {
           ...r,
           title: finalExp.title,
-          subheading: finalExp.description || finalExp.tagline || r.subheading,
+          subheading: finalExp.description || r.subheading,
           category: finalExp.category || r.category,
           region: finalExp.region || r.region,
           meetingPoint: finalExp.meetingPoint ?? r.meetingPoint,
@@ -2295,7 +2371,6 @@ export class ProviderStoreService {
         await this.expService.updateExperience({
           id: expMatch.id,
           title: updated.title,
-          tagline: updated.tagline,
           description: updated.description,
           category: updated.category,
           region: updated.region,
@@ -2330,7 +2405,6 @@ export class ProviderStoreService {
       try {
         const proposalPayload: Record<string, any> = {
           title: updated.title,
-          tagline: updated.tagline,
           description: updated.description,
           category: updated.category || 'expediciones',
           region: updated.region,
@@ -4417,7 +4491,6 @@ export class ProviderStoreService {
           slug: newReq.slug || generatedSlug,
           title: newReq.title,
           kicker: newReq.kicker || 'EXPERIENCIA',
-          tagline: newReq.subheading || '',
           description: newReq.subheading || '',
           category: newReq.category || 'expediciones',
           region: newReq.region || 'Valle Central y Ambato',
@@ -4624,7 +4697,7 @@ export class ProviderStoreService {
             providerCuitDni: banking?.cuit_dni || undefined,
             title: row.title,
             kicker: row.kicker || 'EXPERIENCIA',
-            subheading: row.tagline || row.description || '',
+            subheading: row.description || '',
             category: row.category || 'expediciones',
             region: row.region || '',
             difficulty: row.difficulty || 'Moderada',
@@ -4991,7 +5064,6 @@ export class ProviderStoreService {
         title: req.title,
         shortTitle: req.title.split('&')[0].trim(),
         kicker: req.kicker || 'EXPERIENCIA',
-        tagline: req.subheading.length > 90 ? req.subheading.slice(0, 90) + '...' : req.subheading,
         description: req.subheading,
         region: req.region,
         meetingPoint: req.meetingPoint,
@@ -5122,8 +5194,6 @@ export class ProviderStoreService {
           slugAliases,
           title: req.title,
           shortTitle: req.title.split('&')[0].trim(),
-          tagline:
-            req.subheading.length > 90 ? req.subheading.slice(0, 90) + '...' : req.subheading,
           description: req.subheading,
           region: req.region,
           meetingPoint: req.meetingPoint,

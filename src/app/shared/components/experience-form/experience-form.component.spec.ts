@@ -415,7 +415,6 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
 
       component.populateForm({
         title: 'Travesía Especial en Kayak',
-        tagline: 'Una bajada increíble',
         description: 'Una bajada increíble por los ríos y diques de Catamarca para disfrutar en familia',
         durationLabel: '2 horas',
         meetingPoint: 'Dique El Jumeal',
@@ -456,7 +455,6 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
 
       component.populateForm({
         title: 'Travesía Dique El Jumeal',
-        tagline: 'Remada guiada en kayak',
         description: 'Recorrido en kayak por el dique con guías experimentados y equipo completo',
         durationLabel: '2 horas',
         meetingPoint: 'Dique El Jumeal',
@@ -545,7 +543,6 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
 
       component.populateForm({
         title: 'Travesía Especial en Kayak',
-        tagline: 'Una bajada increíble',
         description: 'Una bajada increíble por los ríos y diques de Catamarca para disfrutar en familia',
         durationLabel: '2 horas',
         meetingPoint: 'Dique El Jumeal',
@@ -935,6 +932,38 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.dateTimeScheduler?.newDate()).toBe('');
       expect(component.dateTimeScheduler?.pendingTimes()).toEqual([]);
       expect(component.dateTimeScheduler?.internalError()).toBeNull();
+    });
+
+    it('should not render a separate tagline input and should submit description without tagline', () => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#tagline')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#description')).toBeTruthy();
+
+      component.form.patchValue({
+        title: 'Caminata al Perilago El Jumeal',
+        category: 'expediciones',
+        region: component.regions[0],
+        description:
+          'Una caminata de dificultad baja por el perilago del Dique El Jumeal con guía habilitado. Incluye bastones, refrigerio regional y parada fotográfica en miradores panorámicos durante toda la tarde.',
+        difficulty: 'Baja',
+        durationLabel: '3 horas',
+        meetingPoint: 'Dique El Jumeal',
+        priceArs: 25000,
+        capacityPerDate: 10,
+      });
+
+      let emittedPayload: any = null;
+      component.saveExperience.subscribe((e) => {
+        emittedPayload = e.payload;
+      });
+
+      component.onSubmit();
+
+      expect(emittedPayload).toBeTruthy();
+      expect(emittedPayload.description).toBe(
+        'Una caminata de dificultad baja por el perilago del Dique El Jumeal con guía habilitado. Incluye bastones, refrigerio regional y parada fotográfica en miradores panorámicos durante toda la tarde.',
+      );
+      expect('tagline' in emittedPayload).toBe(false);
     });
   });
 });

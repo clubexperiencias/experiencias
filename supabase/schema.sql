@@ -258,7 +258,6 @@ CREATE TABLE IF NOT EXISTS public.experiencias (
   title                    TEXT NOT NULL,
   short_title              TEXT DEFAULT '',
   kicker                   TEXT DEFAULT '',
-  tagline                  TEXT NOT NULL DEFAULT '',
   description              TEXT NOT NULL DEFAULT '',
   region                   TEXT NOT NULL DEFAULT 'Valle Central y Ambato',
   meeting_point            TEXT NOT NULL DEFAULT '',
@@ -323,6 +322,27 @@ ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'expediciones';
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS pricing_packs JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.experiencias ADD COLUMN IF NOT EXISTS is_club_experience BOOLEAN NOT NULL DEFAULT false;
+
+-- Migración idempotente: eliminar columna redundante tagline preservando cualquier texto faltante en description
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'experiencias'
+      AND column_name = 'tagline'
+  ) THEN
+    EXECUTE $sql$
+      UPDATE public.experiencias
+      SET description = tagline
+      WHERE COALESCE(TRIM(description), '') = ''
+        AND COALESCE(TRIM(tagline), '') <> ''
+    $sql$;
+    ALTER TABLE public.experiencias DROP COLUMN tagline;
+  END IF;
+END;
+$$;
 
 -- Normalizar dificultades históricas fuera del catálogo permitido antes de actualizar el CHECK constraint
 UPDATE public.experiencias

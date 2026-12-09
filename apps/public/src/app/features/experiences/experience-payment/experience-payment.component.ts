@@ -194,7 +194,6 @@ export class ExperiencePaymentComponent implements OnInit {
           category: (canonicalRecord as any)?.category || canonicalStore?.category || 'hospedajes',
           title: canonicalRecord.title || hosp.title,
           shortTitle: (canonicalRecord as any).shortTitle || hosp.title,
-          tagline: canonicalRecord.tagline || hosp.tagline,
           description: canonicalRecord.description || hosp.description,
           region: canonicalRecord.region || hosp.region,
           meetingPoint: canonicalRecord.meetingPoint || hosp.locality,

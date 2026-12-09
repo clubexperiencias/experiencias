@@ -77,7 +77,6 @@ export const KAYAK_DEFAULT_EXPERIENCE: Experience = {
   id: 'exp-kayak',
   slug: 'kayak',
   title: 'Travesía en Kayak & Sunset en el Dique El Jumeal',
-  tagline: 'Remada guiada al atardecer con brindis de productos catamarqueños.',
   description:
     'Remada guiada en kayak en aguas calmas rodeadas de quebradas y vegetación de yungas andinas. Presenciamos la caída del sol reflejada en el dique y coronamos la jornada con un brindis y picada de productos artesanales catamarqueños.',
   region: 'Valle Central y Ambato',
@@ -159,7 +158,6 @@ export const POMEZ_DEFAULT_EXPERIENCE: Experience = {
   id: 'exp-pomez',
   slug: 'campo-de-piedra-pomez',
   title: 'Expedición 4x4 Campo de Piedra Pómez & Volcanes',
-  tagline: 'Aventura lunar en el laberinto blanco de la Puna catamarqueña a más de 3.000 msnm.',
   description:
     'Travesía en camionetas 4x4 equipadas hacia el majestuoso Campo de Piedra Pómez. Incluye cruce de médanos gigantes, avistaje de vicuñas en Laguna Blanca y merienda andina en el silencio absoluto de la cordillera.',
   region: 'Puna de Atacama',
@@ -238,8 +236,6 @@ export const SEISMILES_DEFAULT_EXPERIENCE: Experience = {
   id: 'exp-seismiles',
   slug: 'ruta-de-los-seismiles',
   title: 'Ruta de los Seismiles & Laguna Verde',
-  tagline:
-    'Travesía paisajística entre los volcanes más altos del planeta y lagunas turquesas a 4.000 msnm.',
   description:
     'Expedición de alta montaña por la emblemática Ruta Nacional 60 hacia el Paso de San Francisco. Contemplamos gigantes de más de 6.000 m como el Pissis, Ojos del Salado e Incahuasi, culminando en los reflejos minerales de la Laguna Verde.',
   region: 'Tinogasta & Fiambalá',
@@ -482,7 +478,6 @@ export class ExperienceService {
       exp.slug.trim() !== '' &&
       typeof exp.title === 'string' &&
       exp.title.trim() !== '' &&
-      typeof exp.tagline === 'string' &&
       typeof exp.description === 'string' &&
       typeof exp.region === 'string' &&
       typeof exp.difficulty === 'string' &&
@@ -680,7 +675,6 @@ export class ExperienceService {
       try {
         const payload: Record<string, unknown> = {
           title: merged.title,
-          tagline: merged.tagline,
           description: merged.description,
           region: merged.region,
           meeting_point: merged.meetingPoint || '',
@@ -1193,7 +1187,6 @@ export class ExperienceService {
           slug: experience.slug,
           title: experience.title,
           kicker: experience.kicker || '',
-          tagline: experience.tagline,
           description: experience.description,
           region: experience.region,
           meeting_point: experience.meetingPoint || '',
@@ -1877,8 +1870,7 @@ export class ExperienceService {
                   category,
                   shortTitle: p.shortTitle || p.title,
                   kicker: p.kicker || 'EXPERIENCIA',
-                  tagline: p.tagline || p.title,
-                  description: p.description || p.tagline || '',
+                  description: p.description || (p as any).tagline || '',
                   region: p.region || 'Catamarca',
                   meetingPoint: p.meetingPoint || '',
                   meetingPointUrl: p.meetingPointUrl || '',
@@ -2020,10 +2012,6 @@ export class ExperienceService {
                     category,
                     shortTitle: r.title.split('&')[0].trim(),
                     kicker: r.kicker || 'EXPERIENCIA',
-                    tagline:
-                      r.subheading && r.subheading.length > 90
-                        ? r.subheading.slice(0, 90) + '...'
-                        : r.subheading || r.title,
                     description: r.subheading || '',
                     region: r.region || 'Catamarca',
                     meetingPoint: r.meetingPoint || '',
@@ -2452,7 +2440,7 @@ export class ExperienceService {
     this._isLoading.set(true);
     try {
       const baseColumns =
-        'id, slug, title, tagline, description, region, meeting_point, difficulty, ' +
+        'id, slug, title, description, region, meeting_point, difficulty, ' +
         'duration_label, price_ars, price_usd, capacity_per_date, cover_image, ' +
         'video_url, video_poster, altitude_meters, dates, highlights, included, ' +
         'not_included, status, public_url, album_photos, gallery_images, provider_name, provider_phone, ' +
@@ -2699,8 +2687,7 @@ export class ExperienceService {
             title: exp.title,
             shortTitle: exp.title,
             kicker: exp.kicker || '',
-            tagline: exp.tagline,
-            description: exp.description,
+            description: exp.description || '',
             region: exp.region,
             meetingPoint: exp.meeting_point || '',
             meetingPointUrl: exp.meeting_point_url || '',

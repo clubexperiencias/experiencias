@@ -122,8 +122,8 @@ import { ProviderExperienceAlbumModalComponent } from '../provider-experience-al
                 · {{ exp.region }}
               </span>
               <h1 class="hero-title">{{ exp.title }}</h1>
-              @if (exp.tagline) {
-                <p class="hero-tagline">{{ exp.tagline }}</p>
+              @if (exp.description) {
+                <p class="hero-tagline">{{ exp.description }}</p>
               }
 
               <div class="specs-grid">

@@ -1,8 +1,6 @@
 import { Component, HostListener, signal, computed, OnInit, inject, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, NavigationEnd, RouterLink } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { HeaderComponent } from '../../shared/components/header/header.component';
@@ -40,8 +38,8 @@ export interface FaqItem {
   styleUrl: './faq.component.css',
 })
 export class FaqComponent implements OnInit {
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly faqJsonLdId = 'faq-page-jsonld';
 
   readonly breadcrumbs: BreadcrumbItem[] = [
     { label: 'Inicio', url: '/' },
@@ -52,29 +50,11 @@ export class FaqComponent implements OnInit {
   readonly showManifesto = signal(false);
   private manifestoTimer: any = null;
 
-  // Notificación flotante: Plataforma en construcción (Estilo Toast Favoritos)
-  readonly showConstructionNotice = signal(false);
-  private constructionTimer: any = null;
-  private previousActiveElement: HTMLElement | null = null;
-
   constructor() {
     this.destroyRef.onDestroy(() => {
-      this.clearConstructionTimer();
       this.clearManifestoTimer();
+      this.removeFaqJsonLd();
     });
-
-    // Detectar navegaciones a '/faq' (incluso si el usuario ya está en '/faq')
-    this.router.events
-      .pipe(
-        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((e) => {
-        const cleanUrl = (e.urlAfterRedirects || e.url || '').split('?')[0].split('#')[0];
-        if (cleanUrl === '/faq') {
-          this.triggerConstructionNotice();
-        }
-      });
   }
 
   clearManifestoTimer(): void {
@@ -105,110 +85,33 @@ export class FaqComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.triggerConstructionNotice();
+    this.injectFaqJsonLd();
   }
 
-  triggerConstructionNotice(): void {
-    this.clearConstructionTimer();
-    this.showConstructionNotice.set(false);
-    this.constructionTimer = setTimeout(() => {
-      this.showConstructionNotice.set(true);
-      this.constructionTimer = setTimeout(() => {
-        this.showConstructionNotice.set(false);
-        this.constructionTimer = null;
-      }, 7000);
-    }, 60);
-  }
-
-  onNoticeFocusIn(event?: FocusEvent): void {
-    if (
-      typeof document !== 'undefined' &&
-      event?.relatedTarget instanceof HTMLElement
-    ) {
-      const notice = document.querySelector('.is-construction-toast');
-      if (!notice || !notice.contains(event.relatedTarget)) {
-        this.previousActiveElement = event.relatedTarget;
-      }
-    }
-    this.pauseConstructionTimer();
-  }
-
-  onNoticeFocusOut(event?: FocusEvent): void {
-    if (event?.currentTarget && event?.relatedTarget) {
-      const currentTarget = event.currentTarget as HTMLElement;
-      const nextTarget = event.relatedTarget as Node;
-      if (currentTarget.contains(nextTarget)) {
-        return;
-      }
-    }
-    if (this.showConstructionNotice()) {
-      this.resumeConstructionTimer();
-    }
-  }
-
-  pauseConstructionTimer(): void {
-    if (this.constructionTimer) {
-      clearTimeout(this.constructionTimer);
-      this.constructionTimer = null;
-    }
-  }
-
-  resumeConstructionTimer(): void {
-    this.pauseConstructionTimer();
-    this.constructionTimer = setTimeout(() => {
-      this.showConstructionNotice.set(false);
-      this.constructionTimer = null;
-    }, 7000);
-  }
-
-  dismissConstructionNotice(): void {
-    this.restoreFocusToStableTarget();
-    this.clearConstructionTimer();
-    this.showConstructionNotice.set(false);
-  }
-
-  private restoreFocusToStableTarget(): void {
+  private injectFaqJsonLd(): void {
     if (typeof document === 'undefined') return;
-
-    const noticeEl = document.querySelector('.is-construction-toast');
-    const isFocusInside =
-      noticeEl && document.activeElement && noticeEl.contains(document.activeElement);
-
-    if (
-      this.previousActiveElement &&
-      typeof this.previousActiveElement.focus === 'function' &&
-      document.contains(this.previousActiveElement) &&
-      (!noticeEl || !noticeEl.contains(this.previousActiveElement))
-    ) {
-      this.previousActiveElement.focus();
-      this.previousActiveElement = null;
-      return;
-    }
-
-    if (isFocusInside) {
-      const fallback =
-        document.querySelector<HTMLElement>('.faq-search-input') ||
-        document.querySelector<HTMLElement>('#faq-title') ||
-        document.querySelector<HTMLElement>('.faq-main-content');
-
-      if (fallback && typeof fallback.focus === 'function') {
-        if (
-          !fallback.hasAttribute('tabindex') &&
-          fallback.tagName !== 'INPUT' &&
-          fallback.tagName !== 'BUTTON'
-        ) {
-          fallback.setAttribute('tabindex', '-1');
-        }
-        fallback.focus();
-      }
-    }
+    this.removeFaqJsonLd();
+    const script = document.createElement('script');
+    script.id = this.faqJsonLdId;
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: this.faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+    document.head.appendChild(script);
   }
 
-  private clearConstructionTimer(): void {
-    if (this.constructionTimer) {
-      clearTimeout(this.constructionTimer);
-      this.constructionTimer = null;
-    }
+  private removeFaqJsonLd(): void {
+    if (typeof document === 'undefined') return;
+    document.getElementById(this.faqJsonLdId)?.remove();
   }
 
   readonly mobileMenuOpen = signal(false);
@@ -246,9 +149,9 @@ export class FaqComponent implements OnInit {
       category: 'reservas',
       question: '¿Cómo se paga la reserva?',
       answer:
-        'Buscamos que reserves con tranquilidad y con precios claros. Al reservar en la plataforma abonás el valor total de la tarifa (aplicando los descuentos o packs vigentes) mediante transferencia bancaria directa al prestador sin recargo, o de forma online a través de Mercado Pago (débito, crédito o dinero en cuenta) sumando el recargo configurado —por ejemplo, con el 12% por defecto, una reserva de $60.000 ARS totaliza $67.200 ARS—. Siempre ves el desglose exacto antes de confirmar el pago.',
+        'Buscamos que reserves con tranquilidad y con precios claros. Al reservar en la plataforma abonás el valor total de la tarifa (aplicando los descuentos o packs vigentes) mediante transferencia bancaria directa al prestador sin recargo; y cuando el prestador tiene su cuenta de Mercado Pago vinculada, también podés pagar online con Mercado Pago (débito, crédito o dinero en cuenta) sumando el recargo configurado —por ejemplo, con el 12% por defecto, una reserva de $60.000 ARS totaliza $67.200 ARS—. Siempre ves el desglose exacto antes de confirmar el pago.',
       highlight:
-        'Valor total de la tarifa: transferencia bancaria sin recargo o Mercado Pago con el recargo configurado.',
+        'Valor total de la tarifa: transferencia bancaria sin recargo, o Mercado Pago (cuando el prestador tiene cuenta vinculada) con el recargo configurado.',
     },
     {
       id: 'beneficios-reservar-plataforma',

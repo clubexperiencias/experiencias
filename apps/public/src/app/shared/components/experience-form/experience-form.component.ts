@@ -50,7 +50,6 @@ export interface ExperienceFormPayload {
   title: string;
   shortTitle: string;
   slug?: string;
-  tagline: string;
   description: string;
   category: string;
   region: string;
@@ -304,7 +303,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     slug: ['', [Validators.maxLength(40)]],
     category: ['expediciones', Validators.required],
     region: [this.regions[0], Validators.required],
-    tagline: ['', [Validators.required, Validators.maxLength(160)]],
     description: ['', [Validators.required, Validators.minLength(30), Validators.maxLength(2500)]],
     difficulty: ['Ninguna', Validators.required],
     altitudeMeters: [850, [Validators.required, Validators.min(0)]],
@@ -543,7 +541,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       slug: exp.slug || '',
       category,
       region,
-      tagline: exp.tagline || '',
       description: exp.description || '',
       difficulty,
       altitudeMeters,
@@ -860,7 +857,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         slug: '',
         category: 'expediciones',
         region: this.regions[0],
-        tagline: '',
         description: '',
         difficulty: 'Ninguna',
         altitudeMeters: 850,
@@ -1140,11 +1136,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const effectiveTimes = this.isLodging()
       ? []
       : Array.from(
-          new Set([
-            ...this.pendingTimes(),
-            ...(rawTimeInput ? [rawTimeInput] : []),
-          ]),
-        ).sort();
+        new Set([
+          ...this.pendingTimes(),
+          ...(rawTimeInput ? [rawTimeInput] : []),
+        ]),
+      ).sort();
 
     const candidates =
       effectiveTimes.length > 0
@@ -1588,12 +1584,13 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         ? safeAlbumPhotos[0].url
         : '/assets/images/kayak-club-de-experiencias.jpg');
 
+    const cleanDescription = value.description.trim();
+
     const payload: ExperienceFormPayload = {
       title: value.title.trim(),
       shortTitle: value.title.trim(),
       slug: cleanSlug,
-      tagline: value.tagline.trim(),
-      description: value.description.trim(),
+      description: cleanDescription,
       category: value.category || 'expediciones',
       region: value.region,
       meetingPoint: value.meetingPoint.trim(),

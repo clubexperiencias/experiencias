@@ -40,6 +40,16 @@ describe('ProvidersComponent', () => {
     const newsletter = TestBed.inject(NewsletterService);
     vi.spyOn(newsletter, 'submitProviderApplication').mockResolvedValue({ success: true });
 
+    component.authenticatedMember.set({
+      id: 'socio-test-1',
+      email: 'prestador@experiencias.club',
+      fullName: 'Prestador Test',
+      position: 1,
+      createdAt: new Date(),
+      status: 'confirmed',
+      source: 'google',
+    });
+    component.providerAgency.set('Catamarca Aventura');
     component.providerName.set('Prestador Test');
     component.providerEmail.set('prestador@experiencias.club');
     await component.submitProvider();
@@ -61,24 +71,45 @@ describe('ProvidersComponent', () => {
     expect(tiersGrid.textContent).toContain('Socio Fundador');
   });
 
-  it('should render website or social media field in provider form', () => {
+  it('should render website or social media field in provider form when authenticated', () => {
+    const member = {
+      id: 'socio-test-1',
+      email: 'prestador@experiencias.club',
+      fullName: 'Prestador Test',
+      position: 1,
+      createdAt: new Date(),
+      status: 'confirmed' as const,
+      source: 'google',
+    };
+    (component.newsletter as any)._currentMember.set(member);
+    component.authenticatedMember.set(member);
+    fixture.detectChanges();
+
     const websiteInput = fixture.nativeElement.querySelector('#p-page-website');
     expect(websiteInput).toBeTruthy();
   });
 
-  it('should render breadcrumb linking to / and /experiencias and active Prestadores & Guías', () => {
+  it('should render breadcrumb with Prestadores link and active NIVEL 1: EMERGENTES', () => {
     const breadcrumb = fixture.nativeElement.querySelector('.breadcrumb-bar');
     expect(breadcrumb).toBeTruthy();
 
-    const links = breadcrumb.querySelectorAll('.bc-link');
-    expect(links.length).toBe(2);
-    expect(links[0].getAttribute('routerlink') || links[0].getAttribute('href')).toBe('/');
-    expect(links[1].getAttribute('routerlink') || links[1].getAttribute('href')).toBe(
-      '/experiencias',
-    );
+    expect(component.breadcrumbs).toEqual([
+      { label: 'Inicio', url: '/' },
+      { label: 'Prestadores', url: '/prestadores' },
+      { label: 'NIVEL 1: EMERGENTES' },
+    ]);
 
-    const current = breadcrumb.querySelector('.bc-current');
-    expect(current).toBeTruthy();
-    expect(current.textContent).toContain('Prestadores & Guías');
+    const links = breadcrumb.querySelectorAll('.bc-link');
+    expect(links.length).toBeGreaterThanOrEqual(1);
+    const hrefs = Array.from(links).map(
+      (a: any) => a.getAttribute('routerlink') || a.getAttribute('href'),
+    );
+    expect(hrefs).toContain('/prestadores');
+
+    const currents = breadcrumb.querySelectorAll('.bc-current');
+    const currentText = Array.from(currents)
+      .map((el: any) => el.textContent || '')
+      .join(' ');
+    expect(currentText).toContain('NIVEL 1: EMERGENTES');
   });
 });

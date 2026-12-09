@@ -26,4 +26,24 @@ describe('App', () => {
     expect(scrollToSpy).toHaveBeenCalled();
     scrollToSpy.mockRestore();
   });
+
+  it('should dynamically create and update route-specific canonical links', async () => {
+    document.querySelectorAll('link[rel="canonical"]').forEach((el) => el.remove());
+
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+
+    await router.navigate(['/faq']);
+    await fixture.whenStable();
+
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    expect(canonicalEl).toBeTruthy();
+    expect(canonicalEl?.getAttribute('href')).toBe(new URL('/faq', window.location.origin).href);
+
+    await router.navigate(['/experiencias']);
+    await fixture.whenStable();
+    expect(canonicalEl?.getAttribute('href')).toBe(
+      new URL('/experiencias', window.location.origin).href,
+    );
+  });
 });

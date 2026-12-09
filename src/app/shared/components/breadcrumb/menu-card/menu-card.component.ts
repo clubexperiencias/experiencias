@@ -24,7 +24,7 @@ export const MEMBERSHIP_CARD: MenuCard = {
   title: 'HACETE SOCIO Fundador',
   subtitle: 'Membresía vitalicia con cupos y accesos exclusivos',
   url: '/socios/fundadores',
-  imageUrl: '/assets/images/sumate.png',
+  imageUrl: '/assets/images/sumate.webp',
   badge: 'FUNDADOR 2026',
 };
 

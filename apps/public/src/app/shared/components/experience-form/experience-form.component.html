@@ -117,25 +117,13 @@
         </div>
       </div>
 
-      <div class="form-group" [class.has-error]="fieldInvalid('tagline')">
-        <div class="field-label-row">
-          <label for="tagline" class="form-label">Bajada o síntesis atractiva (Tagline - 1 frase) *</label>
-          <span class="char-counter">{{ form.controls.tagline.value.length }}/160</span>
-        </div>
-        <input id="tagline" type="text" formControlName="tagline" class="form-input"
-          placeholder="Ej: Remada guiada al atardecer con brindis de productos catamarqueños." maxlength="160" />
-        @if (fieldInvalid('tagline')) {
-        <span class="field-error">La bajada es obligatoria (hasta 160 caracteres).</span>
-        }
-      </div>
-
       <div class="form-group description-form-group" [class.has-error]="fieldInvalid('description')">
         <div class="field-label-row">
-          <label for="description" class="form-label">Descripción detallada de la propuesta *</label>
+          <label for="description" class="form-label">Descripción de la experiencia *</label>
           <span class="char-counter">{{ form.controls.description.value.length }}/2500</span>
         </div>
         <textarea id="description" rows="4" formControlName="description" class="form-input form-textarea"
-          placeholder="Describí el itinerario, qué incluye la actividad (equipo, refrigerio, guía certificado), recomendaciones de vestimenta y qué esperar de la experiencia..."
+          placeholder="Describí el recorrido, qué incluye la actividad (equipo, refrigerio, guía certificado), recomendaciones de vestimenta y qué esperar de la experiencia..."
           maxlength="2500"></textarea>
         @if (fieldInvalid('description')) {
         <span class="field-error">La descripción debe tener al menos 30 caracteres.</span>
@@ -281,7 +269,7 @@
           #dateTimeScheduler
           [dates]="dates()"
           [allowTimes]="!isLodging()"
-          [autoAddOnPick]="isLodging()"
+          [autoAddOnPick]="true"
           [disabled]="saving"
           theme="admin"
           pickerId="newDateInput"

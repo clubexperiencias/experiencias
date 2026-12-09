@@ -29,9 +29,9 @@
           <div class="card-inner-header">
             <span class="section-kicker">{{ item.kicker || 'EXPEDICIÓN OFICIAL DEL CLUB' }}</span>
             <h1 class="card-heading">{{ item.title }}</h1>
-            @if (item.description || item.tagline) {
+            @if (item.description) {
             <p class="card-subheading">
-              {{ item.description || item.tagline }}
+              {{ item.description }}
             </p>
             }
           </div>

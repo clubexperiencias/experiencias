@@ -7,7 +7,6 @@ const MOCK_HOSPEDAJE: Hospedaje = {
   id: 'hosp-test-1',
   slug: 'hosteria-el-penon',
   title: 'Hostería El Peñón',
-  tagline: 'Base para Campo de Piedra Pómez',
   description: 'Alojamiento de montaña en la Puna catamarqueña.',
   type: 'Hostería de Altura',
   region: 'Puna de Atacama',

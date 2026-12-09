@@ -120,8 +120,7 @@ export class HospedajesComponent implements AfterViewInit, OnDestroy {
       id: exp.id,
       slug: exp.slug,
       title: exp.title,
-      tagline: exp.tagline || exp.description || '',
-      description: exp.description || exp.tagline || '',
+      description: exp.description || '',
       type: this.resolveHospedajeType(exp.kicker),
       region: exp.region || 'Catamarca',
       locality: exp.meetingPoint || 'Catamarca',
@@ -195,14 +194,13 @@ export class HospedajesComponent implements AfterViewInit, OnDestroy {
       // 1. Texto libre
       if (query) {
         const titleMatch = this.normalizeText(h.title).includes(query);
-        const tagMatch = this.normalizeText(h.tagline).includes(query);
         const locMatch = this.normalizeText(h.locality).includes(query);
         const hostMatch = this.normalizeText(h.hostName || '').includes(query);
         const descMatch = this.normalizeText(h.description).includes(query);
         const amenitiesMatch = (h.amenities || []).some((a) => this.normalizeText(a).includes(query));
         const regMatch = this.normalizeText(h.region).includes(query);
 
-        if (!titleMatch && !tagMatch && !locMatch && !hostMatch && !descMatch && !amenitiesMatch && !regMatch) {
+        if (!titleMatch && !locMatch && !hostMatch && !descMatch && !amenitiesMatch && !regMatch) {
           return false;
         }
       }

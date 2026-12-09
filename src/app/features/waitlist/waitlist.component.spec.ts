@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { WaitlistComponent } from './waitlist.component';
 
 describe('WaitlistComponent All Desktop Modals & Navigation', () => {
@@ -81,5 +83,62 @@ describe('WaitlistComponent All Desktop Modals & Navigation', () => {
     const mobileProfileBtn = fixture.nativeElement.querySelector('.mobile-nav-panel .profile-cta-row') as HTMLElement;
     expect(mobileProfileBtn).toBeTruthy();
     expect(mobileProfileBtn.textContent).toContain('Mi Perfil');
+  });
+
+  it('should show email waitlist form and Google login CTA in hero when visitor is not subscribed', () => {
+    expect(fixture.nativeElement.querySelector('#waitlist-email')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.btn-hero-google')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#waitlist-member-welcome')).toBeNull();
+  });
+
+  it('should replace email/Google form with member welcome and direct CTAs when subscribed', () => {
+    (component.newsletter as any)._currentMember.set({
+      email: 'gonza@experiencias.club',
+      fullName: 'Gonza Gramaglia',
+      membershipTier: 'activo',
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#waitlist-email')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.btn-hero-google')).toBeNull();
+
+    const welcomeBox = fixture.nativeElement.querySelector('#waitlist-member-welcome') as HTMLElement;
+    expect(welcomeBox).toBeTruthy();
+    expect(welcomeBox.textContent).toContain('Hola, Gonza · Socio Pleno');
+
+    const primaryBtn = welcomeBox.querySelector('.hero-member-primary-btn') as HTMLElement;
+    const secondaryBtn = welcomeBox.querySelector('.hero-member-secondary-btn') as HTMLElement;
+    expect(primaryBtn).toBeTruthy();
+    expect(primaryBtn.getAttribute('routerlink') || primaryBtn.getAttribute('href')).toBe('/experiencias');
+    expect(secondaryBtn).toBeTruthy();
+    expect(secondaryBtn.getAttribute('routerlink') || secondaryBtn.getAttribute('href')).toBe('/perfil');
+  });
+
+  it('should ignore inherited Object.prototype keys in legacy modal query param and only navigate for own keys', () => {
+    const queryParams$ = new Subject<Record<string, unknown>>();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [WaitlistComponent],
+      providers: [
+        provideRouter([{ path: 'socios', component: WaitlistComponent }]),
+        { provide: ActivatedRoute, useValue: { queryParams: queryParams$.asObservable() } },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const localFixture = TestBed.createComponent(WaitlistComponent);
+    localFixture.detectChanges();
+
+    queryParams$.next({ modal: '' });
+    queryParams$.next({ modal: 'toString' });
+    queryParams$.next({ modal: 'constructor' });
+    queryParams$.next({ modal: '__proto__' });
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    queryParams$.next({ modal: 'tiers' });
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledWith(['/socios'], { replaceUrl: true });
   });
 });

@@ -15,7 +15,6 @@ export interface Hospedaje {
   id: string;
   slug: string;
   title: string;
-  tagline: string;
   description: string;
   type: HospedajeType;
   region: string;
