@@ -34,18 +34,20 @@
           @if (newsletter.isSubscribed()) {
           <div class="hero-member-welcome" id="waitlist-member-welcome">
             <p class="hero-member-greeting">
-              @if (memberFirstName()) {
-              Hola, <strong>{{ memberFirstName() }}</strong>! Te damos la bienvenida
-              } @else {
-              Hola! Te damos la bienvenida
-              }
+              <span>
+                @if (memberFirstName()) {
+                ¡Hola, <strong>{{ memberFirstName() }}</strong>! Te damos la bienvenida
+                } @else {
+                ¡Hola! Te damos la bienvenida
+                }
+              </span>
             </p>
             <div class="hero-member-actions">
               <a routerLink="/experiencias" class="hero-member-primary-btn">
                 <span>Explorá experiencias</span>
               </a>
               <a routerLink="/perfil" class="hero-member-secondary-btn">
-                <span>Andá a tu perfil</span>
+                <span>Ve a tu perfil</span>
               </a>
             </div>
           </div>

@@ -11,6 +11,7 @@ import { TransferSubmission } from '../../../core/models/bank-transfer.model';
 import { FechaPipe, ArsPipe } from '../../../shared/pipes/format.pipes';
 
 type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos';
+type MemberSortOrder = 'desc' | 'asc';
 
 @Component({
   selector: 'app-admin-members',
@@ -565,51 +566,66 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
             }
           </div>
 
-          <div class="filter-tabs">
-            <button
-              type="button"
-              class="filter-tab"
-              [class.is-active]="activeTab() === 'todos'"
-              (click)="activeTab.set('todos')"
-            >
-              Todos ({{ store.stats().totalRecords }})
-            </button>
+          <div class="filters-controls-row">
+            <div class="filter-tabs">
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'todos'"
+                (click)="activeTab.set('todos')"
+              >
+                Todos ({{ store.stats().totalRecords }})
+              </button>
 
-            <button
-              type="button"
-              class="filter-tab"
-              [class.is-active]="activeTab() === 'socios'"
-              (click)="activeTab.set('socios')"
-            >
-              Socios Oficiales ({{ store.stats().totalSocios }})
-            </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'socios'"
+                (click)="activeTab.set('socios')"
+              >
+                Socios Oficiales ({{ store.stats().totalSocios }})
+              </button>
 
-            <button
-              type="button"
-              class="filter-tab"
-              [class.is-active]="activeTab() === 'waitlist'"
-              (click)="activeTab.set('waitlist')"
-            >
-              Lista de Espera ({{ store.stats().totalWaitlist }})
-            </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'waitlist'"
+                (click)="activeTab.set('waitlist')"
+              >
+                Lista de Espera ({{ store.stats().totalWaitlist }})
+              </button>
 
-            <button
-              type="button"
-              class="filter-tab"
-              [class.is-active]="activeTab() === 'google'"
-              (click)="activeTab.set('google')"
-            >
-              Google Vinculado ({{ store.stats().totalGoogleLinked }})
-            </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'google'"
+                (click)="activeTab.set('google')"
+              >
+                Google Vinculado ({{ store.stats().totalGoogleLinked }})
+              </button>
 
-            <button
-              type="button"
-              class="filter-tab"
-              [class.is-active]="activeTab() === 'convertidos'"
-              (click)="activeTab.set('convertidos')"
-            >
-              Pago OK ({{ store.stats().totalConverted }})
-            </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.is-active]="activeTab() === 'convertidos'"
+                (click)="activeTab.set('convertidos')"
+              >
+                Pago OK ({{ store.stats().totalConverted }})
+              </button>
+            </div>
+
+            <div class="sort-select-wrap">
+              <mat-icon class="sort-icon">swap_vert</mat-icon>
+              <select
+                class="sort-select"
+                aria-label="Ordenar socios por número"
+                [ngModel]="sortOrder()"
+                (ngModelChange)="sortOrder.set($event)"
+              >
+                <option value="desc"># Socio: Más recientes primero</option>
+                <option value="asc"># Socio: Más antiguos primero</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -627,11 +643,11 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                 <tr>
                   <th class="col-socio"># Socio</th>
                   <th class="col-titular">Titular</th>
+                  <th class="col-fecha">Fecha Registro</th>
                   <th class="col-contacto">Contacto</th>
-                  <th class="col-dni">DNI</th>
                   <th class="col-nivel">Membresía</th>
                   <th class="col-estado">Estado</th>
-                  <th class="col-fecha">Fecha Registro</th>
+                  <th class="col-dni">DNI</th>
                   <th class="text-right">Acciones</th>
                 </tr>
               </thead>
@@ -674,6 +690,11 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                       </div>
                     </td>
 
+                    <!-- Fecha de Registro -->
+                    <td>
+                      <span class="member-date">{{ m.createdAt | fecha: 'corta' }}</span>
+                    </td>
+
                     <!-- Contacto (Email + WhatsApp) -->
                     <td>
                       <div class="member-contact">
@@ -692,11 +713,6 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                           </a>
                         }
                       </div>
-                    </td>
-
-                    <!-- DNI -->
-                    <td>
-                      <span class="member-dni font-mono">{{ m.dni || '—' }}</span>
                     </td>
 
                     <!-- Membresía -->
@@ -734,9 +750,9 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
                       </div>
                     </td>
 
-                    <!-- Fecha de Registro -->
+                    <!-- DNI -->
                     <td>
-                      <span class="member-date">{{ m.createdAt | fecha: 'corta' }}</span>
+                      <span class="member-dni font-mono">{{ m.dni || '—' }}</span>
                     </td>
 
                     <!-- Acciones -->
@@ -1024,26 +1040,44 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
         cursor: pointer;
       }
 
+      .filters-controls-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+      }
+
       .filter-tabs {
         display: flex;
+        align-items: center;
         gap: 0.45rem;
         flex-wrap: wrap;
       }
 
       .filter-tab {
-        padding: 0.45rem 0.85rem;
-        background: rgba(30, 16, 9, 0.6);
-        border: 1px solid rgba(255, 95, 0, 0.25);
-        color: rgba(255, 255, 255, 0.75);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 36px;
+        min-height: 36px;
+        padding: 0 0.85rem;
+        line-height: 1;
+        box-sizing: border-box;
+        background: rgba(30, 16, 9, 0.65);
+        border: 1px solid rgba(255, 95, 0, 0.35);
+        color: rgba(255, 255, 255, 0.8);
         font-size: 0.78rem;
         font-weight: 700;
         border-radius: 2px;
         cursor: pointer;
+        white-space: nowrap;
         transition: all 0.2s ease;
       }
 
       .filter-tab:hover {
         background: rgba(255, 95, 0, 0.15);
+        border-color: rgba(255, 95, 0, 0.6);
         color: #ffffff;
       }
 
@@ -1051,6 +1085,52 @@ type MemberFilterTab = 'todos' | 'socios' | 'waitlist' | 'google' | 'convertidos
         background: #ff5f00;
         color: #0b0704;
         border-color: #ff5f00;
+      }
+
+      .sort-select-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        height: 36px;
+      }
+
+      .sort-icon {
+        position: absolute;
+        left: 0.6rem;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        color: #ff5f00;
+        pointer-events: none;
+      }
+
+      .sort-select {
+        height: 36px;
+        min-height: 36px;
+        padding: 0 0.85rem 0 2rem;
+        line-height: 1;
+        box-sizing: border-box;
+        background: rgba(30, 16, 9, 0.65);
+        border: 1px solid rgba(255, 95, 0, 0.35);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.78rem;
+        font-weight: 700;
+        border-radius: 2px;
+        cursor: pointer;
+        outline: none;
+        transition: all 0.2s ease;
+      }
+
+      .sort-select:hover,
+      .sort-select:focus {
+        border-color: #ff5f00;
+        background: rgba(255, 95, 0, 0.15);
+        color: #ffffff;
+      }
+
+      .sort-select option {
+        background: #140b06;
+        color: #ffffff;
       }
 
       /* Members Table */
@@ -2277,6 +2357,7 @@ export class AdminMembersComponent implements OnInit {
 
   readonly searchQuery = signal<string>('');
   readonly activeTab = signal<MemberFilterTab>('todos');
+  readonly sortOrder = signal<MemberSortOrder>('desc');
 
   // Modos de ruta
   readonly isRouteEditMode = signal<boolean>(false);
@@ -2615,6 +2696,7 @@ export class AdminMembersComponent implements OnInit {
     let list = this.store.members();
     const query = this.searchQuery().trim().toLowerCase();
     const tab = this.activeTab();
+    const order = this.sortOrder();
 
     // Filtro por pestaña
     if (tab === 'socios') {
@@ -2642,7 +2724,36 @@ export class AdminMembersComponent implements OnInit {
       });
     }
 
-    return list;
+    // Ordenamiento por # Socio (desc = más recientes primero, asc = más antiguos primero),
+    // manteniendo siempre a los registros de waitlist al fondo.
+    return [...list].sort((a, b) => {
+      const isWaitlistA = a.type === 'waitlist' && !a.googleLinked;
+      const isWaitlistB = b.type === 'waitlist' && !b.googleLinked;
+
+      if (isWaitlistA !== isWaitlistB) {
+        return isWaitlistA ? 1 : -1;
+      }
+
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+
+      if (isWaitlistA && isWaitlistB) {
+        return order === 'desc' ? timeB - timeA : timeA - timeB;
+      }
+
+      const hasPosA = typeof a.position === 'number' && a.position > 0;
+      const hasPosB = typeof b.position === 'number' && b.position > 0;
+      if (hasPosA !== hasPosB) {
+        return hasPosA ? -1 : 1;
+      }
+      if (hasPosA && hasPosB && a.position !== b.position) {
+        return order === 'desc'
+          ? (b.position as number) - (a.position as number)
+          : (a.position as number) - (b.position as number);
+      }
+
+      return order === 'desc' ? timeB - timeA : timeA - timeB;
+    });
   });
 
   refresh(): void {

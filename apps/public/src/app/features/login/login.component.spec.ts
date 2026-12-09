@@ -9,6 +9,9 @@ describe('LoginComponent (/ingresar)', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    // Evitar cualquier llamada real a Supabase durante tests unitarios
+    localStorage.setItem('CATAMARCA_SUPABASE_URL', 'https://test.supabase.co');
+    localStorage.setItem('CATAMARCA_SUPABASE_ANON_KEY', 'testkeydev');
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [provideRouter([])],
@@ -18,6 +21,10 @@ describe('LoginComponent (/ingresar)', () => {
     component = fixture.componentInstance;
     router = TestBed.inject(Router);
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
   });
 
   it('should create the component and display main heading', () => {

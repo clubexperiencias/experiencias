@@ -104,7 +104,7 @@ describe('WaitlistComponent All Desktop Modals & Navigation', () => {
 
     const welcomeBox = fixture.nativeElement.querySelector('#waitlist-member-welcome') as HTMLElement;
     expect(welcomeBox).toBeTruthy();
-    expect(welcomeBox.textContent).toContain('Hola, Gonza! Te damos la bienvenida');
+    expect(welcomeBox.textContent).toContain('¡Hola, Gonza! Te damos la bienvenida');
     expect(welcomeBox.textContent).not.toContain('Socio');
 
     const primaryBtn = welcomeBox.querySelector('.hero-member-primary-btn') as HTMLElement;
@@ -114,7 +114,7 @@ describe('WaitlistComponent All Desktop Modals & Navigation', () => {
     expect(primaryBtn.querySelector('mat-icon')).toBeNull();
     expect(primaryBtn.getAttribute('routerlink') || primaryBtn.getAttribute('href')).toBe('/experiencias');
     expect(secondaryBtn).toBeTruthy();
-    expect(secondaryBtn.textContent?.trim()).toBe('Andá a tu perfil');
+    expect(secondaryBtn.textContent?.trim()).toBe('Ve a tu perfil');
     expect(secondaryBtn.querySelector('mat-icon')).toBeNull();
     expect(secondaryBtn.getAttribute('routerlink') || secondaryBtn.getAttribute('href')).toBe('/perfil');
   });

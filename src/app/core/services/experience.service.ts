@@ -1202,9 +1202,13 @@ export class ExperienceService {
           }
 
           if (hasDisplayLocationErr && updated.displayLocation !== undefined) {
-            // The selected placement cannot be persisted because display_location is not supported in remote DB
+            const isCheckConstraint =
+              (error as any)?.code === '23514' ||
+              /check constraint|violates check/i.test(error.message || '');
             throw new Error(
-              'No se pudo persistir la ubicación en catálogo: la columna display_location no está disponible en la base de datos remota.',
+              isCheckConstraint
+                ? `No se pudo guardar la ubicación "${updated.displayLocation}": ejecutá supabase/schema.sql en Supabase para actualizar el constraint experiencias_display_location_check.`
+                : 'No se pudo persistir la ubicación en catálogo: la columna display_location no está disponible en la base de datos remota.',
             );
           }
 

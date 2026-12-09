@@ -122,4 +122,108 @@ describe('AdminMembersComponent - allocateNextPosition', () => {
     // Since m_norm is excluded, remaining valid positions are 100, 101 -> next is 102
     expect(component.editPosition()).toBe(102);
   });
+
+  it('should sort by # Socio descending by default and always keep waitlist at the bottom', () => {
+    membersSignal.set([
+      {
+        id: 'wl-new',
+        type: 'waitlist',
+        email: 'wl-new@test.com',
+        googleLinked: false,
+        createdAt: '2026-12-08T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-127',
+        type: 'socio',
+        email: 's127@test.com',
+        position: 127,
+        googleLinked: true,
+        createdAt: '2026-11-29T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-145',
+        type: 'socio',
+        email: 's145@test.com',
+        position: 145,
+        googleLinked: true,
+        createdAt: '2026-12-07T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-130',
+        type: 'socio',
+        email: 's130@test.com',
+        position: 130,
+        googleLinked: true,
+        createdAt: '2026-10-01T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'wl-old',
+        type: 'waitlist',
+        email: 'wl-old@test.com',
+        googleLinked: false,
+        createdAt: '2026-11-01T10:00:00Z',
+      } as AdminMember,
+    ]);
+
+    expect(component.sortOrder()).toBe('desc');
+    expect(component.filteredMembers().map((m) => m.id)).toEqual([
+      'soc-145',
+      'soc-130',
+      'soc-127',
+      'wl-new',
+      'wl-old',
+    ]);
+  });
+
+  it('should sort by # Socio ascending (oldest first) while still keeping waitlist at the bottom', () => {
+    membersSignal.set([
+      {
+        id: 'wl-new',
+        type: 'waitlist',
+        email: 'wl-new@test.com',
+        googleLinked: false,
+        createdAt: '2026-12-08T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-145',
+        type: 'socio',
+        email: 's145@test.com',
+        position: 145,
+        googleLinked: true,
+        createdAt: '2026-12-07T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-100',
+        type: 'socio',
+        email: 's100@test.com',
+        position: 100,
+        googleLinked: true,
+        createdAt: '2026-10-01T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'soc-127',
+        type: 'socio',
+        email: 's127@test.com',
+        position: 127,
+        googleLinked: true,
+        createdAt: '2026-11-29T10:00:00Z',
+      } as AdminMember,
+      {
+        id: 'wl-old',
+        type: 'waitlist',
+        email: 'wl-old@test.com',
+        googleLinked: false,
+        createdAt: '2026-11-01T10:00:00Z',
+      } as AdminMember,
+    ]);
+
+    component.sortOrder.set('asc');
+    expect(component.filteredMembers().map((m) => m.id)).toEqual([
+      'soc-100',
+      'soc-127',
+      'soc-145',
+      'wl-old',
+      'wl-new',
+    ]);
+  });
 });

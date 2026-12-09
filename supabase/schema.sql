@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS public.socios (
 CREATE INDEX IF NOT EXISTS idx_socios_email    ON public.socios(email);
 CREATE INDEX IF NOT EXISTS idx_socios_position ON public.socios(position);
 
+-- Eliminar definitivamente cualquier DEFAULT nextval(...) heredado de versiones anteriores
+-- para que INSERT ... ON CONFLICT (logins, waitlist) NUNCA consuman números ni desfasen el padrón.
+ALTER TABLE public.socios ALTER COLUMN position DROP DEFAULT;
+
 DO $$
 BEGIN
   CREATE UNIQUE INDEX IF NOT EXISTS idx_socios_dni_unique
@@ -372,14 +376,23 @@ END;
 $$;
 
 DO $$
+DECLARE
+  r RECORD;
 BEGIN
-  ALTER TABLE public.experiencias DROP CONSTRAINT IF EXISTS experiencias_display_location_check;
+  FOR r IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.experiencias'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%display_location%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.experiencias DROP CONSTRAINT IF EXISTS %I', r.conname);
+  END LOOP;
+
   ALTER TABLE public.experiencias
     ADD CONSTRAINT experiencias_display_location_check CHECK (
       display_location IN ('catalogo', 'destacada', 'pasadas', 'no_listada')
     );
-EXCEPTION WHEN OTHERS THEN
-  NULL;
 END;
 $$;
 
@@ -894,7 +907,7 @@ CREATE TRIGGER pagos_normalize_before_write
   BEFORE INSERT OR UPDATE ON public.pagos_transferencias
   FOR EACH ROW EXECUTE FUNCTION public.normalize_pago_transferencia_row();
 
--- 4.4b Asignación atómica y serializada de posición de socios
+-- 4.4b Asignación atómica y serializada de posición de socios (sin depender de nextval DEFAULT)
 CREATE OR REPLACE FUNCTION public.get_next_socio_position()
 RETURNS INTEGER AS $$
 DECLARE
@@ -903,11 +916,10 @@ BEGIN
   -- Serializar la asignación de posiciones entre transacciones concurrentes
   PERFORM pg_advisory_xact_lock(hashtext('socios_position_allocation'));
 
-  SELECT COALESCE(MAX(position), 99) + 1 INTO v_next_pos
+  SELECT GREATEST(COALESCE(MAX(position), 99) + 1, 100) INTO v_next_pos
   FROM public.socios
-  WHERE position IS NOT NULL AND position < 500;
+  WHERE position IS NOT NULL;
 
-  -- Considerar posiciones ocupadas >= 500 y evitar reutilizar 500 o valores ocupados
   LOOP
     EXIT WHEN NOT EXISTS (SELECT 1 FROM public.socios WHERE position = v_next_pos);
     v_next_pos := v_next_pos + 1;
@@ -921,6 +933,83 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 GRANT EXECUTE ON FUNCTION public.get_next_socio_position() TO anon, authenticated, service_role;
 
+-- 4.4c Compactación segura e idempotente de posiciones (# socio) para eliminar desfasajes históricos
+CREATE OR REPLACE FUNCTION public.resequence_socio_positions()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_jwt_role TEXT := COALESCE(auth.jwt() ->> 'role', '');
+  v_temp_offset INTEGER;
+  v_updated INTEGER := 0;
+  v_max_pos INTEGER;
+BEGIN
+  IF auth.jwt() IS NOT NULL AND v_jwt_role <> 'service_role' AND NOT public.is_active_admin() THEN
+    RAISE EXCEPTION 'Acceso denegado: solo administradores activos pueden reordenar posiciones de socios.';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('socios_position_allocation'));
+
+  -- 1. Asegurar que prospectos waitlist puros (sin Google vinculado) no retengan número de socio
+  UPDATE public.socios
+  SET position = NULL,
+      updated_at = now()
+  WHERE membership_tier = 'waitlist'
+    AND auth_user_id IS NULL
+    AND position IS NOT NULL;
+
+  -- 2. Calcular posiciones contiguas (100, 101, 102, ...) preservando el orden actual/cronológico
+  --    y respetando cualquier posición especial < 100 asignada manualmente por administración.
+  CREATE TEMP TABLE _tmp_socio_reseq ON COMMIT DROP AS
+  SELECT
+    id,
+    position AS old_pos,
+    (99 + ROW_NUMBER() OVER (
+      ORDER BY
+        CASE WHEN position IS NOT NULL AND position >= 100 THEN 0 ELSE 1 END,
+        position ASC NULLS LAST,
+        created_at ASC,
+        id ASC
+    ))::INTEGER AS new_pos
+  FROM public.socios
+  WHERE (membership_tier <> 'waitlist' OR auth_user_id IS NOT NULL)
+    AND (position IS NULL OR position >= 100);
+
+  SELECT COALESCE(MAX(position), 0) + 1000000 INTO v_temp_offset
+  FROM public.socios
+  WHERE position IS NOT NULL;
+
+  -- Fase A: mover solo filas con posición desfasada a un rango temporal libre (evita colisión UNIQUE)
+  UPDATE public.socios s
+  SET position = t.new_pos + v_temp_offset
+  FROM _tmp_socio_reseq t
+  WHERE s.id = t.id
+    AND s.position IS DISTINCT FROM t.new_pos;
+
+  -- Fase B: aplicar posiciones secuenciales definitivas
+  UPDATE public.socios s
+  SET position = t.new_pos,
+      updated_at = now()
+  FROM _tmp_socio_reseq t
+  WHERE s.id = t.id
+    AND s.position IS DISTINCT FROM t.new_pos;
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+
+  SELECT COALESCE(MAX(position), 99) INTO v_max_pos
+  FROM public.socios
+  WHERE position IS NOT NULL;
+
+  PERFORM setval('public.socios_position_seq', GREATEST(v_max_pos, 99), true);
+
+  RETURN v_updated;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.resequence_socio_positions() TO authenticated, service_role;
+
 -- 4.5 Vinculación de auth.users con socios
 CREATE OR REPLACE FUNCTION public.handle_user_auth_link()
 RETURNS TRIGGER AS $$
@@ -930,6 +1019,18 @@ DECLARE
 BEGIN
   v_email := LOWER(TRIM(COALESCE(NEW.email, '')));
   IF v_email = '' THEN
+    RETURN NEW;
+  END IF;
+
+  -- Evitar escrituras innecesarias en cada login normal (UPDATE de last_sign_in_at en auth.users)
+  IF EXISTS (
+    SELECT 1
+    FROM public.socios
+    WHERE LOWER(TRIM(email)) = v_email
+      AND auth_user_id = NEW.id
+      AND position IS NOT NULL
+      AND membership_tier <> 'waitlist'
+  ) THEN
     RETURN NEW;
   END IF;
 
@@ -1072,11 +1173,23 @@ DECLARE
   v_is_admin BOOLEAN := false;
   v_context TEXT := '';
 BEGIN
-  -- En INSERT, siempre asignar posición si corresponde (no waitlist o con auth_user_id)
+  -- En INSERT, waitlist puro siempre queda sin número; socios oficiales reciben el siguiente secuencial
   IF TG_OP = 'INSERT' THEN
-    IF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
+    IF NEW.membership_tier = 'waitlist' AND NEW.auth_user_id IS NULL THEN
+      NEW.position := NULL;
+    ELSIF (NEW.membership_tier <> 'waitlist' OR NEW.auth_user_id IS NOT NULL) AND (NEW.position IS NULL OR NEW.position <= 0) THEN
       NEW.position := public.get_next_socio_position();
     END IF;
+    RETURN NEW;
+  END IF;
+
+  GET DIAGNOSTICS v_context = PG_CONTEXT;
+  IF v_context LIKE '%resequence_socio_positions%' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.membership_tier = 'waitlist' AND NEW.auth_user_id IS NULL THEN
+    NEW.position := NULL;
     RETURN NEW;
   END IF;
 
@@ -2817,12 +2930,6 @@ BEGIN
   WHERE s.membership_tier <> 'waitlist'
     AND s.position IS NULL;
 
-  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
-  UPDATE public.socios s
-  SET position = public.get_next_socio_position(),
-      updated_at = now()
-  WHERE s.position >= 500;
-
   -- Socios oficiales:
   SELECT COALESCE(
     jsonb_agg(
@@ -3013,12 +3120,6 @@ BEGIN
       updated_at = now()
   WHERE s.membership_tier <> 'waitlist'
     AND s.position IS NULL;
-
-  -- Normalizar números anómalos >= 500 generados por el bug de lista de espera
-  UPDATE public.socios s
-  SET position = public.get_next_socio_position(),
-      updated_at = now()
-  WHERE s.position >= 500;
 
   -- Socios oficiales:
   SELECT COALESCE(
@@ -5017,3 +5118,10 @@ OR id IN (
   'a11ac956-7d0f-4e55-a0ee-26c768a1f45f',
   '5c531f95-a93a-4978-98bf-1365c732ddf1'
 );
+
+-- Limpieza de correos ficticios de tests unitarios sin cuenta vinculada y compactación idempotente de # de socios
+DELETE FROM public.socios
+WHERE LOWER(TRIM(email)) IN ('waitlist@example.com', 'socio@example.com')
+  AND auth_user_id IS NULL;
+
+SELECT public.resequence_socio_positions();
