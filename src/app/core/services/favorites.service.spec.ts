@@ -17,7 +17,6 @@ describe('FavoritesService', () => {
     id: 'exp-kayak-1',
     slug: 'kayak-las-jumeal',
     title: 'Kayak en Las Jumeal',
-    tagline: 'Aventura acuática',
     description: 'Paseo en kayak',
     region: 'Valle Central',
     difficulty: 'Baja',

@@ -79,7 +79,7 @@
             {{ experience.title }}
           }
         </h3>
-        <p class="exp-tagline">{{ experience.tagline || experience.description }}</p>
+        <p class="exp-tagline">{{ experience.description }}</p>
 
         @if (!experience.isLocked) {
           <div class="exp-meta-row">

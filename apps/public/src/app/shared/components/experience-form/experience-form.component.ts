@@ -50,7 +50,6 @@ export interface ExperienceFormPayload {
   title: string;
   shortTitle: string;
   slug?: string;
-  tagline: string;
   description: string;
   category: string;
   region: string;
@@ -304,7 +303,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     slug: ['', [Validators.maxLength(40)]],
     category: ['expediciones', Validators.required],
     region: [this.regions[0], Validators.required],
-    tagline: ['', [Validators.maxLength(160)]],
     description: ['', [Validators.required, Validators.minLength(30), Validators.maxLength(2500)]],
     difficulty: ['Ninguna', Validators.required],
     altitudeMeters: [850, [Validators.required, Validators.min(0)]],
@@ -543,8 +541,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       slug: exp.slug || '',
       category,
       region,
-      tagline: exp.tagline || '',
-      description: exp.description || exp.tagline || '',
+      description: exp.description || '',
       difficulty,
       altitudeMeters,
       durationLabel,
@@ -860,7 +857,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         slug: '',
         category: 'expediciones',
         region: this.regions[0],
-        tagline: '',
         description: '',
         difficulty: 'Ninguna',
         altitudeMeters: 850,
@@ -1589,13 +1585,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         : '/assets/images/kayak-club-de-experiencias.jpg');
 
     const cleanDescription = value.description.trim();
-    const derivedTagline = this.deriveTaglineFromDescription(cleanDescription);
 
     const payload: ExperienceFormPayload = {
       title: value.title.trim(),
       shortTitle: value.title.trim(),
       slug: cleanSlug,
-      tagline: derivedTagline,
       description: cleanDescription,
       category: value.category || 'expediciones',
       region: value.region,
@@ -1639,21 +1633,6 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     };
 
     this.saveExperience.emit({ payload, requestPublication });
-  }
-
-  private deriveTaglineFromDescription(description: string): string {
-    const normalized = description.trim().replace(/\s+/g, ' ');
-    if (normalized.length <= 160) {
-      return normalized;
-    }
-    const firstSentenceMatch = normalized.match(/^(.+?[.!?])(?:\s|$)/);
-    if (firstSentenceMatch && firstSentenceMatch[1].length >= 20 && firstSentenceMatch[1].length <= 160) {
-      return firstSentenceMatch[1];
-    }
-    const sliced = normalized.slice(0, 157);
-    const lastSpace = sliced.lastIndexOf(' ');
-    const base = lastSpace >= 80 ? sliced.slice(0, lastSpace) : sliced;
-    return `${base.replace(/[,;:\s]+$/, '')}...`;
   }
 
   onCancel(): void {

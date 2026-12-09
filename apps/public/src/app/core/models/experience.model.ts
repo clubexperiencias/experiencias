@@ -136,7 +136,6 @@ export interface Experience {
   title: string;
   shortTitle?: string;
   kicker?: string;
-  tagline: string;
   description: string;
   region: string;
   meetingPoint?: string;

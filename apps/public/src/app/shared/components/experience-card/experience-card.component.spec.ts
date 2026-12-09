@@ -13,7 +13,6 @@ describe('ExperienceCardComponent', () => {
     id: 'exp-test-1',
     title: 'Kayak en el Dique',
     slug: 'kayak-en-el-dique',
-    tagline: 'Aventura acuática increíble',
     description: 'Remando en aguas calmas rodeado de cerros.',
     region: 'Valle Central',
     coverImage: '/assets/images/kayak.jpg',

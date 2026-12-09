@@ -20,7 +20,6 @@
               <p class="card-subheading">
                 {{
                   experience.description ||
-                    experience.tagline ||
                     'Postales y capturas fotográficas oficiales de salidas realizadas junto a los socios del Club.'
                 }}
               </p>
@@ -123,7 +122,7 @@
                       >EXPERIENCIAS.CLUB · {{ experience.region }}</span
                     >
                     <h2 class="media-caption-title">{{ cover.title || experience.title }}</h2>
-                    <p class="media-caption-desc">{{ cover.caption || experience.tagline }}</p>
+                    <p class="media-caption-desc">{{ cover.caption || experience.description }}</p>
                   </div>
                 </div>
               </div>

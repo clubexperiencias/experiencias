@@ -114,10 +114,7 @@
                 </div>
 
                 <h1 class="fiche-hero-title">{{ exp.title }}</h1>
-                @if (exp.tagline) {
-                  <p class="fiche-hero-sub">{{ exp.tagline }}</p>
-                }
-                @if (exp.description && exp.description !== exp.tagline) {
+                @if (exp.description) {
                   <p class="fiche-hero-desc">{{ exp.description }}</p>
                 }
               </div>

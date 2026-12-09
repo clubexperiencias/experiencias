@@ -69,7 +69,6 @@ export interface ProviderExperience {
   slugAliases?: string[];
   title: string;
   shortTitle?: string;
-  tagline: string;
   description: string;
   region: string;
   meetingPoint: string;

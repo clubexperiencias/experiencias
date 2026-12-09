@@ -163,7 +163,6 @@ export class ExperienceDetailComponent {
         slug: hosp.slug,
         title: hosp.title,
         shortTitle: hosp.title,
-        tagline: hosp.tagline,
         description: hosp.description,
         region: hosp.region,
         difficulty: 'Baja',
@@ -349,7 +348,7 @@ export class ExperienceDetailComponent {
         : `https://experiencias.club/experiencias/${item.slug}`;
     const shareData = {
       title: `${item.title} | EXPERIENCIAS.CLUB`,
-      text: item.tagline || item.description || `Descubrí "${item.title}" en EXPERIENCIAS.CLUB Catamarca.`,
+      text: item.description || `Descubrí "${item.title}" en EXPERIENCIAS.CLUB Catamarca.`,
       url,
     };
 

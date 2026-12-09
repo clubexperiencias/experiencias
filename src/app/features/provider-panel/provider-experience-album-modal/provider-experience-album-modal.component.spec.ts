@@ -13,7 +13,6 @@ describe('ProviderExperienceAlbumModalComponent', () => {
     id: 'exp-test',
     slug: 'exp-test',
     title: 'Experiencia de Prueba',
-    tagline: 'Una bajada de prueba',
     description: 'Descripción completa',
     region: 'Valle Central',
     meetingPoint: 'Punto de encuentro',

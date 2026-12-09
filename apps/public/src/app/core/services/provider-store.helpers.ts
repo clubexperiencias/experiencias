@@ -114,7 +114,6 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     mpCollectorId: live.mpCollectorId,
     title: live.title,
     shortTitle: live.shortTitle || live.title,
-    tagline: live.tagline,
     description: live.description,
     region: live.region,
     meetingPoint: live.meetingPoint,

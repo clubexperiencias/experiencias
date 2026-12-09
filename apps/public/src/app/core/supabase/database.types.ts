@@ -325,7 +325,6 @@ export interface Database {
           slug: string;
           title: string;
           short_title: string | null;
-          tagline: string;
           description: string;
           region: string;
           meeting_point: string;
@@ -368,7 +367,6 @@ export interface Database {
           slug: string;
           title: string;
           short_title?: string | null;
-          tagline?: string;
           description?: string;
           region?: string;
           meeting_point?: string;
@@ -411,7 +409,6 @@ export interface Database {
           slug?: string;
           title?: string;
           short_title?: string | null;
-          tagline?: string;
           description?: string;
           region?: string;
           meeting_point?: string;
@@ -457,7 +454,6 @@ export interface Database {
           slug: string;
           title: string;
           short_title: string | null;
-          tagline: string;
           description: string;
           region: string;
           meeting_point: string;
@@ -476,7 +472,6 @@ export interface Database {
           slug: string;
           title: string;
           short_title?: string | null;
-          tagline?: string;
           description?: string;
           region?: string;
           meeting_point?: string;
@@ -494,7 +489,6 @@ export interface Database {
           slug?: string;
           title?: string;
           short_title?: string | null;
-          tagline?: string;
           description?: string;
           region?: string;
           meeting_point?: string;

@@ -16,7 +16,6 @@ const MOCK_LODGING_EXP: Experience = {
   slug: 'cabana-del-valle',
   title: 'Cabaña del Valle',
   shortTitle: 'Cabaña del Valle',
-  tagline: 'Descanso en la montaña',
   description: 'Hermosa cabaña equipada para disfrutar de la tranquilidad.',
   category: 'hospedajes',
   region: 'Valle Central y Ambato',

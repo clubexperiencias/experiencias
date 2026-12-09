@@ -144,7 +144,7 @@ export class ProviderExperienceAlbumModalComponent {
           id: `photo_${Date.now()}_1`,
           url: exp.coverImage,
           title: exp.title,
-          caption: exp.tagline || 'Foto principal de la experiencia',
+          caption: exp.description || 'Foto principal de la experiencia',
           isCover: true,
           isFeatured: false,
           order: 1,

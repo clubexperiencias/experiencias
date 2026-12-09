@@ -64,7 +64,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
       formValue: {
         title: 'Travesía Cordillerana',
         slug: 'travesia-cordillerana',
-        tagline: 'Aventura única',
         description: 'Una expedición increíble por los valles y montañas de Catamarca.',
         category: 'expediciones',
         region: 'Fiambalá y Tinogasta',
@@ -102,7 +101,9 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
     const loaded = component.loadedExperience();
     expect(loaded).toBeTruthy();
     expect(loaded?.title).toBe('Travesía Cordillerana');
-    expect(loaded?.tagline).toBe('Aventura única');
+    expect(loaded?.description).toBe(
+      'Una expedición increíble por los valles y montañas de Catamarca.',
+    );
     expect(loaded?.coverImage).toBe('https://test.storage/cover.jpg');
     expect(loaded?.videoUrl).toBe('https://test.storage/video.mp4');
     expect(loaded?.albumPhotos?.length).toBe(1);
@@ -143,7 +144,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
 
     component.expFormComponent?.form.patchValue({
       title: 'Kayak en Las Pirquitas',
-      tagline: 'Paseo en kayak',
       description: 'Una experiencia relajante remando en el dique.',
       priceArs: 45000,
     });
@@ -191,7 +191,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Travesía Final',
         shortTitle: 'Travesía Final',
         slug: 'travesia-final',
-        tagline: 'Tagline',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -243,7 +242,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Travesía Que Falla',
         shortTitle: 'Travesía Que Falla',
         slug: 'travesia-falla',
-        tagline: 'Tagline',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -286,7 +284,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
       id: 'exp-123',
       slug: 'ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo',
       title: 'Cabalgata Catamarca',
-      tagline: 'Una cabalgata',
       description: 'Hermosa experiencia a caballo.',
       priceArs: 60000,
       status: 'publicada' as const,
@@ -321,7 +318,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Cabalgata Modificada',
         shortTitle: 'Cabalgata Modificada',
         slug: 'slug-ignorado-en-provider-edit',
-        tagline: 'Tagline',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -370,7 +366,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
 
     formComp.form.patchValue({
       title: 'Expedición sin fechas',
-      tagline: 'Una expedición sin fechas',
       description: 'Esta es una descripción detallada que tiene más de treinta caracteres para ser válida.',
       category: 'expediciones',
       region: 'Valle Central y Ambato',
@@ -403,7 +398,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
 
     formComp.form.patchValue({
       title: 'Expedición a Coordinar',
-      tagline: 'Una expedición flexible',
       description: 'Esta es una descripción detallada que tiene más de treinta caracteres para ser válida.',
       category: 'expediciones',
       region: 'Valle Central y Ambato',
@@ -438,7 +432,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Travesía a Coordinar',
         shortTitle: 'Travesía a Coordinar',
         slug: 'travesia-a-coordinar',
-        tagline: 'Salida flexible',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -519,7 +512,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
       id: 'exp-123',
       slug: 'ruta-oficial-super-larga-que-supera-los-cuarenta-caracteres-en-el-catalogo',
       title: 'Cabalgata Catamarca',
-      tagline: 'Una cabalgata',
       description: 'Hermosa experiencia a caballo.',
       priceArs: 60000,
       status: 'publicada' as const,
@@ -554,7 +546,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Cabalgata Modificada',
         shortTitle: 'Cabalgata Modificada',
         slug: 'slug-ignorado-en-provider-edit',
-        tagline: 'Tagline',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',
@@ -603,7 +594,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
 
     formComp.form.patchValue({
       title: 'Expedición sin fechas',
-      tagline: 'Una expedición sin fechas',
       description: 'Esta es una descripción detallada que tiene más de treinta caracteres para ser válida.',
       category: 'expediciones',
       region: 'Valle Central y Ambato',
@@ -636,7 +626,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
 
     formComp.form.patchValue({
       title: 'Expedición a Coordinar',
-      tagline: 'Una expedición flexible',
       description: 'Esta es una descripción detallada que tiene más de treinta caracteres para ser válida.',
       category: 'expediciones',
       region: 'Valle Central y Ambato',
@@ -671,7 +660,6 @@ describe('ProviderExperienceFormComponent Draft and Autosave Flow', () => {
         title: 'Travesía a Coordinar',
         shortTitle: 'Travesía a Coordinar',
         slug: 'travesia-a-coordinar',
-        tagline: 'Salida flexible',
         description: 'Descripción completa de más de treinta caracteres para pasar la validación.',
         category: 'expediciones',
         region: 'Valle Central y Ambato',

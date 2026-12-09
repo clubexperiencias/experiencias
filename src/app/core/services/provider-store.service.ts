@@ -1860,7 +1860,6 @@ export class ProviderStoreService {
       initialSlug: req.initialSlug,
       slugAliases: req.slugAliases,
       title: req.title,
-      tagline: req.subheading || req.title,
       description: req.subheading || '',
       category: req.category || 'expediciones',
       region: req.region || 'Catamarca',
@@ -2226,7 +2225,7 @@ export class ProviderStoreService {
         return {
           ...r,
           title: finalExp.title,
-          subheading: finalExp.description || finalExp.tagline || r.subheading,
+          subheading: finalExp.description || r.subheading,
           category: finalExp.category || r.category,
           region: finalExp.region || r.region,
           meetingPoint: finalExp.meetingPoint ?? r.meetingPoint,
@@ -2372,7 +2371,6 @@ export class ProviderStoreService {
         await this.expService.updateExperience({
           id: expMatch.id,
           title: updated.title,
-          tagline: updated.tagline,
           description: updated.description,
           category: updated.category,
           region: updated.region,
@@ -2407,7 +2405,6 @@ export class ProviderStoreService {
       try {
         const proposalPayload: Record<string, any> = {
           title: updated.title,
-          tagline: updated.tagline,
           description: updated.description,
           category: updated.category || 'expediciones',
           region: updated.region,
@@ -4494,7 +4491,6 @@ export class ProviderStoreService {
           slug: newReq.slug || generatedSlug,
           title: newReq.title,
           kicker: newReq.kicker || 'EXPERIENCIA',
-          tagline: newReq.subheading || '',
           description: newReq.subheading || '',
           category: newReq.category || 'expediciones',
           region: newReq.region || 'Valle Central y Ambato',
@@ -4701,7 +4697,7 @@ export class ProviderStoreService {
             providerCuitDni: banking?.cuit_dni || undefined,
             title: row.title,
             kicker: row.kicker || 'EXPERIENCIA',
-            subheading: row.tagline || row.description || '',
+            subheading: row.description || '',
             category: row.category || 'expediciones',
             region: row.region || '',
             difficulty: row.difficulty || 'Moderada',
@@ -5068,7 +5064,6 @@ export class ProviderStoreService {
         title: req.title,
         shortTitle: req.title.split('&')[0].trim(),
         kicker: req.kicker || 'EXPERIENCIA',
-        tagline: req.subheading.length > 90 ? req.subheading.slice(0, 90) + '...' : req.subheading,
         description: req.subheading,
         region: req.region,
         meetingPoint: req.meetingPoint,
@@ -5199,8 +5194,6 @@ export class ProviderStoreService {
           slugAliases,
           title: req.title,
           shortTitle: req.title.split('&')[0].trim(),
-          tagline:
-            req.subheading.length > 90 ? req.subheading.slice(0, 90) + '...' : req.subheading,
           description: req.subheading,
           region: req.region,
           meetingPoint: req.meetingPoint,

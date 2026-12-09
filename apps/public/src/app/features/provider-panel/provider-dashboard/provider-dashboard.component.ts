@@ -227,7 +227,7 @@ import { combineDateAndTime, getLocalTodayIso } from '../../../shared/utils/date
                   </div>
 
                   <h3 class="active-exp-name">{{ exp.title }}</h3>
-                  <p class="active-exp-desc">{{ exp.tagline }}</p>
+                  <p class="active-exp-desc">{{ exp.description }}</p>
 
                   <div class="active-exp-kpis">
                     <div class="kpi-mini-col">

@@ -722,7 +722,6 @@ export class AdminExperiencesComponent implements OnInit {
   readonly editId = signal('');
   readonly editSlug = signal('');
   readonly editTitle = signal('');
-  readonly editTagline = signal('');
   readonly editDescription = signal('');
   readonly editRegion = signal('');
   readonly editMeetingPoint = signal('');
@@ -1011,7 +1010,6 @@ export class AdminExperiencesComponent implements OnInit {
       const p = event.payload;
       this.editTitle.set(p.title);
       if (p.slug) this.editSlug.set(p.slug);
-      this.editTagline.set(p.tagline);
       this.editDescription.set(p.description);
       this.editCategory.set(p.category);
       this.editRegion.set(p.region);
@@ -1086,7 +1084,6 @@ export class AdminExperiencesComponent implements OnInit {
     this.editSlug.set(exp.slug);
     this.editCategory.set(exp.category || 'expediciones');
     this.editTitle.set(exp.title);
-    this.editTagline.set(exp.tagline || '');
     this.editDescription.set(exp.description || '');
     this.editRegion.set(exp.region || 'Valle Central y Ambato');
     this.editMeetingPoint.set(exp.meetingPoint || '');
@@ -1432,7 +1429,6 @@ export class AdminExperiencesComponent implements OnInit {
       title: '',
       shortTitle: '',
       kicker: '',
-      tagline: '',
       description: '',
       region: 'Catamarca',
       meetingPoint: '',
@@ -1462,7 +1458,6 @@ export class AdminExperiencesComponent implements OnInit {
     this.editSlug.set('');
     this.editCategory.set('expediciones');
     this.editTitle.set('');
-    this.editTagline.set('');
     this.editDescription.set('');
     this.editRegion.set('Catamarca');
     this.editMeetingPoint.set('');
@@ -1681,12 +1676,6 @@ export class AdminExperiencesComponent implements OnInit {
 
     if (slug.length > 40) {
       this.showToast(`La ruta o slug oficial no puede superar los 40 caracteres (longitud actual: ${slug.length}).`);
-      return;
-    }
-
-    const tagline = this.editTagline().trim();
-    if (!tagline) {
-      this.showToast('Por favor ingresá un subtítulo o bajada destacada (tagline).');
       return;
     }
 
@@ -1935,7 +1924,6 @@ export class AdminExperiencesComponent implements OnInit {
       slug,
       title,
       shortTitle: title,
-      tagline: this.editTagline().trim(),
       description: this.editDescription().trim(),
       category: this.editCategory(),
       region: this.editRegion().trim() || 'Catamarca',
@@ -2227,10 +2215,6 @@ export class AdminExperiencesComponent implements OnInit {
       title: req.title,
       shortTitle: req.title.split('&')[0].trim(),
       kicker: req.kicker || 'EXPERIENCIA',
-      tagline:
-        req.subheading && req.subheading.length > 90
-          ? req.subheading.slice(0, 90) + '...'
-          : req.subheading || req.title,
       description: req.subheading || req.title,
       region: req.region || 'Catamarca',
       meetingPoint: req.meetingPoint || '',
@@ -2284,7 +2268,6 @@ export class AdminExperiencesComponent implements OnInit {
       title: p.title,
       shortTitle: p.shortTitle || p.title.split('&')[0].trim(),
       kicker: 'EXPERIENCIA',
-      tagline: p.tagline,
       description: p.description,
       region: p.region,
       meetingPoint: p.meetingPoint,
