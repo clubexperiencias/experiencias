@@ -1052,6 +1052,11 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
   });
 
   it('should disable Aplicar discount button until at least one non-space character is entered and cap input at 15 characters', () => {
+    const discountSvc = TestBed.inject(DiscountService);
+    discountSvc.hasLoadedDiscounts.set(true);
+    discountSvc.loading.set(false);
+    (discountSvc as any)._discounts.set([]);
+
     const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
     const discComp = discFixture.componentInstance;
     discComp.authReady.set(true);
@@ -1081,6 +1086,8 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
   it('should preserve redemption of an existing active legacy coupon longer than 15 characters in checkout', async () => {
     const discountSvc = TestBed.inject(DiscountService);
     const legacyCode = 'VERANOCATAMARCA2026';
+    discountSvc.hasLoadedDiscounts.set(true);
+    discountSvc.loading.set(false);
     (discountSvc as any)._discounts.set([
       {
         id: 'disc-legacy-long',
@@ -1110,6 +1117,56 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
 
     const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
     expect(inputEl?.getAttribute('maxlength')).toBe(String(legacyCode.length));
+
+    discComp.onDiscountInput(legacyCode);
+    expect(discComp.discountInput()).toBe(legacyCode);
+
+    await discComp.applyDiscount();
+    expect(validateSpy).toHaveBeenCalledWith(
+      legacyCode,
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(discComp.appliedDiscount()?.code).toBe(legacyCode);
+  });
+
+  it('should not truncate a legacy coupon code in checkout while the discount cache is not yet loaded', async () => {
+    const discountSvc = TestBed.inject(DiscountService);
+    const legacyCode = 'VERANOCATAMARCA2026';
+    discountSvc.hasLoadedDiscounts.set(false);
+    discountSvc.loading.set(true);
+    (discountSvc as any)._discounts.set([]);
+
+    const validateSpy = vi.spyOn(discountSvc, 'validateDiscount').mockResolvedValue({
+      valid: true,
+      discountArs: 5000,
+      discount: {
+        id: 'disc-legacy-unloaded',
+        code: legacyCode,
+        name: 'Verano Catamarca Legacy',
+        discountType: 'percentage',
+        discountValue: 10,
+        scope: 'general',
+        isAutomatic: false,
+        minAmountArs: 0,
+        active: true,
+        usesCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
+    const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const discComp = discFixture.componentInstance;
+    discComp.authReady.set(true);
+    discFixture.detectChanges();
+
+    const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
+    expect(discComp.effectiveDiscountCodeMaxLength()).toBeNull();
+    expect(inputEl?.getAttribute('maxlength')).toBeNull();
 
     discComp.onDiscountInput(legacyCode);
     expect(discComp.discountInput()).toBe(legacyCode);

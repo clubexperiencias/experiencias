@@ -420,8 +420,9 @@ CREATE INDEX IF NOT EXISTS idx_exp_slug_redirects_expires_at
 
 ALTER TABLE public.experiencias_slug_redirects ENABLE ROW LEVEL SECURITY;
 
+REVOKE ALL ON public.experiencias_slug_redirects FROM anon, authenticated;
 GRANT SELECT ON public.experiencias_slug_redirects TO anon, authenticated;
-GRANT ALL ON public.experiencias_slug_redirects TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.experiencias_slug_redirects TO authenticated;
 GRANT ALL ON public.experiencias_slug_redirects TO service_role;
 
 DROP POLICY IF EXISTS "Lectura publica de redirects de slug vigentes" ON public.experiencias_slug_redirects;
@@ -432,37 +433,20 @@ CREATE POLICY "Lectura publica de redirects de slug"
   TO anon, authenticated
   USING (true);
 
+-- Solo administradores pueden gestionar redirects directamente; los prestadores nunca insertan
+-- old_slug arbitrarios: sus redirects se generan únicamente vía el trigger confiable al renombrar
+-- su propia experiencia en public.experiencias (resguardada por su RLS de propiedad).
 DROP POLICY IF EXISTS "Gestion de redirects de slug por dueno o admin" ON public.experiencias_slug_redirects;
-CREATE POLICY "Gestion de redirects de slug por dueno o admin"
+DROP POLICY IF EXISTS "Gestion de redirects de slug solo por admin" ON public.experiencias_slug_redirects;
+CREATE POLICY "Gestion de redirects de slug solo por admin"
   ON public.experiencias_slug_redirects
   FOR ALL
   TO authenticated
   USING (
-    expires_at <= now()
-    OR EXISTS (
+    EXISTS (
       SELECT 1 FROM public.administradores
       WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
         AND active = true
-    )
-    OR (
-      NULLIF(TRIM(COALESCE(auth.jwt() ->> 'email', '')), '') IS NOT NULL
-      AND EXISTS (
-        SELECT 1
-        FROM public.experiencias e
-        LEFT JOIN public.prestadores p ON p.id = e.provider_id
-        WHERE e.id = experiencias_slug_redirects.experience_id
-          AND (
-            (
-              e.provider_email IS NOT NULL
-              AND LOWER(e.provider_email) = LOWER(auth.jwt() ->> 'email')
-            )
-            OR (
-              p.email IS NOT NULL
-              AND p.active = true
-              AND LOWER(p.email) = LOWER(auth.jwt() ->> 'email')
-            )
-          )
-      )
     )
   )
   WITH CHECK (
@@ -471,27 +455,55 @@ CREATE POLICY "Gestion de redirects de slug por dueno o admin"
       WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
         AND active = true
     )
-    OR (
-      NULLIF(TRIM(COALESCE(auth.jwt() ->> 'email', '')), '') IS NOT NULL
-      AND EXISTS (
-        SELECT 1
-        FROM public.experiencias e
-        LEFT JOIN public.prestadores p ON p.id = e.provider_id
-        WHERE e.id = experiencias_slug_redirects.experience_id
-          AND (
-            (
-              e.provider_email IS NOT NULL
-              AND LOWER(e.provider_email) = LOWER(auth.jwt() ->> 'email')
-            )
-            OR (
-              p.email IS NOT NULL
-              AND p.active = true
-              AND LOWER(p.email) = LOWER(auth.jwt() ->> 'email')
-            )
-          )
-      )
-    )
   );
+
+-- Trigger atómico y confiable: al cambiar slug en public.experiencias (previa validación RLS de
+-- propiedad del prestador o admin), deriva old_slug desde la fila persistida OLD.slug, bloquea
+-- colisiones con redirects vigentes de otras experiencias, registra el redirect de 7 días
+-- y limpia cualquier redirect previo del nuevo slug en la misma transacción.
+CREATE OR REPLACE FUNCTION public.record_experience_slug_redirect()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_old_slug TEXT := LOWER(TRIM(COALESCE(OLD.slug, '')));
+  v_new_slug TEXT := LOWER(TRIM(COALESCE(NEW.slug, '')));
+BEGIN
+  IF v_old_slug <> '' AND v_new_slug <> '' AND v_old_slug <> v_new_slug THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.experiencias_slug_redirects
+      WHERE old_slug = v_new_slug
+        AND experience_id <> NEW.id
+        AND expires_at > now()
+    ) THEN
+      RAISE EXCEPTION 'El slug "%" está reservado temporalmente por otra experiencia.', v_new_slug
+        USING ERRCODE = '23505';
+    END IF;
+
+    INSERT INTO public.experiencias_slug_redirects (old_slug, experience_id, created_at, expires_at)
+    VALUES (v_old_slug, NEW.id, now(), now() + INTERVAL '7 days')
+    ON CONFLICT (old_slug) DO UPDATE
+      SET experience_id = EXCLUDED.experience_id,
+          created_at = EXCLUDED.created_at,
+          expires_at = EXCLUDED.expires_at;
+
+    DELETE FROM public.experiencias_slug_redirects
+    WHERE old_slug = v_new_slug
+      AND experience_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_experiencias_slug_redirect ON public.experiencias;
+CREATE TRIGGER trg_experiencias_slug_redirect
+  AFTER UPDATE OF slug ON public.experiencias
+  FOR EACH ROW
+  WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
+  EXECUTE FUNCTION public.record_experience_slug_redirect();
 
 -- 2.9 pagos_transferencias (Registro de Comprobantes de Pago)
 CREATE TABLE IF NOT EXISTS public.pagos_transferencias (

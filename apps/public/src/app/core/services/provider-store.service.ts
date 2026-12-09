@@ -2197,6 +2197,9 @@ export class ProviderStoreService {
 
     // Sincronizar también la propuesta vinculada si existe en _experienceRequests
     const finalExp = updatedExperience;
+    const hasSlugUpdate = updates.slug !== undefined;
+    const hasSlugChangedAtUpdate = updates.slugChangedAt !== undefined;
+    const hasSlugAliasesUpdate = updates.slugAliases !== undefined;
     let proposalUpdated = false;
     this._experienceRequests.update((list) =>
       list.map((r) => {
@@ -2206,8 +2209,8 @@ export class ProviderStoreService {
         if (
           finalExp.datesOnRequest !== undefined ||
           finalExp.blockBookingWithoutDates !== undefined ||
-          finalExp.slugChangedAt !== undefined ||
-          (finalExp.slugAliases && finalExp.slugAliases.length > 0)
+          (hasSlugChangedAtUpdate && Boolean(finalExp.slugChangedAt)) ||
+          (hasSlugAliasesUpdate && Boolean(finalExp.slugAliases && finalExp.slugAliases.length > 0))
         ) {
           try {
             let notesObj: Record<string, any> = {};
@@ -2227,10 +2230,10 @@ export class ProviderStoreService {
             if (finalExp.blockBookingWithoutDates !== undefined) {
               notesObj['block_booking_without_dates'] = finalExp.blockBookingWithoutDates;
             }
-            if (finalExp.slugChangedAt) {
+            if (hasSlugChangedAtUpdate && finalExp.slugChangedAt) {
               notesObj['slug_changed_at'] = finalExp.slugChangedAt;
             }
-            if (finalExp.slugAliases && finalExp.slugAliases.length > 0) {
+            if (hasSlugAliasesUpdate && finalExp.slugAliases && finalExp.slugAliases.length > 0) {
               notesObj['slug_aliases'] = finalExp.slugAliases;
             }
             nextNotes = JSON.stringify(notesObj);
@@ -2240,9 +2243,9 @@ export class ProviderStoreService {
         }
         return {
           ...r,
-          slug: finalExp.slug || r.slug,
-          slugAliases: finalExp.slugAliases ?? r.slugAliases,
-          slugChangedAt: finalExp.slugChangedAt ?? r.slugChangedAt,
+          slug: hasSlugUpdate ? (finalExp.slug || r.slug) : r.slug,
+          slugAliases: hasSlugAliasesUpdate ? finalExp.slugAliases : r.slugAliases,
+          slugChangedAt: hasSlugChangedAtUpdate ? finalExp.slugChangedAt : r.slugChangedAt,
           title: finalExp.title,
           subheading: finalExp.description || r.subheading,
           category: finalExp.category || r.category,
@@ -2748,7 +2751,7 @@ export class ProviderStoreService {
           throw new Error('No se pudo actualizar la propuesta en el servidor.');
         }
         if (slugChanged && previousSlugForRedirect) {
-          void this.expService.registerSlugRedirect(
+          await this.expService.registerSlugRedirect(
             previousSlugForRedirect,
             proposalBefore.id,
             updated.slug,

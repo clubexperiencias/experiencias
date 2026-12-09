@@ -2162,5 +2162,134 @@ describe('ExperienceService', () => {
       expect(service.getPublishedExperienceBySlug('slug-activo-v2')?.id).toBe('exp-redir-2');
       expect(service.getPublishedExperienceBySlug('alias-legacy-sin-expiracion')?.id).toBe('exp-redir-2');
     });
+
+    it('should inspect upsert errors, persist a retry entry on failure, and flush it on subsequent sync', async () => {
+      const upsertSpy = vi
+        .fn()
+        .mockResolvedValueOnce({ data: null, error: { message: 'temporary RLS/network failure' } })
+        .mockResolvedValueOnce({ data: [{ old_slug: 'slug-reintento' }], error: null });
+      const deleteEq2 = vi.fn().mockResolvedValue({ error: null });
+      const deleteEq1 = vi.fn().mockReturnValue({ eq: deleteEq2 });
+      const deleteSpy = vi.fn().mockReturnValue({ eq: deleteEq1 });
+
+      const fromSpy = vi.spyOn((service as any).supabase, 'from').mockReturnValue({
+        upsert: upsertSpy,
+        delete: deleteSpy,
+      } as any);
+
+      try {
+        // First attempt returns { error } -> must NOT report success and must persist pendingRemoteSync
+        const firstOk = await service.registerSlugRedirect(
+          'slug-reintento',
+          'exp-retry-1',
+          'slug-nuevo-1',
+        );
+        expect(firstOk).toBe(false);
+        const pendingEntry = service.slugRedirects().find((r) => r.oldSlug === 'slug-reintento');
+        expect(pendingEntry?.pendingRemoteSync).toBe(true);
+        expect(pendingEntry?.newSlug).toBe('slug-nuevo-1');
+
+        // Retry flushes the pending redirect and clears pendingRemoteSync
+        await service.flushPendingSlugRedirects();
+        expect(upsertSpy).toHaveBeenCalledTimes(2);
+        expect(deleteSpy).toHaveBeenCalledTimes(1);
+        const syncedEntry = service.slugRedirects().find((r) => r.oldSlug === 'slug-reintento');
+        expect(syncedEntry?.pendingRemoteSync).toBeUndefined();
+        expect(syncedEntry?.newSlug).toBeUndefined();
+      } finally {
+        fromSpy.mockRestore();
+      }
+    });
+
+    it('should leave redirect state untouched and never upsert redirect when updateExperience fails at the database boundary', async () => {
+      const existingExp = {
+        ...service.experiences()[0],
+        id: 'exp-db-fail-1',
+        slug: 'slug-antes-db-fail',
+        initialSlug: 'slug-antes-db-fail',
+        status: 'publicada' as const,
+      };
+      (service as any)._experiences.set([existingExp]);
+      const priorRedirect = {
+        oldSlug: 'slug-previo-existente',
+        experienceId: 'exp-other',
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+        expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+      };
+      (service as any)._slugRedirects.set([priorRedirect]);
+      (service as any).persistSlugRedirects([priorRedirect]);
+
+      const redirectUpsertSpy = vi.fn().mockResolvedValue({ data: null, error: null });
+      const fromSpy = vi.spyOn((service as any).supabase, 'from').mockImplementation((table: any) => {
+        if (table === 'experiencias_slug_redirects') {
+          return { upsert: redirectUpsertSpy } as any;
+        }
+        return {
+          update: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              select: vi.fn().mockResolvedValue({
+                data: null,
+                error: { message: 'DB constraint error' },
+              }),
+            }),
+          }),
+        } as any;
+      });
+
+      try {
+        await expect(
+          service.updateExperience({
+            id: 'exp-db-fail-1',
+            slug: 'slug-despues-db-fail',
+          }),
+        ).rejects.toEqual({ message: 'DB constraint error' });
+
+        // Catalog slug rolled back
+        expect(service.getExperienceById('exp-db-fail-1')?.slug).toBe('slug-antes-db-fail');
+        // Redirect state completely preserved and no redirect upsert attempted
+        expect(redirectUpsertSpy).not.toHaveBeenCalled();
+        expect(service.slugRedirects()).toEqual([priorRedirect]);
+      } finally {
+        fromSpy.mockRestore();
+      }
+    });
+
+    it('should adopt trigger-created remote redirect without calling direct upsert when already persisted by Postgres', async () => {
+      const serverCreatedAt = new Date().toISOString();
+      const serverExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const upsertSpy = vi.fn();
+      const maybeSingleSpy = vi.fn().mockResolvedValue({
+        data: {
+          old_slug: 'slug-del-prestador',
+          experience_id: 'exp-prov-1',
+          created_at: serverCreatedAt,
+          expires_at: serverExpiresAt,
+        },
+        error: null,
+      });
+      const eq2Spy = vi.fn().mockReturnValue({ maybeSingle: maybeSingleSpy });
+      const eq1Spy = vi.fn().mockReturnValue({ eq: eq2Spy });
+      const selectSpy = vi.fn().mockReturnValue({ eq: eq1Spy });
+
+      const fromSpy = vi.spyOn((service as any).supabase, 'from').mockReturnValue({
+        select: selectSpy,
+        upsert: upsertSpy,
+      } as any);
+
+      try {
+        const ok = await service.registerSlugRedirect(
+          'slug-del-prestador',
+          'exp-prov-1',
+          'slug-nuevo-prestador',
+        );
+        expect(ok).toBe(true);
+        expect(upsertSpy).not.toHaveBeenCalled();
+        const synced = service.slugRedirects().find((r) => r.oldSlug === 'slug-del-prestador');
+        expect(synced?.expiresAt).toBe(serverExpiresAt);
+        expect(synced?.pendingRemoteSync).toBeUndefined();
+      } finally {
+        fromSpy.mockRestore();
+      }
+    });
   });
 });

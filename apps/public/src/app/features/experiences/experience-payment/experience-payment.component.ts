@@ -960,10 +960,14 @@ export class ExperiencePaymentComponent implements OnInit {
   readonly DISCOUNT_CODE_MAX_LENGTH = DISCOUNT_CODE_MAX_LENGTH;
 
   /**
-   * Límite de caracteres del campo de cupón en checkout: 15 por defecto (alineado con el editor admin),
-   * ampliado dinámicamente si existe algún cupón manual activo legacy más largo para no bloquear su canje.
+   * Límite de caracteres del campo de cupón en checkout: 15 por defecto una vez cargado el catálogo
+   * (alineado con el editor admin), ampliado si existe algún cupón manual activo legacy más largo,
+   * y sin truncar (null) mientras el catálogo de descuentos no terminó de cargar para no recortar códigos legacy.
    */
-  readonly effectiveDiscountCodeMaxLength = computed(() => {
+  readonly effectiveDiscountCodeMaxLength = computed<number | null>(() => {
+    if (!this.discountService.hasLoadedDiscounts() || this.discountService.loading()) {
+      return null;
+    }
     const longestActiveLegacy = this.discountService
       .discounts()
       .filter((d) => d.active && !d.isAutomatic && d.scope !== 'membership')
@@ -972,7 +976,9 @@ export class ExperiencePaymentComponent implements OnInit {
   });
 
   onDiscountInput(rawValue: string): void {
-    const clamped = String(rawValue || '').slice(0, this.effectiveDiscountCodeMaxLength());
+    const raw = String(rawValue || '');
+    const maxLen = this.effectiveDiscountCodeMaxLength();
+    const clamped = maxLen !== null ? raw.slice(0, maxLen) : raw;
     this.discountInput.set(clamped);
     if (!clamped.trim()) {
       this.discountError.set(null);
@@ -980,7 +986,9 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   async applyDiscount(): Promise<void> {
-    const raw = this.discountInput().trim().slice(0, this.effectiveDiscountCodeMaxLength());
+    const maxLen = this.effectiveDiscountCodeMaxLength();
+    const trimmed = this.discountInput().trim();
+    const raw = maxLen !== null ? trimmed.slice(0, maxLen) : trimmed;
     if (!raw) {
       this.discountError.set('Ingresá un código.');
       return;

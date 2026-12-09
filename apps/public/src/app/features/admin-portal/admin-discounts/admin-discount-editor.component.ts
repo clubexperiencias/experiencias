@@ -1860,6 +1860,7 @@ export class AdminDiscountEditorComponent implements OnInit {
   readonly descriptionManuallyEdited = signal<boolean>(false);
 
   private lastSuggestedCode = 'PROMO2X1';
+  private loadedOriginalCode: string | null = null;
   private lastSuggestedName = 'Promoción 2x1 en Reservas';
   private lastSuggestedDescription = 'Viajan 2 personas y abonan únicamente 1 cupo.';
 
@@ -1987,6 +1988,7 @@ export class AdminDiscountEditorComponent implements OnInit {
     this.discountNotFound.set(false);
     this.loadError.set(null);
     this.code.set(disc.code);
+    this.loadedOriginalCode = (disc.code || '').trim().toUpperCase().replace(/\s+/g, '');
     this.name.set(disc.name);
     this.description.set(disc.description || '');
     this.lastSuggestedCode = disc.code;
@@ -2193,7 +2195,16 @@ export class AdminDiscountEditorComponent implements OnInit {
   onCodeChange(val: string): void {
     this.codeManuallyEdited.set(true);
     if (val) {
-      this.code.set(val.toUpperCase().replace(/\s+/g, '').slice(0, DISCOUNT_CODE_MAX_LENGTH));
+      const normalized = val.toUpperCase().replace(/\s+/g, '');
+      if (
+        this.isEditing() &&
+        this.loadedOriginalCode !== null &&
+        normalized === this.loadedOriginalCode
+      ) {
+        this.code.set(normalized);
+      } else {
+        this.code.set(normalized.slice(0, DISCOUNT_CODE_MAX_LENGTH));
+      }
     } else {
       this.code.set('');
     }
@@ -2294,7 +2305,11 @@ export class AdminDiscountEditorComponent implements OnInit {
       this.formError.set('Ingresá un código para el cupón (ej. PROMO2X1).');
       return;
     }
-    if (cleanCode.length > DISCOUNT_CODE_MAX_LENGTH) {
+    const isUnchangedExistingCode =
+      this.isEditing() &&
+      this.loadedOriginalCode !== null &&
+      cleanCode === this.loadedOriginalCode;
+    if (!isUnchangedExistingCode && cleanCode.length > DISCOUNT_CODE_MAX_LENGTH) {
       this.formError.set(
         `El código del cupón no puede superar los ${DISCOUNT_CODE_MAX_LENGTH} caracteres.`,
       );

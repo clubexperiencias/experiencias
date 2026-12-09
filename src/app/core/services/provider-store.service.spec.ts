@@ -2486,6 +2486,17 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
         });
         expect(updated.title).toBe('Caminata Actualizada');
         expect(updated.slug).toBe('caminata-reciente');
+
+        // Proposal cooldown timestamp must remain intact after an unrelated title edit
+        const proposalAfterTitleEdit = (store as any)
+          ._experienceRequests()
+          .find((r: any) => r.id === 'exp-slug-2');
+        expect(proposalAfterTitleEdit.slugChangedAt).toBe(oneDayAgo);
+
+        // Same slug rename must STILL be rejected after the title edit
+        await expect(
+          store.saveExperienceChanges('exp-slug-2', { slug: 'caminata-bloqueada-2' }),
+        ).rejects.toThrow(/una sola vez cada 7 días/i);
       } finally {
         fromSpy.mockRestore();
       }

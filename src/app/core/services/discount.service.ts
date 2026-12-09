@@ -21,6 +21,7 @@ export class DiscountService {
   readonly discounts = this._discounts.asReadonly();
 
   readonly loading = signal<boolean>(false);
+  readonly hasLoadedDiscounts = signal<boolean>(!this.supabase);
   readonly error = signal<string | null>(null);
 
   readonly activeDiscounts = computed(() => this._discounts().filter((d) => d.active));
@@ -60,8 +61,10 @@ export class DiscountService {
       if (data) {
         const mapped = data.map(mapSupabaseDiscount);
         this._discounts.set(mapped);
+        this.hasLoadedDiscounts.set(true);
         return mapped;
       }
+      this.hasLoadedDiscounts.set(true);
       return [];
     } catch (err: any) {
       console.error('[DiscountService] Excepción al cargar descuentos:', err);

@@ -187,6 +187,8 @@ export interface ExperienceSlugRedirect {
   experienceId: string;
   createdAt: string;
   expiresAt: string;
+  pendingRemoteSync?: boolean;
+  newSlug?: string;
 }
 
 export function isPastExperience(

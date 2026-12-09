@@ -331,6 +331,10 @@ export class ExperienceService {
           experienceId: String(r.experienceId),
           createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
           expiresAt: r.expiresAt,
+          ...(r.pendingRemoteSync ? { pendingRemoteSync: true } : {}),
+          ...(typeof r.newSlug === 'string' && r.newSlug.trim()
+            ? { newSlug: r.newSlug.trim().toLowerCase() }
+            : {}),
         }));
     } catch {
       return [];
@@ -392,6 +396,7 @@ export class ExperienceService {
   async loadSlugRedirectsFromSupabase(): Promise<void> {
     if (!isSupabaseConfigured()) return;
     try {
+      await this.flushPendingSlugRedirects();
       const { data, error } = await (this.supabase.from('experiencias_slug_redirects') as any)
         .select('old_slug, experience_id, created_at, expires_at');
       if (error || !Array.isArray(data)) return;
@@ -403,10 +408,98 @@ export class ExperienceService {
           createdAt: String(r.created_at || new Date().toISOString()),
           expiresAt: String(r.expires_at),
         }));
-      this._slugRedirects.set(mapped);
-      this.persistSlugRedirects(mapped);
+      const stillPending = this._slugRedirects().filter((r) => r.pendingRemoteSync);
+      const mergedBySlug = new Map<string, ExperienceSlugRedirect>();
+      for (const row of mapped) {
+        mergedBySlug.set(row.oldSlug, row);
+      }
+      for (const pending of stillPending) {
+        mergedBySlug.set(pending.oldSlug, pending);
+      }
+      const merged = Array.from(mergedBySlug.values());
+      this._slugRedirects.set(merged);
+      this.persistSlugRedirects(merged);
     } catch {
       // Fallback silencioso si la tabla aún no fue migrada en remoto
+    }
+  }
+
+  private async findRemoteActiveSlugRedirect(
+    oldSlug: string,
+    experienceId: string,
+  ): Promise<ExperienceSlugRedirect | null> {
+    if (!isSupabaseConfigured()) return null;
+    try {
+      const tableRef = this.supabase.from('experiencias_slug_redirects') as any;
+      if (typeof tableRef?.select !== 'function') return null;
+      const query = tableRef.select('old_slug, experience_id, created_at, expires_at');
+      if (typeof query?.eq !== 'function') return null;
+      const filtered = query.eq('old_slug', oldSlug).eq('experience_id', experienceId);
+      const res =
+        typeof filtered?.maybeSingle === 'function' ? await filtered.maybeSingle() : await filtered;
+      const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
+      if (res?.error || !row?.old_slug || !row?.experience_id || !row?.expires_at) return null;
+      const expMs = Date.parse(String(row.expires_at));
+      if (!Number.isFinite(expMs) || expMs <= Date.now()) return null;
+      return {
+        oldSlug: String(row.old_slug).trim().toLowerCase(),
+        experienceId: String(row.experience_id),
+        createdAt: String(row.created_at || new Date().toISOString()),
+        expiresAt: String(row.expires_at),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async flushPendingSlugRedirects(): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+    const pending = this._slugRedirects().filter((r) => r.pendingRemoteSync);
+    if (pending.length === 0) return;
+
+    const syncedByOldSlug = new Map<string, ExperienceSlugRedirect>();
+    for (const entry of pending) {
+      try {
+        const existingRemote = await this.findRemoteActiveSlugRedirect(
+          entry.oldSlug,
+          entry.experienceId,
+        );
+        if (existingRemote) {
+          syncedByOldSlug.set(entry.oldSlug, existingRemote);
+          continue;
+        }
+        const upsertRes = await (this.supabase.from('experiencias_slug_redirects') as any).upsert(
+          {
+            old_slug: entry.oldSlug,
+            experience_id: entry.experienceId,
+            created_at: entry.createdAt,
+            expires_at: entry.expiresAt,
+          },
+          { onConflict: 'old_slug' },
+        );
+        if (upsertRes?.error) {
+          throw upsertRes.error;
+        }
+        if (entry.newSlug) {
+          const delRes = await (this.supabase.from('experiencias_slug_redirects') as any)
+            .delete()
+            .eq('old_slug', entry.newSlug)
+            .eq('experience_id', entry.experienceId);
+          if (delRes?.error) {
+            throw delRes.error;
+          }
+        }
+        const { pendingRemoteSync: _p, newSlug: _n, ...clean } = entry;
+        syncedByOldSlug.set(entry.oldSlug, clean);
+      } catch (err) {
+        console.warn('[ExperienceService] Reintento pendiente de redirect de slug fallido:', err);
+      }
+    }
+
+    if (syncedByOldSlug.size > 0) {
+      const next = this._slugRedirects().map((r) => syncedByOldSlug.get(r.oldSlug) ?? r);
+      this._slugRedirects.set(next);
+      this.persistSlugRedirects(next);
     }
   }
 
@@ -415,19 +508,22 @@ export class ExperienceService {
     experienceId: string,
     newSlug?: string,
     ttlMs: number = PROVIDER_SLUG_CHANGE_COOLDOWN_MS,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const cleanOld = (oldSlug || '').trim().toLowerCase();
     const cleanNew = (newSlug || '').trim().toLowerCase();
-    if (!cleanOld || !experienceId || cleanOld === cleanNew) return;
+    if (!cleanOld || !experienceId || cleanOld === cleanNew) return true;
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const expiresIso = new Date(nowMs + ttlMs).toISOString();
+    const needsRemote = isSupabaseConfigured();
     const entry: ExperienceSlugRedirect = {
       oldSlug: cleanOld,
       experienceId,
       createdAt: nowIso,
       expiresAt: expiresIso,
+      ...(needsRemote ? { pendingRemoteSync: true } : {}),
+      ...(needsRemote && cleanNew ? { newSlug: cleanNew } : {}),
     };
 
     const nextList = [
@@ -441,26 +537,55 @@ export class ExperienceService {
     this._slugRedirects.set(nextList);
     this.persistSlugRedirects(nextList);
 
-    if (isSupabaseConfigured()) {
-      try {
-        await (this.supabase.from('experiencias_slug_redirects') as any).upsert(
-          {
-            old_slug: cleanOld,
-            experience_id: experienceId,
-            created_at: nowIso,
-            expires_at: expiresIso,
-          },
-          { onConflict: 'old_slug' },
-        );
-        if (cleanNew) {
-          await (this.supabase.from('experiencias_slug_redirects') as any)
-            .delete()
-            .eq('old_slug', cleanNew)
-            .eq('experience_id', experienceId);
-        }
-      } catch (err) {
-        console.warn('[ExperienceService] No se pudo registrar redirect temporal de slug:', err);
+    if (!needsRemote) {
+      return true;
+    }
+
+    // Si el trigger transaccional en Postgres ya registró el redirect (p. ej. renombrado de prestador),
+    // sincronizar la fila remota sin intentar un upsert directo restringido a admins.
+    const existingRemote = await this.findRemoteActiveSlugRedirect(cleanOld, experienceId);
+    if (existingRemote) {
+      const syncedList = this._slugRedirects().map((r) =>
+        r.oldSlug === cleanOld ? existingRemote : r,
+      );
+      this._slugRedirects.set(syncedList);
+      this.persistSlugRedirects(syncedList);
+      return true;
+    }
+
+    try {
+      const upsertRes = await (this.supabase.from('experiencias_slug_redirects') as any).upsert(
+        {
+          old_slug: cleanOld,
+          experience_id: experienceId,
+          created_at: nowIso,
+          expires_at: expiresIso,
+        },
+        { onConflict: 'old_slug' },
+      );
+      if (upsertRes?.error) {
+        throw upsertRes.error;
       }
+      if (cleanNew) {
+        const delRes = await (this.supabase.from('experiencias_slug_redirects') as any)
+          .delete()
+          .eq('old_slug', cleanNew)
+          .eq('experience_id', experienceId);
+        if (delRes?.error) {
+          throw delRes.error;
+        }
+      }
+      const syncedList = this._slugRedirects().map((r) => {
+        if (r.oldSlug !== cleanOld) return r;
+        const { pendingRemoteSync: _p, newSlug: _n, ...clean } = r;
+        return clean;
+      });
+      this._slugRedirects.set(syncedList);
+      this.persistSlugRedirects(syncedList);
+      return true;
+    } catch (err) {
+      console.warn('[ExperienceService] No se pudo registrar redirect temporal de slug:', err);
+      return false;
     }
   }
 
@@ -560,6 +685,7 @@ export class ExperienceService {
     if (typeof window !== 'undefined') {
       this.activeAccountIdentifier = this.resolveActiveAccount();
       window.addEventListener('online', () => {
+        void this.flushPendingSlugRedirects();
         void this.reloadFromSupabase();
       });
     }
@@ -849,14 +975,6 @@ export class ExperienceService {
 
     this._experiences.set(nextList);
     this.persistToLocalStorage(nextList);
-
-    if (
-      current.slug &&
-      resultingSlug &&
-      current.slug.trim().toLowerCase() !== resultingSlug.trim().toLowerCase()
-    ) {
-      void this.registerSlugRedirect(current.slug, merged.id, resultingSlug);
-    }
 
     if (isSupabaseConfigured()) {
       try {
@@ -1246,6 +1364,14 @@ export class ExperienceService {
         this.persistToLocalStorage(prevList);
         throw err;
       }
+    }
+
+    if (
+      current.slug &&
+      resultingSlug &&
+      current.slug.trim().toLowerCase() !== resultingSlug.trim().toLowerCase()
+    ) {
+      await this.registerSlugRedirect(current.slug, merged.id, resultingSlug);
     }
   }
 
