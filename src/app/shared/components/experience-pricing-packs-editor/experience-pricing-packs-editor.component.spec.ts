@@ -104,4 +104,67 @@ describe('ExperiencePricingPacksEditorComponent', () => {
     expect(component.getVisibleDatesForPack(testPack)).toEqual(['2027-01-01', '2029-06-01']);
     expect(component.hasMoreDatesForPack(testPack)).toBe(false);
   });
+
+  it('should render only a single default "Agregar un 2x1" preset button and emit a 2x1 pack on click', () => {
+    fixture.componentRef.setInput('unitPriceArs', 15000);
+    fixture.detectChanges();
+
+    const presetButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('.preset-btn'),
+    ) as HTMLButtonElement[];
+
+    expect(presetButtons.length).toBe(1);
+    expect(presetButtons[0].textContent?.trim()).toBe('Agregar un 2x1');
+
+    let emittedPacks: ExperiencePricingPack[] | undefined;
+    component.packsChange.subscribe((packs) => {
+      emittedPacks = packs;
+    });
+
+    presetButtons[0].click();
+
+    expect(emittedPacks).toBeDefined();
+    expect(emittedPacks!.length).toBe(1);
+    expect(emittedPacks![0].label).toBe('Promo 2x1');
+    expect(emittedPacks![0].seats).toBe(2);
+    expect(emittedPacks![0].totalPriceArs).toBe(15000);
+  });
+
+  it('should render an "Agregar fecha" button instead of quick date chips and open the pack date picker on click', () => {
+    const today = getLocalTodayIso();
+    const testPack: ExperiencePricingPack = {
+      id: 'pack-picker',
+      label: 'Promo 2x1',
+      seats: 2,
+      totalPriceArs: 20000,
+      validWeekdays: [],
+      validDates: [],
+      active: true,
+    };
+    fixture.componentRef.setInput('availableDates', [today]);
+    fixture.componentRef.setInput('packs', [testPack]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.quick-exp-dates')).toBeNull();
+
+    const addDateBtn = fixture.nativeElement.querySelector(
+      '.pack-add-date-btn',
+    ) as HTMLButtonElement | null;
+    const dateInput = fixture.nativeElement.querySelector(
+      '.pack-date-input',
+    ) as HTMLInputElement | null;
+
+    expect(addDateBtn).not.toBeNull();
+    expect(addDateBtn!.textContent?.trim()).toBe('Agregar fecha');
+    expect(dateInput).not.toBeNull();
+
+    let showPickerCalls = 0;
+    (dateInput as HTMLInputElement & { showPicker?: () => void }).showPicker = () => {
+      showPickerCalls += 1;
+    };
+
+    addDateBtn!.click();
+
+    expect(showPickerCalls).toBe(1);
+  });
 });

@@ -26,30 +26,10 @@ import { getLocalTodayIso } from '../../utils/date.util';
           <button
             type="button"
             class="preset-btn"
+            [disabled]="disabled()"
             (click)="addPreset('Promo 2x1', 2, 1)"
           >
-            2x1
-          </button>
-          <button
-            type="button"
-            class="preset-btn"
-            (click)="addPreset('Promo 3x2', 3, 2)"
-          >
-            3x2
-          </button>
-          <button
-            type="button"
-            class="preset-btn"
-            (click)="addPreset('Pack Grupo 4x3', 4, 3)"
-          >
-            4x3
-          </button>
-          <button
-            type="button"
-            class="preset-btn"
-            (click)="addPreset('Pack Grupal', 2, 2)"
-          >
-            Personalizado
+            Agregar un 2x1
           </button>
         </div>
       </div>
@@ -146,25 +126,21 @@ import { getLocalTodayIso } from '../../utils/date.util';
                   <span class="schedule-label">Fechas puntuales (opcional)</span>
                   <div class="date-controls">
                     <input
+                      #packDateInput
                       type="date"
                       class="pack-date-input"
                       [min]="todayIso"
+                      [disabled]="disabled()"
                       (change)="onAddSpecificDate(pack.id, $event)"
                     />
-                    @if (sanitizedAvailableDates().length > 0) {
-                      <div class="quick-exp-dates">
-                        @for (d of getVisibleDatesForPack(pack); track d) {
-                          <button
-                            type="button"
-                            class="date-chip"
-                            [class.is-selected]="isDateSelected(pack, d)"
-                            (click)="toggleSpecificDate(pack.id, d)"
-                          >
-                            {{ formatShortDate(d) }}
-                          </button>
-                        }
-                      </div>
-                    }
+                    <button
+                      type="button"
+                      class="pack-add-date-btn"
+                      [disabled]="disabled()"
+                      (click)="openPackDatePicker(packDateInput)"
+                    >
+                      Agregar fecha
+                    </button>
                   </div>
                   @if (pack.validDates && pack.validDates.length > 0) {
                     <div class="selected-dates-pills">
@@ -394,8 +370,7 @@ import { getLocalTodayIso } from '../../utils/date.util';
         transition: all 0.15s ease;
       }
 
-      .day-chip.is-selected,
-      .date-chip.is-selected {
+      .day-chip.is-selected {
         background: rgba(128, 179, 255, 0.24);
         border-color: #80b3ff;
         color: #ffffff;
@@ -406,13 +381,6 @@ import { getLocalTodayIso } from '../../utils/date.util';
         flex-wrap: wrap;
         align-items: center;
         gap: 0.45rem;
-      }
-
-      .quick-exp-dates {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
       }
 
       .pack-date-input {
@@ -429,14 +397,14 @@ import { getLocalTodayIso } from '../../utils/date.util';
         align-items: center;
       }
 
-      .date-chip {
+      .pack-add-date-btn {
         height: 32px;
         box-sizing: border-box;
-        padding: 0 0.6rem;
+        padding: 0 0.7rem;
         font-size: 0.75rem;
         font-weight: 700;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         color: #ffffff;
         border-radius: 2px;
         cursor: pointer;
@@ -444,6 +412,18 @@ import { getLocalTodayIso } from '../../utils/date.util';
         align-items: center;
         justify-content: center;
         transition: all 0.15s ease;
+      }
+
+      .pack-add-date-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: #ffffff;
+      }
+
+      .selected-dates-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-top: 0.15rem;
       }
 
       .selected-date-pill {
@@ -593,6 +573,20 @@ export class ExperiencePricingPacksEditorComponent {
         return { ...p, validDates: next };
       }),
     );
+  }
+
+  openPackDatePicker(dateInput?: HTMLInputElement): void {
+    if (!dateInput || this.disabled()) return;
+    if (typeof dateInput.showPicker === 'function') {
+      try {
+        dateInput.showPicker();
+        return;
+      } catch {
+        // Fallback when showPicker is blocked by browser gesture policies
+      }
+    }
+    dateInput.focus();
+    dateInput.click();
   }
 
   onAddSpecificDate(id: string, event: Event): void {

@@ -340,6 +340,10 @@
   line-height: 1.5;
   color: var(--color-text-soft);
   margin: 0 0 1rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .exp-meta-row {

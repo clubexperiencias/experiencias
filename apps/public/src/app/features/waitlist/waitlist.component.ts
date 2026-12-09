@@ -7,7 +7,7 @@ import { Experience } from '../../core/models/experience.model';
 import { ActivityHistoryService } from '../../core/services/activity-history.service';
 import { PaymentReceipt } from '../../core/models/activity-history.model';
 
-import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -41,7 +41,7 @@ export interface LandscapeLocation {
 @Component({
   selector: 'app-waitlist',
   standalone: true,
-  imports: [MatIconModule, FooterComponent, HeaderComponent, BreadcrumbComponent],
+  imports: [MatIconModule, RouterLink, FooterComponent, HeaderComponent, BreadcrumbComponent],
   templateUrl: './waitlist.component.html',
   styleUrl: './waitlist.component.css',
 })
@@ -72,9 +72,15 @@ export class WaitlistComponent implements OnInit {
     };
 
     this.route.queryParams.subscribe((params) => {
-      const modal = params['modal'] as ModalType;
-      if (modal && modal in legacyModalRoutes) {
-        void this.router.navigate([legacyModalRoutes[modal]], { replaceUrl: true });
+      const modal = params['modal'];
+      if (
+        typeof modal === 'string' &&
+        modal &&
+        Object.prototype.hasOwnProperty.call(legacyModalRoutes, modal)
+      ) {
+        void this.router.navigate([legacyModalRoutes[modal as Exclude<ModalType, null>]], {
+          replaceUrl: true,
+        });
       }
     });
 
@@ -92,6 +98,19 @@ export class WaitlistComponent implements OnInit {
   // Email de suscripción socio emergente
   readonly email = signal('');
   readonly copyStatus = signal<string | null>(null);
+
+  readonly memberFirstName = computed(() => {
+    const rawName = (this.newsletter.currentMember()?.fullName || '').trim();
+    if (!rawName) return '';
+    return rawName.split(/\s+/)[0] || '';
+  });
+
+  readonly memberTierLabel = computed(() => {
+    const tier = this.newsletter.currentMember()?.membershipTier as string | undefined;
+    if (tier === 'fundador') return 'Socio Fundador';
+    if (tier === 'activo' || tier === 'pleno') return 'Socio Pleno';
+    return 'Socio Emergente';
+  });
 
 
 

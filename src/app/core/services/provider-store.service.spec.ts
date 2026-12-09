@@ -2223,23 +2223,78 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
         maybeSingle: vi.fn().mockResolvedValue(result),
       });
 
-      // 1. Privileged session with privileged account_holder row returned
+      // 1. Privileged session with privileged account_holder row returned (UUID takes priority, no .or())
       vi.spyOn(expService, 'hasPrivilegedSession').mockReturnValue(true);
+      const prestadoresUuidChain = makeChain({
+        data: { account_holder: 'Patricio Titular Privilegiado' },
+        error: null,
+      });
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'perfiles_publicos') {
           return makeChain({ data: publicProfileRow, error: null });
         }
         if (table === 'prestadores') {
-          return makeChain({
-            data: { account_holder: 'Patricio Titular Privilegiado' },
-            error: null,
-          });
+          return prestadoresUuidChain;
         }
         return makeChain({ data: null, error: null });
       });
 
       const privilegedProv = await store.getPublicProvider('alquileres-kayak');
       expect(privilegedProv?.accountHolder).toBe('Patricio Titular Privilegiado');
+      expect(prestadoresUuidChain.eq).toHaveBeenCalledWith('id', publicProfileRow.id);
+      expect(prestadoresUuidChain.eq).not.toHaveBeenCalledWith('email', expect.anything());
+      expect(prestadoresUuidChain.eq).not.toHaveBeenCalledWith('slug', expect.anything());
+      expect(prestadoresUuidChain.or).not.toHaveBeenCalled();
+
+      // 1b. Non-UUID id falls back to email filter only (no .or())
+      const prestadoresEmailChain = makeChain({
+        data: { account_holder: 'Titular Por Email' },
+        error: null,
+      });
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'perfiles_publicos') {
+          return makeChain({
+            data: { ...publicProfileRow, id: 'prov-synthetic-id' },
+            error: null,
+          });
+        }
+        if (table === 'prestadores') {
+          return prestadoresEmailChain;
+        }
+        return makeChain({ data: null, error: null });
+      });
+
+      const emailFallbackProv = await store.getPublicProvider('alquileres-kayak');
+      expect(emailFallbackProv?.accountHolder).toBe('Titular Por Email');
+      expect(prestadoresEmailChain.eq).toHaveBeenCalledWith('email', publicProfileRow.email);
+      expect(prestadoresEmailChain.eq).not.toHaveBeenCalledWith('id', expect.anything());
+      expect(prestadoresEmailChain.eq).not.toHaveBeenCalledWith('slug', expect.anything());
+      expect(prestadoresEmailChain.or).not.toHaveBeenCalled();
+
+      // 1c. Non-UUID id and missing email falls back to slug filter only (no .or())
+      const prestadoresSlugChain = makeChain({
+        data: { account_holder: 'Titular Por Slug' },
+        error: null,
+      });
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'perfiles_publicos') {
+          return makeChain({
+            data: { ...publicProfileRow, id: 'prov-synthetic-id', email: '' },
+            error: null,
+          });
+        }
+        if (table === 'prestadores') {
+          return prestadoresSlugChain;
+        }
+        return makeChain({ data: null, error: null });
+      });
+
+      const slugFallbackProv = await store.getPublicProvider('alquileres-kayak');
+      expect(slugFallbackProv?.accountHolder).toBe('Titular Por Slug');
+      expect(prestadoresSlugChain.eq).toHaveBeenCalledWith('slug', publicProfileRow.slug);
+      expect(prestadoresSlugChain.eq).not.toHaveBeenCalledWith('id', expect.anything());
+      expect(prestadoresSlugChain.eq).not.toHaveBeenCalledWith('email', expect.anything());
+      expect(prestadoresSlugChain.or).not.toHaveBeenCalled();
 
       // 2. Privileged session when prestadores returns no row (RLS) -> fallback preserved
       mockSupabase.from.mockImplementation((table: string) => {

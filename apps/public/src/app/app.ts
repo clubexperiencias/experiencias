@@ -48,7 +48,11 @@ export class App {
         this.updatePageMetadata(event.urlAfterRedirects);
       });
 
-    this.updatePageMetadata(this.router.url);
+    const initialUrl =
+      this.router.url === '/' && typeof window !== 'undefined' && window.location?.pathname
+        ? window.location.pathname
+        : this.router.url;
+    this.updatePageMetadata(initialUrl);
 
     if (typeof document !== 'undefined') {
       const updateSpanishValidity = (event: Event) => {

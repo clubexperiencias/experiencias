@@ -31,7 +31,28 @@
             salidas exclusivas.
           </p>
 
-          <!-- ═══════════════ FORMULARIO CÁPSULA (SIEMPRE VISIBLE EN /) ═══════════════ -->
+          @if (newsletter.isSubscribed()) {
+          <div class="hero-member-welcome" id="waitlist-member-welcome">
+            <p class="hero-member-greeting">
+              @if (memberFirstName()) {
+              Hola, <strong>{{ memberFirstName() }}</strong> · {{ memberTierLabel() }}
+              } @else {
+              Bienvenido de vuelta · {{ memberTierLabel() }}
+              }
+            </p>
+            <div class="hero-member-actions">
+              <a routerLink="/experiencias" class="hero-member-primary-btn">
+                <mat-icon class="hero-action-icon">explore</mat-icon>
+                <span>Explorar experiencias</span>
+              </a>
+              <a routerLink="/perfil" class="hero-member-secondary-btn">
+                <mat-icon class="hero-action-icon">person</mat-icon>
+                <span>Ir a mi perfil</span>
+              </a>
+            </div>
+          </div>
+          } @else {
+          <!-- ═══════════════ FORMULARIO CÁPSULA (VISITANTES SIN SESIÓN) ═══════════════ -->
           <div class="pill-form-container">
             <div class="pill-form">
               <span class="input-icon">
@@ -79,6 +100,7 @@
             <p class="error-text">{{ newsletter.errorMessage() }}</p>
             }
           </div>
+          }
         </div>
       </div>
     </main>

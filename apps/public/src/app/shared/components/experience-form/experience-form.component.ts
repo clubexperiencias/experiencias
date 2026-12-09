@@ -304,7 +304,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     slug: ['', [Validators.maxLength(40)]],
     category: ['expediciones', Validators.required],
     region: [this.regions[0], Validators.required],
-    tagline: ['', [Validators.required, Validators.maxLength(160)]],
+    tagline: ['', [Validators.maxLength(160)]],
     description: ['', [Validators.required, Validators.minLength(30), Validators.maxLength(2500)]],
     difficulty: ['Ninguna', Validators.required],
     altitudeMeters: [850, [Validators.required, Validators.min(0)]],
@@ -544,7 +544,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
       category,
       region,
       tagline: exp.tagline || '',
-      description: exp.description || '',
+      description: exp.description || exp.tagline || '',
       difficulty,
       altitudeMeters,
       durationLabel,
@@ -1140,11 +1140,11 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     const effectiveTimes = this.isLodging()
       ? []
       : Array.from(
-          new Set([
-            ...this.pendingTimes(),
-            ...(rawTimeInput ? [rawTimeInput] : []),
-          ]),
-        ).sort();
+        new Set([
+          ...this.pendingTimes(),
+          ...(rawTimeInput ? [rawTimeInput] : []),
+        ]),
+      ).sort();
 
     const candidates =
       effectiveTimes.length > 0
@@ -1588,12 +1588,15 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
         ? safeAlbumPhotos[0].url
         : '/assets/images/kayak-club-de-experiencias.jpg');
 
+    const cleanDescription = value.description.trim();
+    const derivedTagline = this.deriveTaglineFromDescription(cleanDescription);
+
     const payload: ExperienceFormPayload = {
       title: value.title.trim(),
       shortTitle: value.title.trim(),
       slug: cleanSlug,
-      tagline: value.tagline.trim(),
-      description: value.description.trim(),
+      tagline: derivedTagline,
+      description: cleanDescription,
       category: value.category || 'expediciones',
       region: value.region,
       meetingPoint: value.meetingPoint.trim(),
@@ -1636,6 +1639,21 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     };
 
     this.saveExperience.emit({ payload, requestPublication });
+  }
+
+  private deriveTaglineFromDescription(description: string): string {
+    const normalized = description.trim().replace(/\s+/g, ' ');
+    if (normalized.length <= 160) {
+      return normalized;
+    }
+    const firstSentenceMatch = normalized.match(/^(.+?[.!?])(?:\s|$)/);
+    if (firstSentenceMatch && firstSentenceMatch[1].length >= 20 && firstSentenceMatch[1].length <= 160) {
+      return firstSentenceMatch[1];
+    }
+    const sliced = normalized.slice(0, 157);
+    const lastSpace = sliced.lastIndexOf(' ');
+    const base = lastSpace >= 80 ? sliced.slice(0, lastSpace) : sliced;
+    return `${base.replace(/[,;:\s]+$/, '')}...`;
   }
 
   onCancel(): void {

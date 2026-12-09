@@ -349,7 +349,7 @@ export class ExperienceDetailComponent {
         : `https://experiencias.club/experiencias/${item.slug}`;
     const shareData = {
       title: `${item.title} | EXPERIENCIAS.CLUB`,
-      text: item.tagline || `Descubrí "${item.title}" en EXPERIENCIAS.CLUB Catamarca.`,
+      text: item.tagline || item.description || `Descubrí "${item.title}" en EXPERIENCIAS.CLUB Catamarca.`,
       url,
     };
 

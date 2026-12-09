@@ -1488,21 +1488,26 @@ export class ProviderStoreService {
     ): Promise<string | undefined> => {
       if (!hasPrivileged || !isSupabaseConfigured()) return undefined;
       try {
-        const filters: string[] = [];
-        if (providerId && uuidRegex.test(providerId)) {
-          filters.push(`id.eq.${providerId}`);
-        }
-        if (querySlug) filters.push(`slug.eq.${querySlug}`);
-        if (queryEmail) filters.push(`email.eq.${queryEmail}`);
-        if (filters.length === 0) return undefined;
+        const cleanId = (providerId || '').trim();
+        const cleanEmail = (queryEmail || '').trim().toLowerCase();
+        const cleanSlug = (querySlug || '').trim().toLowerCase();
 
-        const { data, error } = await (this.supabase.from('prestadores') as any)
+        let query = (this.supabase.from('prestadores') as any)
           .select('account_holder')
           .eq('active', true)
-          .eq('status', 'aprobado')
-          .or(filters.join(','))
-          .limit(1)
-          .maybeSingle();
+          .eq('status', 'aprobado');
+
+        if (cleanId && uuidRegex.test(cleanId)) {
+          query = query.eq('id', cleanId);
+        } else if (cleanEmail) {
+          query = query.eq('email', cleanEmail);
+        } else if (cleanSlug) {
+          query = query.eq('slug', cleanSlug);
+        } else {
+          return undefined;
+        }
+
+        const { data, error } = await query.limit(1).maybeSingle();
 
         if (!error && data?.account_holder && String(data.account_holder).trim()) {
           return String(data.account_holder).trim();
@@ -1609,8 +1614,8 @@ export class ProviderStoreService {
             return null;
           }
           const privilegedHolder = await loadPrivilegedAccountHolder(
-            (remoteData.slug || querySlug).trim().toLowerCase(),
-            (remoteData.email || queryEmail).trim().toLowerCase(),
+            (remoteData.slug || '').trim().toLowerCase(),
+            (remoteData.email || '').trim().toLowerCase(),
             remoteData.id,
           );
           const provider = mapRemoteToPublicProvider(
@@ -1648,8 +1653,8 @@ export class ProviderStoreService {
         const remoteData = await queryRemotePublicProfile(clean, clean);
         if (remoteData && remoteData.active === true && remoteData.status === 'aprobado') {
           const privilegedHolder = await loadPrivilegedAccountHolder(
-            (remoteData.slug || clean).trim().toLowerCase(),
-            (remoteData.email || clean).trim().toLowerCase(),
+            (remoteData.slug || '').trim().toLowerCase(),
+            (remoteData.email || '').trim().toLowerCase(),
             remoteData.id,
           );
           const provider = mapRemoteToPublicProvider(remoteData, clean, privilegedHolder);
@@ -1687,8 +1692,8 @@ export class ProviderStoreService {
         );
         if (matched) {
           const privilegedHolder = await loadPrivilegedAccountHolder(
-            (matched.slug || clean).trim().toLowerCase(),
-            (matched.email || clean).trim().toLowerCase(),
+            (matched.slug || '').trim().toLowerCase(),
+            (matched.email || '').trim().toLowerCase(),
             matched.id,
           );
           return privilegedHolder ? { ...matched, accountHolder: privilegedHolder } : matched;

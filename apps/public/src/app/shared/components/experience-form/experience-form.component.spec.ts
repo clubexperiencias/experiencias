@@ -936,6 +936,38 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       expect(component.dateTimeScheduler?.pendingTimes()).toEqual([]);
       expect(component.dateTimeScheduler?.internalError()).toBeNull();
     });
+
+    it('should not render a separate tagline input and should derive tagline automatically from description on submit', () => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#tagline')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#description')).toBeTruthy();
+
+      component.form.patchValue({
+        title: 'Caminata al Perilago El Jumeal',
+        category: 'expediciones',
+        region: component.regions[0],
+        description:
+          'Una caminata de dificultad baja por el perilago del Dique El Jumeal con guía habilitado. Incluye bastones, refrigerio regional y parada fotográfica en miradores panorámicos durante toda la tarde.',
+        difficulty: 'Baja',
+        durationLabel: '3 horas',
+        meetingPoint: 'Dique El Jumeal',
+        priceArs: 25000,
+        capacityPerDate: 10,
+      });
+
+      let emittedPayload: any = null;
+      component.saveExperience.subscribe((e) => {
+        emittedPayload = e.payload;
+      });
+
+      component.onSubmit();
+
+      expect(emittedPayload).toBeTruthy();
+      expect(emittedPayload.tagline).toBe(
+        'Una caminata de dificultad baja por el perilago del Dique El Jumeal con guía habilitado.',
+      );
+      expect(emittedPayload.tagline.length).toBeLessThanOrEqual(160);
+    });
   });
 });
 

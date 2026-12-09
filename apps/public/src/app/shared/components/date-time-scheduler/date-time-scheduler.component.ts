@@ -57,7 +57,7 @@ export function groupScheduledDates(
 export class DateTimeSchedulerComponent {
   readonly dates = input<string[]>([]);
   readonly allowTimes = input<boolean>(true);
-  readonly autoAddOnPick = input<boolean>(false);
+  readonly autoAddOnPick = input<boolean>(true);
   readonly disabled = input<boolean>(false);
   readonly theme = input<'admin' | 'provider'>('admin');
   readonly pickerId = input<string>('dateSchedulerInput');

@@ -118,4 +118,17 @@ describe('DateTimeSchedulerComponent', () => {
     component.removeDay('2020-01-01');
     expect(emitted[1]).toEqual(['2099-12-20']);
   });
+
+  it('automatically adds a date when picked from the calendar picker by default', () => {
+    const emitted: string[][] = [];
+    component.datesChange.subscribe((val) => emitted.push(val));
+
+    const inputEl = fixture.nativeElement.querySelector('input[type="date"]') as HTMLInputElement;
+    inputEl.value = '2099-12-25';
+    inputEl.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitted[0]).toEqual(['2099-12-25']);
+    expect(component.newDate()).toBe('');
+  });
 });
