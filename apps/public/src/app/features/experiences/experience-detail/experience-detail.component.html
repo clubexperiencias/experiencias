@@ -147,15 +147,27 @@
             </div>
 
             <div class="action-btns-group">
+              @if (isPast()) {
+              <button
+                type="button"
+                disabled
+                class="cta-primary-btn cta-past-disabled-btn"
+                title="Esta experiencia ya finalizó y no admite nuevas reservas"
+              >
+                <span>Reservar Experiencia</span>
+              </button>
+              <span class="past-booking-closed-hint">Experiencia finalizada · Sin próximas fechas</span>
+              } @else {
               <a [routerLink]="paymentRoute()" class="cta-primary-btn cta-blue-btn">
                 <span>Reservar Experiencia</span>
               </a>
+              }
             </div>
           </div>
         </div>
 
         <!-- ═══════════════ CARD: PRÓXIMAS SALIDAS PROGRAMADAS ═══════════════ -->
-        @if (upcomingDayGroups().length > 0) {
+        @if (!isPast() && upcomingDayGroups().length > 0) {
         <div class="exp-detail-section-card">
           <div class="card-inner-header">
             <span class="section-kicker">CALENDARIO DE SALIDAS</span>
@@ -383,9 +395,21 @@
             </div>
 
             <div class="action-btns-group">
+              @if (isPast()) {
+              <button
+                type="button"
+                disabled
+                class="cta-primary-btn cta-past-disabled-btn"
+                title="Esta experiencia ya finalizó y no admite nuevas reservas"
+              >
+                <span>Reservar Experiencia</span>
+              </button>
+              <span class="past-booking-closed-hint">Experiencia finalizada · Sin próximas fechas</span>
+              } @else {
               <a [routerLink]="paymentRoute()" class="cta-primary-btn cta-blue-btn">
                 <span>Reservar Experiencia</span>
               </a>
+              }
             </div>
           </div>
         </div>
@@ -394,11 +418,17 @@
         <aside class="mobile-sticky-booking-bar" aria-label="Reserva rápida móvil">
           <div class="sticky-bar-info">
             <span class="sticky-bar-price">{{ item.priceArs | ars }}</span>
-            <span class="sticky-bar-note">{{ isHospedaje() ? 'por noche' : 'por persona' }}</span>
+            <span class="sticky-bar-note">{{ isPast() ? 'Experiencia finalizada' : (isHospedaje() ? 'por noche' : 'por persona') }}</span>
           </div>
+          @if (isPast()) {
+          <button type="button" disabled class="sticky-bar-cta is-past-disabled">
+            <span>RESERVAS CERRADAS</span>
+          </button>
+          } @else {
           <a [routerLink]="paymentRoute()" class="sticky-bar-cta">
             <span>{{ isHospedaje() ? 'RESERVAR ESTADÍA' : 'RESERVAR AHORA' }}</span>
           </a>
+          }
         </aside>
         } @else if (isLoading()) {
         <!-- ═══════════════ ESTADO: CARGANDO ═══════════════ -->

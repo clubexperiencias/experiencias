@@ -70,20 +70,30 @@
           }
         </div>
 
-        @if (mode === 'admin') {
+        @if (showSlugField) {
         <div class="form-group" [class.has-error]="fieldInvalid('slug')">
           <div class="field-label-row">
             <label for="slug" class="form-label">Ruta / Slug oficial (URL final en la web pública) *</label>
             <span class="char-counter">{{ form.controls.slug.value.length }}/40</span>
           </div>
-          <div class="slug-input-wrap">
+          <div class="slug-input-wrap" [class.is-readonly]="isProviderSlugLocked">
             <span class="slug-prefix">https://experiencias.club/experiencias/</span>
             <input id="slug" type="text" formControlName="slug" class="form-input slug-field" placeholder="ej: kayak"
-              maxlength="40" />
+              [attr.maxlength]="40" />
           </div>
+          @if (mode === 'admin') {
           <span class="field-hint">
             Control exclusivo del administrador para actualizar la ruta web pública.
           </span>
+          } @else if (isProviderSlugLocked) {
+          <span class="field-hint slug-cooldown-warning">
+            El cambio de slug está bloqueado (límite: una vez cada 7 días). Última actualización: {{ providerSlugLastChangedDateLabel }}. Podrás volver a actualizarlo a partir del {{ providerSlugNextChangeDateLabel }}.
+          </span>
+          } @else {
+          <span class="field-hint slug-cooldown-warning">
+            Atención: podés cambiar el slug de tu experiencia una sola vez cada 7 días.
+          </span>
+          }
         </div>
         }
       </div>
@@ -879,6 +889,7 @@
           <select id="displayLocation" formControlName="displayLocation" class="form-input form-select">
             <option value="destacada">Destacada (Carrusel superior)</option>
             <option value="catalogo">Abajo de destacadas (Box siguiente)</option>
+            <option value="pasadas">Experiencias Pasadas (Finalizada / Sin reservas)</option>
             <option value="no_listada">No listada (Solo con enlace directo)</option>
           </select>
         </div>

@@ -1,3 +1,5 @@
+export const DISCOUNT_CODE_MAX_LENGTH = 15;
+
 export type DiscountType = 'percentage' | 'fixed_amount';
 export type DiscountScope = 'general' | 'experience' | 'provider' | 'membership';
 

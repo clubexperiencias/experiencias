@@ -7,6 +7,7 @@ import { DiscountService } from '../../../core/services/discount.service';
 import { ExperienceService } from '../../../core/services/experience.service';
 import { ProviderStoreService } from '../../../core/services/provider-store.service';
 import {
+  DISCOUNT_CODE_MAX_LENGTH,
   Discount,
   DiscountType,
   DiscountScope,
@@ -370,11 +371,14 @@ type PromotionCategory = 'group' | 'percentage' | 'fixed_amount';
                   [(ngModel)]="code"
                   [ngModelOptions]="{standalone: true}"
                   (ngModelChange)="onCodeChange($event)"
+                  [attr.maxlength]="DISCOUNT_CODE_MAX_LENGTH"
                   placeholder="Ej. PROMO2X1, VERANO2026"
                   required
                   class="text-input code-input"
                 />
-                <span class="field-hint">Se guardará automáticamente en mayúsculas sin espacios.</span>
+                <span class="field-hint">
+                  Se guardará automáticamente en mayúsculas sin espacios (máximo {{ DISCOUNT_CODE_MAX_LENGTH }} caracteres).
+                </span>
               </div>
 
               <div class="field-item">
@@ -1846,6 +1850,7 @@ export class AdminDiscountEditorComponent implements OnInit {
   readonly percentValue = signal<number>(15);
   readonly fixedValue = signal<number>(10000);
 
+  readonly DISCOUNT_CODE_MAX_LENGTH = DISCOUNT_CODE_MAX_LENGTH;
   readonly code = signal<string>('PROMO2X1');
   readonly name = signal<string>('Promoción 2x1 en Reservas');
   readonly description = signal<string>('Viajan 2 personas y abonan únicamente 1 cupo.');
@@ -1855,6 +1860,7 @@ export class AdminDiscountEditorComponent implements OnInit {
   readonly descriptionManuallyEdited = signal<boolean>(false);
 
   private lastSuggestedCode = 'PROMO2X1';
+  private loadedOriginalCode: string | null = null;
   private lastSuggestedName = 'Promoción 2x1 en Reservas';
   private lastSuggestedDescription = 'Viajan 2 personas y abonan únicamente 1 cupo.';
 
@@ -1982,6 +1988,7 @@ export class AdminDiscountEditorComponent implements OnInit {
     this.discountNotFound.set(false);
     this.loadError.set(null);
     this.code.set(disc.code);
+    this.loadedOriginalCode = (disc.code || '').trim().toUpperCase().replace(/\s+/g, '');
     this.name.set(disc.name);
     this.description.set(disc.description || '');
     this.lastSuggestedCode = disc.code;
@@ -2179,15 +2186,25 @@ export class AdminDiscountEditorComponent implements OnInit {
       const k = Math.round((this.fixedValue() || 10000) / 1000);
       suggested = `PROMO${k}K`;
     }
-    this.code.set(suggested);
-    this.lastSuggestedCode = suggested;
+    const normalizedSuggested = suggested.slice(0, DISCOUNT_CODE_MAX_LENGTH);
+    this.code.set(normalizedSuggested);
+    this.lastSuggestedCode = normalizedSuggested;
     this.codeManuallyEdited.set(false);
   }
 
   onCodeChange(val: string): void {
     this.codeManuallyEdited.set(true);
     if (val) {
-      this.code.set(val.toUpperCase().replace(/\s+/g, ''));
+      const normalized = val.toUpperCase().replace(/\s+/g, '');
+      if (
+        this.isEditing() &&
+        this.loadedOriginalCode !== null &&
+        normalized === this.loadedOriginalCode
+      ) {
+        this.code.set(normalized);
+      } else {
+        this.code.set(normalized.slice(0, DISCOUNT_CODE_MAX_LENGTH));
+      }
     } else {
       this.code.set('');
     }
@@ -2283,9 +2300,19 @@ export class AdminDiscountEditorComponent implements OnInit {
     }
     this.formError.set(null);
 
-    const cleanCode = (this.code() || '').trim().toUpperCase();
+    const cleanCode = (this.code() || '').trim().toUpperCase().replace(/\s+/g, '');
     if (!cleanCode) {
       this.formError.set('Ingresá un código para el cupón (ej. PROMO2X1).');
+      return;
+    }
+    const isUnchangedExistingCode =
+      this.isEditing() &&
+      this.loadedOriginalCode !== null &&
+      cleanCode === this.loadedOriginalCode;
+    if (!isUnchangedExistingCode && cleanCode.length > DISCOUNT_CODE_MAX_LENGTH) {
+      this.formError.set(
+        `El código del cupón no puede superar los ${DISCOUNT_CODE_MAX_LENGTH} caracteres.`,
+      );
       return;
     }
     if (!this.name().trim()) {

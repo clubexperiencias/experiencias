@@ -570,6 +570,67 @@ describe('AdminDiscountEditorComponent', () => {
       expect(component.formError()).toBeNull();
       expect(goBackSpy).toHaveBeenCalled();
     });
+
+    it('should enforce the 15-character limit for new or changed codes while allowing saving an unchanged legacy longer code', async () => {
+      const discountService = (component as any).discountService;
+      const createSpy = vi.spyOn(discountService, 'createDiscount');
+      const updateSpy = vi
+        .spyOn(discountService, 'updateDiscount')
+        .mockResolvedValue({ id: 'legacy-disc-1', code: 'VERANOCATAMARCA2026' } as any);
+      vi.spyOn(component, 'goBack').mockImplementation(() => {});
+
+      component.onCodeChange('verano catamarca 2026');
+      expect(component.code()).toBe('VERANOCATAMARCA');
+      expect(component.code().length).toBe(15);
+
+      // Direct signal assignment (>15 chars) must be rejected on create
+      component.isEditing.set(false);
+      component.code.set('VERANOCATAMARCA2026');
+      component.name.set('Promo Larga');
+      component.category.set('percentage');
+      component.percentValue.set(15);
+      await component.savePromotion();
+      expect(component.formError()).toContain('15 caracteres');
+      expect(createSpy).not.toHaveBeenCalled();
+
+      // Load an existing legacy promotion (>15 chars) via populateFromDiscount
+      component.isEditing.set(true);
+      component.editingId.set('legacy-disc-1');
+      (component as any).populateFromDiscount({
+        id: 'legacy-disc-1',
+        code: 'VERANOCATAMARCA2026',
+        name: 'Promo Legacy',
+        description: 'Descripción original',
+        discountType: 'percentage',
+        discountValue: 15,
+        scope: 'general',
+        isAutomatic: false,
+        minAmountArs: 0,
+        active: true,
+        usesCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      // Editing an unrelated field (name) without changing the legacy code must succeed
+      component.name.set('Promo Legacy Actualizada');
+      await component.savePromotion();
+      expect(component.formError()).toBeNull();
+      expect(updateSpy).toHaveBeenCalledWith(
+        'legacy-disc-1',
+        expect.objectContaining({
+          code: 'VERANOCATAMARCA2026',
+          name: 'Promo Legacy Actualizada',
+        }),
+      );
+
+      // Changing the code to a DIFFERENT >15-char code must still be rejected
+      updateSpy.mockClear();
+      component.code.set('OTROCODIGOLARGONUEVO');
+      await component.savePromotion();
+      expect(component.formError()).toContain('15 caracteres');
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
   });
 });
 

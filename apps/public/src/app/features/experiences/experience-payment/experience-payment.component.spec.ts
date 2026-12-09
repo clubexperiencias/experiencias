@@ -317,7 +317,7 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     component.checkOutDate.set('2026-12-13');
     component.receiptFile.set(new File(['dummy'], 'receipt.png', { type: 'image/png' }));
 
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
     const store = TestBed.inject(ProviderStoreService);
     vi.spyOn(store, 'submitTransfer').mockRejectedValue(
       new Error('No se pudo subir el archivo a Supabase Storage: new row violates row-level security policy'),
@@ -905,5 +905,329 @@ describe('ExperiencePaymentComponent - Lodging Stay Date Handling and Submission
     expect(loaderComp.isLoadingTransferDetails()).toBe(false);
     expect(loaderFixture.nativeElement.querySelector('.pay-transfer-loading')).toBeNull();
     expect(loaderComp.transferDestination.accountHolder).toBe('Patricio Facundo Díaz Tillar');
+  });
+
+  it('should redirect /:slug/pago back to /:slug when the experience is past', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const pastExp: Experience = {
+      ...MOCK_LODGING_EXP,
+      id: 'exp-past-redirect',
+      slug: 'cabana-del-valle',
+      category: 'expediciones',
+      displayLocation: 'pasadas',
+      dates: ['2020-01-01'],
+      datesOnRequest: false,
+      blockBookingWithoutDates: true,
+    };
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(pastExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(pastExp);
+
+    const pastFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    pastFixture.detectChanges();
+    TestBed.flushEffects();
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      ['/experiencias', 'cabana-del-valle'],
+      expect.objectContaining({ replaceUrl: true }),
+    );
+  });
+
+  it('should preserve displayLocation=pasadas on checkout model, redirect, and block transfer and Mercado Pago even when future dates exist', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const pastWithFutureDates: Experience = {
+      ...MOCK_LODGING_EXP,
+      id: 'exp-past-future-dates',
+      slug: 'cabana-del-valle',
+      category: 'expediciones',
+      displayLocation: 'pasadas',
+      dates: ['2099-08-15', '2099-08-22'],
+      datesOnRequest: false,
+      blockBookingWithoutDates: false,
+    };
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(pastWithFutureDates);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(pastWithFutureDates);
+    const submitTransferSpy = vi.spyOn(TestBed.inject(ProviderStoreService), 'submitTransfer');
+
+    const pastFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const pastComp = pastFixture.componentInstance;
+    pastFixture.detectChanges();
+    TestBed.flushEffects();
+
+    expect(pastComp.experience()?.displayLocation).toBe('pasadas');
+    expect(pastComp.isBookingBlocked()).toBe(true);
+    expect(navigateSpy).toHaveBeenCalledWith(
+      ['/experiencias', 'cabana-del-valle'],
+      expect.objectContaining({ replaceUrl: true }),
+    );
+
+    await pastComp.submit();
+    expect(pastComp.submitError()).toContain('ya finalizó');
+    expect(submitTransferSpy).not.toHaveBeenCalled();
+
+    pastComp.submitError.set(null);
+    await pastComp.submitMercadoPago();
+    expect(pastComp.submitError()).toContain('ya finalizó');
+  });
+
+  it('should preserve Mercado Pago payment_id return verification and confirmation on a past experience without redirecting away, while still blocking new bookings', async () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const pastExp: Experience = {
+      ...MOCK_LODGING_EXP,
+      id: 'exp-past-mp-return',
+      slug: 'cabana-del-valle',
+      category: 'expediciones',
+      displayLocation: 'pasadas',
+      dates: ['2020-01-01'],
+      datesOnRequest: false,
+      blockBookingWithoutDates: true,
+    };
+    vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(pastExp);
+    vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(pastExp);
+
+    const originalPath = window.location.pathname + window.location.search;
+    window.history.replaceState(
+      {},
+      '',
+      '/experiencias/cabana-del-valle/pago?payment_id=987654321&status=approved',
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        verified: true,
+        status: 'approved',
+        amountArs: 35000,
+        booking: {
+          id: 'bk-mp-1',
+          reference: 'MP-987654321',
+          experience_id: 'exp-past-mp-return',
+          experience_title: 'Cabaña del Valle',
+          selected_date: '2020-01-01',
+          participants: 1,
+          full_name: 'Socio Verificado',
+          email: 'socio@test.com',
+          dni: '30111222',
+          phone: '3834000000',
+        },
+      }),
+    } as any);
+
+    try {
+      const mpFixture = TestBed.createComponent(ExperiencePaymentComponent);
+      const mpComp = mpFixture.componentInstance;
+      vi.spyOn((mpComp as any).newsletter, 'getAuthenticatedMember').mockResolvedValue(null);
+      vi.spyOn((mpComp as any).store, 'getAuthToken').mockResolvedValue(null);
+      vi.spyOn((mpComp as any).adminStore, 'loadClubProfile').mockResolvedValue(undefined);
+      mpFixture.detectChanges();
+      TestBed.flushEffects();
+
+      // Must NOT redirect away before/during async MP verification
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(window.location.search).toContain('payment_id=987654321');
+
+      await (mpComp as any).initializeCheckout();
+      mpFixture.detectChanges();
+      TestBed.flushEffects();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/mercadopago',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(mpComp.confirmation()?.mpPaymentId).toBe('987654321');
+      expect(mpComp.isBookingBlocked()).toBe(true);
+
+      await mpComp.submit();
+      expect(mpComp.submitError()).toContain('ya finalizó');
+    } finally {
+      fetchSpy.mockRestore();
+      window.history.replaceState({}, '', originalPath || '/');
+    }
+  });
+
+  it('should disable Aplicar discount button until at least one non-space character is entered and cap input at 15 characters', () => {
+    const discountSvc = TestBed.inject(DiscountService);
+    discountSvc.hasLoadedDiscounts.set(true);
+    discountSvc.loading.set(false);
+    (discountSvc as any)._discounts.set([]);
+
+    const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const discComp = discFixture.componentInstance;
+    discComp.authReady.set(true);
+    discFixture.detectChanges();
+
+    const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
+    const applyBtn = discFixture.nativeElement.querySelector('.pay-discount-apply') as HTMLButtonElement | null;
+
+    expect(inputEl).toBeTruthy();
+    expect(applyBtn).toBeTruthy();
+    expect(inputEl?.getAttribute('maxlength')).toBe('15');
+    expect(applyBtn?.disabled).toBe(true);
+
+    // Whitespace-only keeps button disabled
+    discComp.onDiscountInput('   ');
+    discFixture.detectChanges();
+    expect(applyBtn?.disabled).toBe(true);
+
+    // Non-empty enables button and clamps to 15 chars
+    discComp.onDiscountInput('CODIGODEDESCUENTOLARGO123');
+    discFixture.detectChanges();
+    expect(discComp.discountInput()).toBe('CODIGODEDESCUEN');
+    expect(discComp.discountInput().length).toBe(15);
+    expect(applyBtn?.disabled).toBe(false);
+  });
+
+  it('should preserve redemption of an existing active legacy coupon longer than 15 characters in checkout', async () => {
+    const discountSvc = TestBed.inject(DiscountService);
+    const legacyCode = 'VERANOCATAMARCA2026';
+    discountSvc.hasLoadedDiscounts.set(true);
+    discountSvc.loading.set(false);
+    (discountSvc as any)._discounts.set([
+      {
+        id: 'disc-legacy-long',
+        code: legacyCode,
+        name: 'Verano Catamarca Legacy',
+        discountType: 'percentage',
+        discountValue: 10,
+        scope: 'general',
+        isAutomatic: false,
+        minAmountArs: 0,
+        active: true,
+        usesCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    const validateSpy = vi.spyOn(discountSvc, 'validateDiscount').mockResolvedValue({
+      valid: true,
+      discountArs: 5000,
+      discount: (discountSvc as any)._discounts()[0],
+    });
+
+    const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const discComp = discFixture.componentInstance;
+    discComp.authReady.set(true);
+    discFixture.detectChanges();
+
+    const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
+    expect(inputEl?.getAttribute('maxlength')).toBe(String(legacyCode.length));
+
+    discComp.onDiscountInput(legacyCode);
+    expect(discComp.discountInput()).toBe(legacyCode);
+
+    await discComp.applyDiscount();
+    expect(validateSpy).toHaveBeenCalledWith(
+      legacyCode,
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(discComp.appliedDiscount()?.code).toBe(legacyCode);
+  });
+
+  it('should not truncate a legacy coupon code in checkout while the discount cache is not yet loaded', async () => {
+    const discountSvc = TestBed.inject(DiscountService);
+    const legacyCode = 'VERANOCATAMARCA2026';
+    discountSvc.hasLoadedDiscounts.set(false);
+    discountSvc.loading.set(true);
+    (discountSvc as any)._discounts.set([]);
+
+    const validateSpy = vi.spyOn(discountSvc, 'validateDiscount').mockResolvedValue({
+      valid: true,
+      discountArs: 5000,
+      discount: {
+        id: 'disc-legacy-unloaded',
+        code: legacyCode,
+        name: 'Verano Catamarca Legacy',
+        discountType: 'percentage',
+        discountValue: 10,
+        scope: 'general',
+        isAutomatic: false,
+        minAmountArs: 0,
+        active: true,
+        usesCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
+    const discFixture = TestBed.createComponent(ExperiencePaymentComponent);
+    const discComp = discFixture.componentInstance;
+    discComp.authReady.set(true);
+    discFixture.detectChanges();
+
+    const inputEl = discFixture.nativeElement.querySelector('#pay-discount') as HTMLInputElement | null;
+    expect(discComp.effectiveDiscountCodeMaxLength()).toBeNull();
+    expect(inputEl?.getAttribute('maxlength')).toBeNull();
+
+    discComp.onDiscountInput(legacyCode);
+    expect(discComp.discountInput()).toBe(legacyCode);
+
+    await discComp.applyDiscount();
+    expect(validateSpy).toHaveBeenCalledWith(
+      legacyCode,
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(discComp.appliedDiscount()?.code).toBe(legacyCode);
+  });
+
+  it('should sequentially pulse each available date for 1s and + Más fechas for 2s in a loop until a date is selected', () => {
+    vi.useFakeTimers();
+    try {
+      const multiWeekExp: Experience = {
+        ...MOCK_LODGING_EXP,
+        id: 'exp-anim-dates',
+        slug: 'cabana-del-valle',
+        category: 'expediciones',
+        dates: ['2099-07-01', '2099-07-03', '2099-07-15'],
+      };
+      vi.spyOn(expService, 'getExperienceBySlug').mockReturnValue(multiWeekExp);
+      vi.spyOn(expService, 'getPublishedExperienceBySlug').mockReturnValue(multiWeekExp);
+
+      const animFixture = TestBed.createComponent(ExperiencePaymentComponent);
+      const animComp = animFixture.componentInstance;
+      animComp.authReady.set(true);
+      animFixture.detectChanges();
+      TestBed.flushEffects();
+
+      // Week 1 shows 2099-07-01, 2099-07-03, plus __load_more__ (because 2099-07-15 is in a later week)
+      expect(animComp.pulsingDateKey()).toBe('2099-07-01');
+
+      // After 1s -> advances to second date
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('2099-07-03');
+
+      // After 1s -> advances to + Más fechas card
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('__load_more__');
+
+      // After 1s on + Más fechas -> STILL pulsing (2s duration)
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('__load_more__');
+
+      // After 2nd second on + Más fechas -> loops back to first date
+      vi.advanceTimersByTime(1000);
+      expect(animComp.pulsingDateKey()).toBe('2099-07-01');
+
+      // Selecting a date immediately stops the attention animation
+      animComp.selectDay('2099-07-01');
+      animFixture.detectChanges();
+      TestBed.flushEffects();
+      expect(animComp.pulsingDateKey()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

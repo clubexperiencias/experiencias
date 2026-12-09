@@ -12,6 +12,7 @@ export interface ExperienceProposalRequest {
   slug?: string;
   initialSlug?: string;
   slugAliases?: string[];
+  slugChangedAt?: string;
   providerId: string;
   providerName: string;
   providerAgency: string;
@@ -99,6 +100,7 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     slug: live.slug,
     initialSlug: live.initialSlug,
     slugAliases: live.slugAliases,
+    slugChangedAt: live.slugChangedAt,
     providerId: isClub
       ? 'provider-oficial'
       : live.providerId || (live.providerEmail ? `provider-${live.providerEmail}` : 'provider-oficial'),
@@ -131,6 +133,7 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     datesOnRequest: live.datesOnRequest,
     blockBookingWithoutDates: live.blockBookingWithoutDates,
     dateSlots: live.dateSlots || [],
+    displayLocation: live.displayLocation,
     status: live.status,
     coverImage: live.coverImage,
     galleryImages: live.galleryImages,

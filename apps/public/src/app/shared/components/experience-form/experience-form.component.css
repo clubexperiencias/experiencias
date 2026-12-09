@@ -378,6 +378,19 @@
   box-shadow: none !important;
 }
 
+.slug-input-wrap.is-readonly {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.slug-input-wrap.is-readonly .slug-field {
+  cursor: not-allowed;
+}
+
+.slug-cooldown-warning {
+  color: #fbbf24;
+}
+
 /* Dates & Recurring Time Controls */
 .timepicker-input {
   width: 122px;

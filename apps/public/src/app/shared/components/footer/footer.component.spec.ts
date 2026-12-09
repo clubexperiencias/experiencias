@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { FooterComponent } from './footer.component';
 import { NewsletterService } from '../../../core/services/newsletter.service';
 
@@ -7,13 +7,20 @@ describe('FooterComponent', () => {
   let component: FooterComponent;
   let fixture: ComponentFixture<FooterComponent>;
   let newsletter: NewsletterService;
+  let router: Router;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FooterComponent],
-      providers: [provideRouter([{ path: 'ingresar', component: FooterComponent }])],
+      providers: [
+        provideRouter([
+          { path: 'ingresar', component: FooterComponent },
+          { path: 'experiencias/:slug/pago', component: FooterComponent },
+        ]),
+      ],
     }).compileComponents();
 
+    router = TestBed.inject(Router);
     newsletter = TestBed.inject(NewsletterService);
     newsletter.resetCurrentSubscription();
     fixture = TestBed.createComponent(FooterComponent);
@@ -52,6 +59,15 @@ describe('FooterComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.footer-cta-bar')).toBeNull();
+  });
+
+  it('should hide the experiences CTA strip on /pago routes', async () => {
+    await router.navigateByUrl('/experiencias/kayak-jumeal/pago?ref=test');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(component.shouldHideExperiencesBar).toBe(true);
     expect(compiled.querySelector('.footer-cta-bar')).toBeNull();
   });
 });

@@ -214,4 +214,48 @@ describe('ExperiencesComponent (/experiencias)', () => {
     component.onSortAgeChange('recientes');
     expect(component.filteredExperiences()[0].id).toBe('exp-brand-new');
   });
+
+  it('should exclude no_listada experiences from pastExperiences while keeping ordinary unlocked past experiences visible', () => {
+    (component.experienceService as any)._experiences.set([
+      {
+        id: 'exp-past-unlisted',
+        slug: 'exp-past-unlisted',
+        title: 'Unlisted Past Exp',
+        priceArs: 15000,
+        dates: ['2020-01-01'],
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+        displayLocation: 'no_listada',
+        isLocked: false,
+        status: 'publicada',
+      },
+      {
+        id: 'exp-past-visible',
+        slug: 'exp-past-visible',
+        title: 'Visible Past Exp',
+        priceArs: 15000,
+        dates: ['2020-01-01'],
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+        displayLocation: 'pasadas',
+        isLocked: false,
+        status: 'publicada',
+      },
+      {
+        id: 'exp-past-locked',
+        slug: 'exp-past-locked',
+        title: 'Locked Past Exp',
+        priceArs: 15000,
+        dates: ['2020-01-01'],
+        datesOnRequest: false,
+        blockBookingWithoutDates: true,
+        displayLocation: 'pasadas',
+        isLocked: true,
+        status: 'publicada',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.pastExperiences().map((e) => e.id)).toEqual(['exp-past-visible']);
+  });
 });

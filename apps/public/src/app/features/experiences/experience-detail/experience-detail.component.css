@@ -362,6 +362,28 @@
   color: #ffffff !important;
 }
 
+.cta-past-disabled-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  opacity: 0.65;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.cta-past-disabled-btn span {
+  color: #ffffff !important;
+}
+
+.past-booking-closed-hint {
+  display: block;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
 .cta-white-btn {
   background: rgba(255, 255, 255, 0.15);
   color: #ffffff !important;
@@ -785,6 +807,19 @@
 
   .sticky-bar-cta:active {
     transform: scale(0.97);
+  }
+
+  .sticky-bar-cta.is-past-disabled {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #ffffff !important;
+    opacity: 0.68;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .sticky-bar-cta.is-past-disabled span {
+    color: #ffffff !important;
   }
 
   /* Padding inferior adicional para evitar que el contenido quede tapado por la barra fija */

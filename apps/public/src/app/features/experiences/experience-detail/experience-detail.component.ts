@@ -12,6 +12,7 @@ import {
   Experience,
   ExperiencePricingPack,
   formatPricingPackSchedule,
+  isPastExperience,
 } from '../../../core/models/experience.model';
 import { HeaderComponent } from '../../../shared/components/header/header.component';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
@@ -204,6 +205,8 @@ export class ExperienceDetailComponent {
       { label: e?.shortTitle || e?.title || 'Detalle' },
     ];
   });
+
+  readonly isPast = computed(() => isPastExperience(this.exp()));
 
   readonly paymentRoute = computed(() => {
     const e = this.exp();

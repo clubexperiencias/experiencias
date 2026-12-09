@@ -965,6 +965,107 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
       );
       expect('tagline' in emittedPayload).toBe(false);
     });
+
+    it('should hide slug input when provider is creating, and show editable slug with 7-day warning or readonly cooldown when editing', () => {
+      // 1. Provider create mode -> no slug field
+      fixture.componentRef.setInput('mode', 'provider');
+      fixture.componentRef.setInput('isCreateMode', true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#slug')).toBeNull();
+
+      // 2. Provider edit mode without recent change -> editable slug + 7-day warning
+      fixture.componentRef.setInput('isCreateMode', false);
+      component.populateForm({
+        title: 'Caminata a la Cruz',
+        slug: 'caminata-a-la-cruz-abc123',
+        description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+      });
+      fixture.detectChanges();
+
+      const slugInput = fixture.nativeElement.querySelector('#slug') as HTMLInputElement | null;
+      expect(slugInput).toBeTruthy();
+      expect(slugInput?.disabled).toBe(false);
+      expect(fixture.nativeElement.textContent).toContain('una sola vez cada 7 días');
+
+      // 3. Provider edit mode within 7-day cooldown -> disabled slug + last updated and next available dates
+      const twoDaysAgoDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+      const nextAllowedDate = new Date(twoDaysAgoDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const formatDate = (d: Date) =>
+        `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+
+      component.populateForm({
+        title: 'Caminata a la Cruz',
+        slug: 'caminata-la-cruz',
+        slugChangedAt: twoDaysAgoDate.toISOString(),
+        description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+      });
+      fixture.detectChanges();
+
+      const lockedSlugInput = fixture.nativeElement.querySelector('#slug') as HTMLInputElement | null;
+      expect(lockedSlugInput?.disabled).toBe(true);
+      expect(component.form.controls.slug.disabled).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain(
+        `Última actualización: ${formatDate(twoDaysAgoDate)}`,
+      );
+      expect(fixture.nativeElement.textContent).toContain(
+        `Podrás volver a actualizarlo a partir del ${formatDate(nextAllowedDate)}`,
+      );
+    });
+
+    it('should automatically re-enable the slug control once the 7-day cooldown expires and clean up the timer on destroy', () => {
+      vi.useFakeTimers();
+      try {
+        const now = new Date('2026-12-09T12:00:00.000Z');
+        vi.setSystemTime(now);
+
+        fixture.componentRef.setInput('mode', 'provider');
+        fixture.componentRef.setInput('isCreateMode', false);
+        fixture.detectChanges();
+
+        // Cooldown expires in 5 seconds
+        const almostSevenDaysAgo = new Date(
+          now.getTime() - (7 * 24 * 60 * 60 * 1000 - 5000),
+        );
+        component.populateForm({
+          title: 'Caminata a la Cruz',
+          slug: 'caminata-la-cruz',
+          slugChangedAt: almostSevenDaysAgo.toISOString(),
+          description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+        });
+        fixture.detectChanges();
+
+        expect(component.isProviderSlugLocked).toBe(true);
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        // Before deadline: still disabled
+        vi.advanceTimersByTime(4000);
+        expect(component.isProviderSlugLocked).toBe(true);
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        // After deadline: automatically enabled
+        vi.advanceTimersByTime(1100);
+        fixture.detectChanges();
+        expect(component.isProviderSlugLocked).toBe(false);
+        expect(component.form.controls.slug.disabled).toBe(false);
+
+        // Re-lock and verify destroy cleans up pending timer
+        const futureCooldownStart = new Date(Date.now() - (7 * 24 * 60 * 60 * 1000 - 5000));
+        component.populateForm({
+          title: 'Caminata a la Cruz',
+          slug: 'caminata-la-cruz',
+          slugChangedAt: futureCooldownStart.toISOString(),
+          description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+        });
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+        fixture.destroy();
+        expect(clearSpy).toHaveBeenCalled();
+        clearSpy.mockRestore();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 

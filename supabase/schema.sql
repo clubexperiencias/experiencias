@@ -272,14 +272,14 @@ CREATE TABLE IF NOT EXISTS public.experiencias (
                            ),
   duration_label           TEXT NOT NULL DEFAULT '4 horas',
   price_ars                INTEGER NOT NULL DEFAULT 65000 CHECK (price_ars >= 0),
-  price_usd                INTEGER DEFAULT 70,
+  price_usd                INTEGER,
   capacity_per_date        INTEGER NOT NULL DEFAULT 12 CHECK (capacity_per_date >= 1),
   dates                    JSONB NOT NULL DEFAULT '[]'::jsonb,
   date_slots               JSONB NOT NULL DEFAULT '[]'::jsonb,
   status                   TEXT NOT NULL DEFAULT 'publicada'
                            CHECK (status IN ('borrador', 'pendiente', 'publicada', 'oculta', 'rechazada')),
   display_location         TEXT NOT NULL DEFAULT 'catalogo'
-                           CHECK (display_location IN ('catalogo', 'destacada', 'no_listada')),
+                           CHECK (display_location IN ('catalogo', 'destacada', 'pasadas', 'no_listada')),
   category                 TEXT NOT NULL DEFAULT 'expediciones',
   public_url               TEXT DEFAULT '',
   cover_image              TEXT DEFAULT '/assets/images/kayak-club-de-experiencias.jpg',
@@ -371,6 +371,18 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+DO $$
+BEGIN
+  ALTER TABLE public.experiencias DROP CONSTRAINT IF EXISTS experiencias_display_location_check;
+  ALTER TABLE public.experiencias
+    ADD CONSTRAINT experiencias_display_location_check CHECK (
+      display_location IN ('catalogo', 'destacada', 'pasadas', 'no_listada')
+    );
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END;
+$$;
+
 -- Backfill histórico: asegurar que las experiencias oficiales del Club tengan is_club_experience = true
 -- preservando false para experiencias expresamente de prestadores externos
 UPDATE public.experiencias
@@ -392,6 +404,106 @@ CREATE INDEX IF NOT EXISTS idx_experiencias_category ON public.experiencias(cate
 CREATE INDEX IF NOT EXISTS idx_experiencias_display ON public.experiencias(display_location, is_locked, status);
 CREATE INDEX IF NOT EXISTS idx_experiencias_provider_id ON public.experiencias(provider_id);
 CREATE INDEX IF NOT EXISTS idx_experiencias_favorites ON public.experiencias(favorites_count DESC);
+
+-- 2.8b experiencias_slug_redirects (Redirecciones temporales de slugs anteriores por 7 días)
+CREATE TABLE IF NOT EXISTS public.experiencias_slug_redirects (
+  old_slug       TEXT PRIMARY KEY,
+  experience_id  TEXT NOT NULL REFERENCES public.experiencias(id) ON DELETE CASCADE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at     TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '7 days')
+);
+
+CREATE INDEX IF NOT EXISTS idx_exp_slug_redirects_exp_id
+  ON public.experiencias_slug_redirects(experience_id);
+CREATE INDEX IF NOT EXISTS idx_exp_slug_redirects_expires_at
+  ON public.experiencias_slug_redirects(expires_at);
+
+ALTER TABLE public.experiencias_slug_redirects ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.experiencias_slug_redirects FROM anon, authenticated;
+GRANT SELECT ON public.experiencias_slug_redirects TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.experiencias_slug_redirects TO authenticated;
+GRANT ALL ON public.experiencias_slug_redirects TO service_role;
+
+DROP POLICY IF EXISTS "Lectura publica de redirects de slug vigentes" ON public.experiencias_slug_redirects;
+DROP POLICY IF EXISTS "Lectura publica de redirects de slug" ON public.experiencias_slug_redirects;
+CREATE POLICY "Lectura publica de redirects de slug"
+  ON public.experiencias_slug_redirects
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+-- Solo administradores pueden gestionar redirects directamente; los prestadores nunca insertan
+-- old_slug arbitrarios: sus redirects se generan únicamente vía el trigger confiable al renombrar
+-- su propia experiencia en public.experiencias (resguardada por su RLS de propiedad).
+DROP POLICY IF EXISTS "Gestion de redirects de slug por dueno o admin" ON public.experiencias_slug_redirects;
+DROP POLICY IF EXISTS "Gestion de redirects de slug solo por admin" ON public.experiencias_slug_redirects;
+CREATE POLICY "Gestion de redirects de slug solo por admin"
+  ON public.experiencias_slug_redirects
+  FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.administradores
+      WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND active = true
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.administradores
+      WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND active = true
+    )
+  );
+
+-- Trigger atómico y confiable: al cambiar slug en public.experiencias (previa validación RLS de
+-- propiedad del prestador o admin), deriva old_slug desde la fila persistida OLD.slug, bloquea
+-- colisiones con redirects vigentes de otras experiencias, registra el redirect de 7 días
+-- y limpia cualquier redirect previo del nuevo slug en la misma transacción.
+CREATE OR REPLACE FUNCTION public.record_experience_slug_redirect()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_old_slug TEXT := LOWER(TRIM(COALESCE(OLD.slug, '')));
+  v_new_slug TEXT := LOWER(TRIM(COALESCE(NEW.slug, '')));
+BEGIN
+  IF v_old_slug <> '' AND v_new_slug <> '' AND v_old_slug <> v_new_slug THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.experiencias_slug_redirects
+      WHERE old_slug = v_new_slug
+        AND experience_id <> NEW.id
+        AND expires_at > now()
+    ) THEN
+      RAISE EXCEPTION 'El slug "%" está reservado temporalmente por otra experiencia.', v_new_slug
+        USING ERRCODE = '23505';
+    END IF;
+
+    INSERT INTO public.experiencias_slug_redirects (old_slug, experience_id, created_at, expires_at)
+    VALUES (v_old_slug, NEW.id, now(), now() + INTERVAL '7 days')
+    ON CONFLICT (old_slug) DO UPDATE
+      SET experience_id = EXCLUDED.experience_id,
+          created_at = EXCLUDED.created_at,
+          expires_at = EXCLUDED.expires_at;
+
+    DELETE FROM public.experiencias_slug_redirects
+    WHERE old_slug = v_new_slug
+      AND experience_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_experiencias_slug_redirect ON public.experiencias;
+CREATE TRIGGER trg_experiencias_slug_redirect
+  AFTER UPDATE OF slug ON public.experiencias
+  FOR EACH ROW
+  WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
+  EXECUTE FUNCTION public.record_experience_slug_redirect();
 
 -- 2.9 pagos_transferencias (Registro de Comprobantes de Pago)
 CREATE TABLE IF NOT EXISTS public.pagos_transferencias (

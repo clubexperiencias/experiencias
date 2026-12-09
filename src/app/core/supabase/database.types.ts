@@ -448,6 +448,28 @@ export interface Database {
         Relationships: [];
       };
 
+      experiencias_slug_redirects: {
+        Row: {
+          old_slug: string;
+          experience_id: string;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: {
+          old_slug: string;
+          experience_id: string;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Update: {
+          old_slug?: string;
+          experience_id?: string;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Relationships: [];
+      };
+
       experiencias_club: {
         Row: {
           id: string;

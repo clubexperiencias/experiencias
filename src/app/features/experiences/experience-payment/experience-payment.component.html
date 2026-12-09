@@ -188,7 +188,10 @@
                   <div class="pay-date-grid">
                     @for (day of visibleDayOptions(); track day.datePart) {
                     <button type="button" class="pay-date-tile"
-                      [class.is-selected]="selectedDayPart() === day.datePart" [disabled]="day.isSoldOut"
+                      [class.is-selected]="selectedDayPart() === day.datePart"
+                      [class.is-attention-pulse]="pulsingDateKey() === day.datePart"
+                      [class.is-attention-loop-single]="pulsingDateKey() === day.datePart && dateAttentionItems().length === 1"
+                      [disabled]="day.isSoldOut"
                       [attr.aria-pressed]="selectedDayPart() === day.datePart" (click)="selectDay(day.datePart)">
                       <span class="pay-date-day">{{ day.datePart | fecha }}</span>
                       @if (day.hasTimes) {
@@ -272,6 +275,8 @@
                     <button
                       type="button"
                       class="pay-date-tile pay-load-more-tile"
+                      [class.is-attention-pulse-more]="pulsingDateKey() === '__load_more__'"
+                      [class.is-attention-loop-single]="pulsingDateKey() === '__load_more__' && dateAttentionItems().length === 1"
                       (click)="loadMoreWeeks()"
                     >
                       <span class="pay-date-day">+ Más fechas</span>
@@ -403,10 +408,12 @@
                   } @else {
                   <div class="pay-discount-row">
                     <input id="pay-discount" class="pay-input pay-discount-input" autocomplete="off"
-                      [value]="discountInput()" (input)="discountInput.set($any($event.target).value)"
+                      [attr.maxlength]="effectiveDiscountCodeMaxLength()"
+                      [value]="discountInput()" (input)="onDiscountInput($any($event.target).value)"
                       (keydown)="onDiscountKeydown($event)" placeholder="Ej: SOCIOFUNDADOR7"
                       [attr.aria-invalid]="discountError() ? true : null" aria-describedby="pay-discount-error" />
-                    <button type="button" class="pay-discount-apply" (click)="applyDiscount()">
+                    <button type="button" class="pay-discount-apply" (click)="applyDiscount()"
+                      [disabled]="!discountInput().trim()">
                       APLICAR
                     </button>
                   </div>
@@ -794,7 +801,7 @@
     </main>
   </div>
 
-  <app-footer />
+  <app-footer [hideSessionBar]="true" />
 
   @if (previewModalOpen() && receiptPreview(); as preview) {
   <div class="pay-preview-modal-backdrop" (click)="closePreviewModal()">

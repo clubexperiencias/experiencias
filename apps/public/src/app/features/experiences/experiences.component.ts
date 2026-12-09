@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { NewsletterService } from '../../core/services/newsletter.service';
 import { ExperienceService } from '../../core/services/experience.service';
 import { FavoritesService } from '../../core/services/favorites.service';
-import { Experience } from '../../core/models/experience.model';
+import { Experience, isPastExperience } from '../../core/models/experience.model';
 import { DEFAULT_CLUB_PROFILE, isClubExperience } from '../../core/models/club-profile.model';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { HeaderComponent } from '../../shared/components/header/header.component';
@@ -170,7 +170,7 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
   readonly featuredExperiences = () => {
     const list = this.experienceService
       .publishedExperiences()
-      .filter((e) => !e.displayLocation || e.displayLocation === 'destacada');
+      .filter((e) => !isPastExperience(e) && (!e.displayLocation || e.displayLocation === 'destacada'));
     return [...list, this.comingSoonExperience];
   };
 
@@ -223,11 +223,11 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  // Catálogo completo: experiencias no destacadas primero, y destacadas al fondo (excluye cards informativas aparte)
+  // Catálogo completo: experiencias activas (excluye pasadas, no listadas y cards informativas)
   readonly allCatalogExperiences = computed<Experience[]>(() => {
     const all = this.experienceService
       .publishedExperiences()
-      .filter((e) => !e.isLocked);
+      .filter((e) => !e.isLocked && e.displayLocation !== 'no_listada' && !isPastExperience(e));
     const nonFeatured = all.filter(
       (e) =>
         e.displayLocation === 'catalogo' ||
@@ -236,6 +236,13 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
     const featured = all.filter((e) => !e.displayLocation || e.displayLocation === 'destacada');
     return [...nonFeatured, ...featured];
   });
+
+  // Experiencias pasadas: salidas ya realizadas sin próximas fechas reservables
+  readonly pastExperiences = computed<Experience[]>(() =>
+    this.experienceService
+      .publishedExperiences()
+      .filter((e) => !e.isLocked && e.displayLocation !== 'no_listada' && isPastExperience(e)),
+  );
 
   readonly availableRegions = computed<string[]>(() => {
     const set = new Set<string>();
