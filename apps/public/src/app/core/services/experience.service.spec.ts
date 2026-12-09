@@ -2115,5 +2115,52 @@ describe('ExperienceService', () => {
       expect(service.isSlugReservedByActiveRedirect('viejo-slug-kayak', ['exp-other'])).toBe(false);
       expect(service.isSlugExpiredInRedirects('viejo-slug-kayak', 'exp-redir-1')).toBe(true);
     });
+
+    it('should load both active and expired redirects from Supabase so public clients honor expiry while preserving active redirects and legacy aliases', async () => {
+      const exp = {
+        ...service.experiences()[0],
+        id: 'exp-redir-2',
+        slug: 'slug-actual-v3',
+        initialSlug: 'slug-expirado-v1',
+        slugAliases: ['slug-expirado-v1', 'slug-activo-v2', 'alias-legacy-sin-expiracion'],
+        status: 'publicada' as const,
+      };
+      (service as any)._experiences.set([exp]);
+
+      const now = Date.now();
+      const selectSpy = vi.fn().mockResolvedValue({
+        data: [
+          {
+            old_slug: 'slug-expirado-v1',
+            experience_id: 'exp-redir-2',
+            created_at: new Date(now - 9 * 24 * 60 * 60 * 1000).toISOString(),
+            expires_at: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+          {
+            old_slug: 'slug-activo-v2',
+            experience_id: 'exp-redir-2',
+            created_at: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
+            expires_at: new Date(now + 6 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+        ],
+        error: null,
+      });
+
+      const fromSpy = vi.spyOn((service as any).supabase, 'from').mockReturnValue({
+        select: selectSpy,
+      } as any);
+
+      try {
+        await service.loadSlugRedirectsFromSupabase();
+      } finally {
+        fromSpy.mockRestore();
+      }
+
+      expect(selectSpy).toHaveBeenCalledWith('old_slug, experience_id, created_at, expires_at');
+      expect(service.isSlugExpiredInRedirects('slug-expirado-v1', 'exp-redir-2')).toBe(true);
+      expect(service.getPublishedExperienceBySlug('slug-expirado-v1')).toBeUndefined();
+      expect(service.getPublishedExperienceBySlug('slug-activo-v2')?.id).toBe('exp-redir-2');
+      expect(service.getPublishedExperienceBySlug('alias-legacy-sin-expiracion')?.id).toBe('exp-redir-2');
+    });
   });
 });

@@ -570,6 +570,34 @@ describe('AdminDiscountEditorComponent', () => {
       expect(component.formError()).toBeNull();
       expect(goBackSpy).toHaveBeenCalled();
     });
+
+    it('should enforce the 15-character coupon code limit on input and save for create and edit', async () => {
+      const discountService = (component as any).discountService;
+      const createSpy = vi.spyOn(discountService, 'createDiscount');
+      const updateSpy = vi.spyOn(discountService, 'updateDiscount');
+
+      component.onCodeChange('verano catamarca 2026');
+      expect(component.code()).toBe('VERANOCATAMARCA');
+      expect(component.code().length).toBe(15);
+
+      // Direct signal assignment (>15 chars) must be rejected on create
+      component.isEditing.set(false);
+      component.code.set('VERANOCATAMARCA2026');
+      component.name.set('Promo Larga');
+      component.category.set('percentage');
+      component.percentValue.set(15);
+      await component.savePromotion();
+      expect(component.formError()).toContain('15 caracteres');
+      expect(createSpy).not.toHaveBeenCalled();
+
+      // Also rejected on edit
+      component.isEditing.set(true);
+      component.editingId.set('legacy-disc-1');
+      component.code.set('VERANOCATAMARCA2026');
+      await component.savePromotion();
+      expect(component.formError()).toContain('15 caracteres');
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
   });
 });
 

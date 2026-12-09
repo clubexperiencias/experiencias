@@ -578,11 +578,16 @@ export class AdminExperiencesComponent implements OnInit {
       this.notFound.set(false);
       let { exp, matchingReq } = this.resolveLocalExperienceBySlug(slug);
 
-      if (!exp) {
+      const needsRemoteSync = !exp || !this.experienceService.hasRemoteExperiences();
+      if (needsRemoteSync) {
         this.isResolvingRoute.set(true);
         this.isResolvingEdit.set(isEdit);
         try {
-          await this.experienceService.remoteLoadPromise;
+          try {
+            await this.experienceService.remoteLoadPromise;
+          } catch {
+            // fallback a datos locales cacheados si falla la carga remota
+          }
           if (this.route.snapshot.paramMap.get('slug') !== slug) {
             return;
           }
@@ -1695,6 +1700,9 @@ export class AdminExperiencesComponent implements OnInit {
    * la transición de propuestas pendientes a publicadas o rechazadas.
    */
   async saveExperience(): Promise<void> {
+    if (this.isResolvingRoute()) {
+      return;
+    }
     const title = this.editTitle().trim();
     if (!title) {
       this.showToast('Por favor ingresá un título para la experiencia.');

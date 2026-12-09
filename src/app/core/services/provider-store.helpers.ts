@@ -133,6 +133,7 @@ export function mapLiveExperienceToProvider(live: Experience): ProviderExperienc
     datesOnRequest: live.datesOnRequest,
     blockBookingWithoutDates: live.blockBookingWithoutDates,
     dateSlots: live.dateSlots || [],
+    displayLocation: live.displayLocation,
     status: live.status,
     coverImage: live.coverImage,
     galleryImages: live.galleryImages,

@@ -425,11 +425,12 @@ GRANT ALL ON public.experiencias_slug_redirects TO authenticated;
 GRANT ALL ON public.experiencias_slug_redirects TO service_role;
 
 DROP POLICY IF EXISTS "Lectura publica de redirects de slug vigentes" ON public.experiencias_slug_redirects;
-CREATE POLICY "Lectura publica de redirects de slug vigentes"
+DROP POLICY IF EXISTS "Lectura publica de redirects de slug" ON public.experiencias_slug_redirects;
+CREATE POLICY "Lectura publica de redirects de slug"
   ON public.experiencias_slug_redirects
   FOR SELECT
   TO anon, authenticated
-  USING (expires_at > now());
+  USING (true);
 
 DROP POLICY IF EXISTS "Gestion de redirects de slug por dueno o admin" ON public.experiencias_slug_redirects;
 CREATE POLICY "Gestion de redirects de slug por dueno o admin"
@@ -443,15 +444,25 @@ CREATE POLICY "Gestion de redirects de slug por dueno o admin"
       WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
         AND active = true
     )
-    OR EXISTS (
-      SELECT 1
-      FROM public.experiencias e
-      LEFT JOIN public.prestadores p ON p.id = e.provider_id
-      WHERE e.id = experiencias_slug_redirects.experience_id
-        AND (
-          LOWER(COALESCE(e.provider_email, '')) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-          OR p.auth_user_id = auth.uid()
-        )
+    OR (
+      NULLIF(TRIM(COALESCE(auth.jwt() ->> 'email', '')), '') IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.experiencias e
+        LEFT JOIN public.prestadores p ON p.id = e.provider_id
+        WHERE e.id = experiencias_slug_redirects.experience_id
+          AND (
+            (
+              e.provider_email IS NOT NULL
+              AND LOWER(e.provider_email) = LOWER(auth.jwt() ->> 'email')
+            )
+            OR (
+              p.email IS NOT NULL
+              AND p.active = true
+              AND LOWER(p.email) = LOWER(auth.jwt() ->> 'email')
+            )
+          )
+      )
     )
   )
   WITH CHECK (
@@ -460,15 +471,25 @@ CREATE POLICY "Gestion de redirects de slug por dueno o admin"
       WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
         AND active = true
     )
-    OR EXISTS (
-      SELECT 1
-      FROM public.experiencias e
-      LEFT JOIN public.prestadores p ON p.id = e.provider_id
-      WHERE e.id = experiencias_slug_redirects.experience_id
-        AND (
-          LOWER(COALESCE(e.provider_email, '')) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-          OR p.auth_user_id = auth.uid()
-        )
+    OR (
+      NULLIF(TRIM(COALESCE(auth.jwt() ->> 'email', '')), '') IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.experiencias e
+        LEFT JOIN public.prestadores p ON p.id = e.provider_id
+        WHERE e.id = experiencias_slug_redirects.experience_id
+          AND (
+            (
+              e.provider_email IS NOT NULL
+              AND LOWER(e.provider_email) = LOWER(auth.jwt() ->> 'email')
+            )
+            OR (
+              p.email IS NOT NULL
+              AND p.active = true
+              AND LOWER(p.email) = LOWER(auth.jwt() ->> 'email')
+            )
+          )
+      )
     )
   );
 

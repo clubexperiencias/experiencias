@@ -393,8 +393,7 @@ export class ExperienceService {
     if (!isSupabaseConfigured()) return;
     try {
       const { data, error } = await (this.supabase.from('experiencias_slug_redirects') as any)
-        .select('old_slug, experience_id, created_at, expires_at')
-        .gt('expires_at', new Date().toISOString());
+        .select('old_slug, experience_id, created_at, expires_at');
       if (error || !Array.isArray(data)) return;
       const mapped: ExperienceSlugRedirect[] = data
         .filter((r: any) => r?.old_slug && r?.experience_id && r?.expires_at)

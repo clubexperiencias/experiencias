@@ -1742,6 +1742,76 @@ describe('AdminExperiencesComponent - Mercado Pago Precedence', () => {
       expect(routeLoader).toBeTruthy();
       expect(routeLoader?.textContent).toContain('Cargando editor de experiencia');
     });
+
+    it('should wait for initial remoteLoadPromise before opening cached experience in edit mode and fall back to cache on remote failure', async () => {
+      const expSvc = (component as any).experienceService;
+      const baseExp: Experience = {
+        id: 'exp-sync-1',
+        slug: 'caminata-sync',
+        title: 'Título Cacheado Viejo',
+        description: 'Descripción vieja',
+        region: 'Valle Central y Ambato',
+        difficulty: 'Baja',
+        durationDays: 1,
+        durationLabel: '3 horas',
+        altitudeMeters: 850,
+        priceArs: 10000,
+        priceUsd: 10,
+        maxSpotsPerGroup: 10,
+        coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
+        galleryImages: [],
+        highlights: [],
+        included: [],
+        status: 'publicada',
+        isExclusiveClub: true,
+      };
+      expSvc._experiences.set([baseExp]);
+      expSvc._hasRemoteExperiences.set(false);
+
+      let resolveRemote!: (ok: boolean) => void;
+      expSvc.remoteLoadPromise = new Promise<boolean>((resolve) => {
+        resolveRemote = resolve;
+      });
+
+      const routeSpy = vi.spyOn((component as any).route.snapshot.paramMap, 'get').mockReturnValue('caminata-sync');
+      const updateSpy = vi.spyOn(expSvc, 'updateExperience').mockResolvedValue(undefined);
+      const openSpy = vi.spyOn(component, 'openEditModal');
+
+      try {
+        const syncPromise = (component as any).syncRouteState('/experiencias/caminata-sync/editar', 'caminata-sync');
+
+        expect(component.isResolvingRoute()).toBe(true);
+        expect(openSpy).not.toHaveBeenCalled();
+
+        // Attempting to save while route sync is in flight must be ignored
+        component.editTitle.set('Título Cacheado Viejo');
+        await component.saveExperience();
+        expect(updateSpy).not.toHaveBeenCalled();
+
+        // Remote catalog finishes syncing with updated title
+        expSvc._experiences.set([{ ...baseExp, title: 'Título Fresco Remoto', priceArs: 25000 }]);
+        expSvc._hasRemoteExperiences.set(true);
+        resolveRemote(true);
+        await syncPromise;
+
+        expect(component.isResolvingRoute()).toBe(false);
+        expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ title: 'Título Fresco Remoto', priceArs: 25000 }));
+        expect(component.editTitle()).toBe('Título Fresco Remoto');
+
+        // Local fallback is preserved if remoteLoadPromise fails
+        openSpy.mockClear();
+        expSvc._hasRemoteExperiences.set(false);
+        expSvc.remoteLoadPromise = Promise.reject(new Error('Network offline'));
+        await (component as any).syncRouteState('/experiencias/caminata-sync/editar', 'caminata-sync');
+
+        expect(component.isResolvingRoute()).toBe(false);
+        expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ slug: 'caminata-sync' }));
+      } finally {
+        routeSpy.mockRestore();
+        updateSpy.mockRestore();
+        openSpy.mockRestore();
+      }
+    });
   });
 });
 

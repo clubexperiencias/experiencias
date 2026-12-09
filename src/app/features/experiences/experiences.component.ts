@@ -241,7 +241,7 @@ export class ExperiencesComponent implements AfterViewInit, OnDestroy {
   readonly pastExperiences = computed<Experience[]>(() =>
     this.experienceService
       .publishedExperiences()
-      .filter((e) => !e.isLocked && isPastExperience(e)),
+      .filter((e) => !e.isLocked && e.displayLocation !== 'no_listada' && isPastExperience(e)),
   );
 
   readonly availableRegions = computed<string[]>(() => {

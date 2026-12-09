@@ -2348,10 +2348,17 @@ export class ProviderStoreService {
         .toLowerCase();
 
       if (normalizedNextSlug && normalizedNextSlug !== normalizedPrevSlug) {
-        const lastChangedAt =
-          previousExp?.slugChangedAt ||
-          expMatchBefore?.slugChangedAt ||
-          proposalBefore?.slugChangedAt;
+        const lastChangedAt = [
+          previousExp?.slugChangedAt,
+          expMatchBefore?.slugChangedAt,
+          proposalBefore?.slugChangedAt,
+        ].reduce<string | undefined>((latest, candidate) => {
+          if (!candidate) return latest;
+          const candidateMs = Date.parse(candidate);
+          if (!Number.isFinite(candidateMs)) return latest;
+          if (!latest) return candidate;
+          return candidateMs > Date.parse(latest) ? candidate : latest;
+        }, undefined);
         const cooldown = getProviderSlugCooldownState(lastChangedAt);
         if (cooldown.isLocked) {
           throw new Error(
@@ -2456,6 +2463,24 @@ export class ProviderStoreService {
           'datesOnRequest',
           'blockBookingWithoutDates',
         ];
+        const parseNotesRecord = (raw: unknown): Record<string, any> | null => {
+          if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+            return { ...(raw as Record<string, any>) };
+          }
+          if (typeof raw === 'string' && raw.trim()) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...parsed };
+              }
+            } catch {
+              return null;
+            }
+          }
+          return null;
+        };
+        const beforeNotesObj = parseNotesRecord(proposalBefore.notes);
+        const appliedNotesObj = parseNotesRecord(proposalApplied.notes);
         this._experienceRequests.update((list) =>
           list.map((r) => {
             if (r.id !== proposalBefore.id) return r;
@@ -2464,6 +2489,61 @@ export class ProviderStoreService {
               if (r[key] === proposalApplied[key]) {
                 (reverted as unknown as Record<string, unknown>)[key as string] =
                   proposalBefore[key];
+              }
+            }
+            if (slugChanged) {
+              if (
+                r.notes === proposalApplied.notes &&
+                beforeNotesObj === null &&
+                effectiveUpdates.datesOnRequest === undefined &&
+                effectiveUpdates.blockBookingWithoutDates === undefined
+              ) {
+                reverted.notes = proposalBefore.notes;
+              } else {
+                const currentNotesObj = parseNotesRecord(r.notes);
+                if (currentNotesObj) {
+                  const shouldRestoreSlugChangedAt =
+                    !appliedNotesObj ||
+                    currentNotesObj['slug_changed_at'] === appliedNotesObj['slug_changed_at'];
+                  if (shouldRestoreSlugChangedAt) {
+                    if (
+                      beforeNotesObj &&
+                      Object.prototype.hasOwnProperty.call(beforeNotesObj, 'slug_changed_at')
+                    ) {
+                      currentNotesObj['slug_changed_at'] = beforeNotesObj['slug_changed_at'];
+                    } else {
+                      delete currentNotesObj['slug_changed_at'];
+                    }
+                  }
+                  const shouldRestoreSlugAliases =
+                    !appliedNotesObj ||
+                    JSON.stringify(currentNotesObj['slug_aliases']) ===
+                      JSON.stringify(appliedNotesObj['slug_aliases']);
+                  if (shouldRestoreSlugAliases) {
+                    if (
+                      beforeNotesObj &&
+                      Object.prototype.hasOwnProperty.call(beforeNotesObj, 'slug_aliases')
+                    ) {
+                      currentNotesObj['slug_aliases'] = beforeNotesObj['slug_aliases'];
+                    } else {
+                      delete currentNotesObj['slug_aliases'];
+                    }
+                  }
+                  if (
+                    Object.keys(currentNotesObj).length === 0 &&
+                    proposalBefore.notes === undefined
+                  ) {
+                    reverted.notes = undefined;
+                  } else if (
+                    r.notes &&
+                    typeof r.notes === 'object' &&
+                    !Array.isArray(r.notes)
+                  ) {
+                    reverted.notes = currentNotesObj as any;
+                  } else {
+                    reverted.notes = JSON.stringify(currentNotesObj);
+                  }
+                }
               }
             }
             return reverted;
@@ -3232,6 +3312,9 @@ export class ProviderStoreService {
     if (!experience || experience.status !== 'publicada') {
       throw new Error('La experiencia no está disponible.');
     }
+    if (experience.displayLocation === 'pasadas') {
+      throw new Error('Esta experiencia ya finalizó y no admite nuevas reservas.');
+    }
     const isLodgingExp =
       experience.category === 'hospedajes' ||
       (typeof input.date === 'string' && input.date.includes('noche'));
@@ -3768,6 +3851,9 @@ export class ProviderStoreService {
     }
     if (!experience || experience.status !== 'publicada') {
       throw new Error('La experiencia no está disponible.');
+    }
+    if (experience.displayLocation === 'pasadas') {
+      throw new Error('Esta experiencia ya finalizó y no admite nuevas reservas.');
     }
     const isLodgingExp =
       experience.category === 'hospedajes' ||

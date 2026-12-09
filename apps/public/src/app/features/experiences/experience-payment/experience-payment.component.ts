@@ -42,7 +42,11 @@ import {
   isPricingPackValidForDate,
 } from '../../../core/models/experience.model';
 import { DiscountService } from '../../../core/services/discount.service';
-import { Discount, calculateDiscountAmount } from '../../../core/models/discount.model';
+import {
+  DISCOUNT_CODE_MAX_LENGTH,
+  Discount,
+  calculateDiscountAmount,
+} from '../../../core/models/discount.model';
 import {
   BANK_TRANSFER_DESTINATION,
   DiscountCode,
@@ -91,7 +95,42 @@ export class ExperiencePaymentComponent implements OnInit {
     this.route.queryParamMap.pipe(map((params) => (params.get('date') || '').trim())),
     { initialValue: (this.route.snapshot.queryParamMap.get('date') || '').trim() },
   );
+  private readonly hasMercadoPagoReturn = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) => this.detectMercadoPagoReturnParams(params)),
+    ),
+    {
+      initialValue: this.detectMercadoPagoReturnParams(this.route.snapshot.queryParamMap),
+    },
+  );
   private appliedQueryDateKey = '';
+
+  private detectMercadoPagoReturnParams(
+    queryMap?: { get(name: string): string | null } | null,
+  ): boolean {
+    const qStatus = queryMap?.get('status') || queryMap?.get('collection_status');
+    const qPaymentId = queryMap?.get('collection_id') || queryMap?.get('payment_id');
+    if (
+      qPaymentId ||
+      qStatus === 'rejected' ||
+      qStatus === 'failure' ||
+      qStatus === 'null'
+    ) {
+      return true;
+    }
+    if (typeof window !== 'undefined') {
+      const wParams = new URLSearchParams(window.location.search);
+      const wStatus = wParams.get('status') || wParams.get('collection_status');
+      const wPaymentId = wParams.get('collection_id') || wParams.get('payment_id');
+      return Boolean(
+        wPaymentId ||
+        wStatus === 'rejected' ||
+        wStatus === 'failure' ||
+        wStatus === 'null',
+      );
+    }
+    return false;
+  }
 
   readonly isMercadoPagoAvailable = computed(() => {
     const exp = this.experience();
@@ -161,6 +200,7 @@ export class ExperiencePaymentComponent implements OnInit {
             liveExp.blockBookingWithoutDates !== undefined
               ? liveExp.blockBookingWithoutDates
               : storeExp?.blockBookingWithoutDates,
+          displayLocation: liveExp.displayLocation ?? storeExp?.displayLocation,
           status: liveExp.status,
           providerId: liveExp.providerId || storeExp?.providerId || '',
           providerName: liveExp.providerName || storeExp?.providerName || '',
@@ -219,6 +259,8 @@ export class ExperiencePaymentComponent implements OnInit {
             (canonicalRecord as any).blockBookingWithoutDates !== undefined
               ? (canonicalRecord as any).blockBookingWithoutDates
               : canonicalStore?.blockBookingWithoutDates,
+          displayLocation:
+            (canonicalRecord as any).displayLocation ?? canonicalStore?.displayLocation,
           status: 'publicada',
           providerId: canonicalRecord.providerId || 'club-hospedajes',
           providerName: canonicalRecord.providerName || hosp.hostName || 'Club de Experiencias',
@@ -493,9 +535,10 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   readonly isBookingBlocked = computed(() => {
-    if (this.isLodging()) return false;
     const exp = this.experience();
     if (!exp) return false;
+    if (isPastExperience(exp)) return true;
+    if (this.isLodging()) return false;
     const noUpcomingDates = !exp.dates || exp.dates.length === 0 || this.visibleDateOptions().length === 0;
     if (!noUpcomingDates) return false;
 
@@ -914,10 +957,22 @@ export class ExperiencePaymentComponent implements OnInit {
     }
   });
 
-  readonly DISCOUNT_CODE_MAX_LENGTH = 15;
+  readonly DISCOUNT_CODE_MAX_LENGTH = DISCOUNT_CODE_MAX_LENGTH;
+
+  /**
+   * Límite de caracteres del campo de cupón en checkout: 15 por defecto (alineado con el editor admin),
+   * ampliado dinámicamente si existe algún cupón manual activo legacy más largo para no bloquear su canje.
+   */
+  readonly effectiveDiscountCodeMaxLength = computed(() => {
+    const longestActiveLegacy = this.discountService
+      .discounts()
+      .filter((d) => d.active && !d.isAutomatic && d.scope !== 'membership')
+      .reduce((max, d) => Math.max(max, (d.code || '').trim().length), 0);
+    return Math.max(this.DISCOUNT_CODE_MAX_LENGTH, longestActiveLegacy);
+  });
 
   onDiscountInput(rawValue: string): void {
-    const clamped = String(rawValue || '').slice(0, this.DISCOUNT_CODE_MAX_LENGTH);
+    const clamped = String(rawValue || '').slice(0, this.effectiveDiscountCodeMaxLength());
     this.discountInput.set(clamped);
     if (!clamped.trim()) {
       this.discountError.set(null);
@@ -925,7 +980,7 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   async applyDiscount(): Promise<void> {
-    const raw = this.discountInput().trim().slice(0, this.DISCOUNT_CODE_MAX_LENGTH);
+    const raw = this.discountInput().trim().slice(0, this.effectiveDiscountCodeMaxLength());
     if (!raw) {
       this.discountError.set('Ingresá un código.');
       return;
@@ -1061,6 +1116,10 @@ export class ExperiencePaymentComponent implements OnInit {
   });
 
   async submitMercadoPago(): Promise<void> {
+    if (isPastExperience(this.experience())) {
+      this.submitError.set('Esta experiencia ya finalizó y no admite nuevas reservas.');
+      return;
+    }
     if (this.isBookingBlocked()) return;
     if (this.hasNoFixedDates()) {
       const currentVal = this.form.controls.date.value;
@@ -1459,7 +1518,11 @@ export class ExperiencePaymentComponent implements OnInit {
       if (!currentSlug || !exp?.slug) return;
       const isHosp = this.isLodging() || exp.category === 'hospedajes';
       const basePath = isHosp ? '/experiencias/hospedajes' : '/experiencias';
+      const hasMpReturn = this.hasMercadoPagoReturn() || Boolean(this.confirmation());
       if (isPastExperience(exp)) {
+        if (hasMpReturn) {
+          return;
+        }
         void this.router.navigate([basePath, exp.slug], {
           replaceUrl: true,
         });
@@ -1653,8 +1716,17 @@ export class ExperiencePaymentComponent implements OnInit {
 
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
-        const urlStatus = params.get('status') || params.get('collection_status');
-        const collectionId = params.get('collection_id') || params.get('payment_id');
+        const qMap = this.route.snapshot.queryParamMap;
+        const urlStatus =
+          params.get('status') ||
+          params.get('collection_status') ||
+          qMap.get('status') ||
+          qMap.get('collection_status');
+        const collectionId =
+          params.get('collection_id') ||
+          params.get('payment_id') ||
+          qMap.get('collection_id') ||
+          qMap.get('payment_id');
 
         if (urlStatus === 'rejected' || urlStatus === 'failure' || urlStatus === 'null') {
           let pendingBooking: any = null;
@@ -2044,6 +2116,10 @@ export class ExperiencePaymentComponent implements OnInit {
   }
 
   async submit(): Promise<void> {
+    if (isPastExperience(this.experience())) {
+      this.submitError.set('Esta experiencia ya finalizó y no admite nuevas reservas.');
+      return;
+    }
     if (this.isBookingBlocked()) return;
     this.submitError.set(null);
     if (this.hasNoFixedDates()) {

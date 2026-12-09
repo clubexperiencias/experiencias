@@ -1,8 +1,10 @@
 import {
+  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   OnInit,
   Output,
   SimpleChanges,
@@ -92,7 +94,7 @@ export interface ExperienceFormPayload {
   providerEmail?: string;
   isClubExperience?: boolean;
   status?: string;
-  displayLocation?: string;
+  displayLocation?: Experience['displayLocation'];
 }
 
 @Component({
@@ -110,9 +112,10 @@ export interface ExperienceFormPayload {
   templateUrl: './experience-form.component.html',
   styleUrl: './experience-form.component.css',
 })
-export class ExperienceFormComponent implements OnInit, OnChanges {
+export class ExperienceFormComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('dateTimeScheduler') dateTimeScheduler?: DateTimeSchedulerComponent;
   private readonly fb = inject(FormBuilder);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly storageService = inject(StorageService);
   private readonly adminStore = inject(AdminStoreService, { optional: true });
 
@@ -353,11 +356,30 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     return this.formatSlugCooldownDate(this.providerSlugCooldown.nextAllowedAt);
   }
 
+  private slugCooldownUnlockTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private clearSlugCooldownUnlockTimer(): void {
+    if (this.slugCooldownUnlockTimer !== null) {
+      clearTimeout(this.slugCooldownUnlockTimer);
+      this.slugCooldownUnlockTimer = null;
+    }
+  }
+
   private syncSlugControlLockState(): void {
+    this.clearSlugCooldownUnlockTimer();
     const slugCtrl = this.form.controls.slug;
-    if (this.isProviderSlugLocked) {
+    const cooldown = this.providerSlugCooldown;
+    if (cooldown.isLocked) {
       if (slugCtrl.enabled) {
         slugCtrl.disable({ emitEvent: false });
+      }
+      if (cooldown.remainingMs > 0) {
+        const delayMs = Math.min(cooldown.remainingMs + 50, 2_147_483_647);
+        this.slugCooldownUnlockTimer = setTimeout(() => {
+          this.slugCooldownUnlockTimer = null;
+          this.syncSlugControlLockState();
+          this.cdr.markForCheck();
+        }, delayMs);
       }
     } else if (slugCtrl.disabled) {
       slugCtrl.enable({ emitEvent: false });
@@ -506,6 +528,10 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
     this.form.valueChanges.subscribe(() => {
       this.draftChange.emit();
     });
+  }
+
+  ngOnDestroy(): void {
+    this.clearSlugCooldownUnlockTimer();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -1699,7 +1725,7 @@ export class ExperienceFormComponent implements OnInit, OnChanges {
           : undefined,
       isClubExperience: this.isClubExperience,
       status: value.status,
-      displayLocation: value.displayLocation,
+      displayLocation: value.displayLocation as Experience['displayLocation'],
     };
 
     this.saveExperience.emit({ payload, requestPublication });

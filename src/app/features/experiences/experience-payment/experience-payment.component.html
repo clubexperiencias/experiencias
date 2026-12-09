@@ -408,7 +408,7 @@
                   } @else {
                   <div class="pay-discount-row">
                     <input id="pay-discount" class="pay-input pay-discount-input" autocomplete="off"
-                      [attr.maxlength]="DISCOUNT_CODE_MAX_LENGTH"
+                      [attr.maxlength]="effectiveDiscountCodeMaxLength()"
                       [value]="discountInput()" (input)="onDiscountInput($any($event.target).value)"
                       (keydown)="onDiscountKeydown($event)" placeholder="Ej: SOCIOFUNDADOR7"
                       [attr.aria-invalid]="discountError() ? true : null" aria-describedby="pay-discount-error" />

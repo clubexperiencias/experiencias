@@ -2399,6 +2399,237 @@ describe('ProviderStoreService - Payment & Proposal Persistence', () => {
       expect(priceUpdated.priceArs).toBe(12000);
       expect(priceUpdated.slug).toBe('caminata-el-jumeal');
     });
+
+    it('should use the latest valid slugChangedAt across previousExp, expMatchBefore, and proposalBefore while allowing unrelated edits', async () => {
+      vi.spyOn(expService, 'updateExperience').mockResolvedValue(undefined as any);
+      const now = Date.now();
+      const tenDaysAgo = new Date(now - 10 * 24 * 60 * 60 * 1000).toISOString();
+      const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+
+      vi.spyOn(expService, 'getExperienceById').mockReturnValue({
+        id: 'exp-slug-2',
+        slug: 'caminata-reciente',
+        slugChangedAt: oneDayAgo,
+        title: 'Caminata',
+        description: 'Descripción de caminata',
+        region: 'Valle Central y Ambato',
+        difficulty: 'Baja',
+        durationDays: 1,
+        durationLabel: '3 horas',
+        altitudeMeters: 850,
+        priceArs: 10000,
+        priceUsd: 10,
+        maxSpotsPerGroup: 12,
+        coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
+        galleryImages: [],
+        highlights: [],
+        included: [],
+        isExclusiveClub: false,
+      } as any);
+
+      (store as any)._experiences.set([
+        {
+          id: 'exp-slug-2',
+          slug: 'caminata-reciente',
+          slugChangedAt: tenDaysAgo,
+          title: 'Caminata',
+          description: 'Descripción de caminata',
+          region: 'Valle Central y Ambato',
+          meetingPoint: 'Dique',
+          difficulty: 'Baja',
+          durationLabel: '3 horas',
+          priceArs: 10000,
+          capacityPerDate: 12,
+          dates: [],
+          status: 'publicada',
+          providerId: 'prov-1',
+          providerName: 'Prestador',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]);
+
+      // Even though previousExp.slugChangedAt is 10 days old, expMatchBefore.slugChangedAt is 1 day old -> must block slug rename
+      await expect(
+        store.saveExperienceChanges('exp-slug-2', { slug: 'caminata-bloqueada' }),
+      ).rejects.toThrow(/una sola vez cada 7 días/i);
+
+      // Invalid previousExp.slugChangedAt should also be ignored in favor of valid newer proposalBefore.slugChangedAt
+      (store as any)._experiences.update((list: any[]) =>
+        list.map((e) => (e.id === 'exp-slug-2' ? { ...e, slugChangedAt: 'not-a-valid-date' } : e)),
+      );
+      vi.spyOn(expService, 'getExperienceById').mockReturnValue(undefined);
+      (store as any)._experienceRequests.set([
+        {
+          id: 'exp-slug-2',
+          slug: 'caminata-reciente',
+          slugChangedAt: oneDayAgo,
+          status: 'approved',
+        },
+      ]);
+
+      await expect(
+        store.saveExperienceChanges('exp-slug-2', { slug: 'caminata-bloqueada-2' }),
+      ).rejects.toThrow(/una sola vez cada 7 días/i);
+
+      // Unrelated edit during cooldown must still succeed
+      const fromSpy = vi.spyOn((store as any).supabase, 'from').mockReturnValue({
+        update: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            select: vi.fn().mockResolvedValue({ data: [{ id: 'exp-slug-2' }], error: null }),
+          }),
+        }),
+      } as any);
+      try {
+        const updated = await store.saveExperienceChanges('exp-slug-2', {
+          title: 'Caminata Actualizada',
+        });
+        expect(updated.title).toBe('Caminata Actualizada');
+        expect(updated.slug).toBe('caminata-reciente');
+      } finally {
+        fromSpy.mockRestore();
+      }
+    });
+
+    it('should restore slug_changed_at and slug_aliases in proposal notes on failed rename rollback while preserving concurrent unrelated note changes', async () => {
+      const priorChangedAt = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+      (store as any)._experiences.set([
+        {
+          id: 'exp-slug-rollback',
+          slug: 'slug-original',
+          slugAliases: ['alias-previo'],
+          slugChangedAt: priorChangedAt,
+          title: 'Caminata Original',
+          description: 'Descripción',
+          region: 'Valle Central y Ambato',
+          meetingPoint: 'Dique',
+          difficulty: 'Baja',
+          durationLabel: '3 horas',
+          priceArs: 10000,
+          capacityPerDate: 12,
+          dates: [],
+          status: 'publicada',
+          providerId: 'prov-1',
+          providerName: 'Prestador',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ]);
+      (store as any)._experienceRequests.set([
+        {
+          id: 'exp-slug-rollback',
+          slug: 'slug-original',
+          slugAliases: ['alias-previo'],
+          slugChangedAt: priorChangedAt,
+          status: 'aprobada',
+          notes: JSON.stringify({
+            unrelated_key: 'valor-inicial',
+            slug_changed_at: priorChangedAt,
+            slug_aliases: ['alias-previo'],
+          }),
+        },
+      ]);
+
+      vi.spyOn(expService, 'getExperienceById').mockReturnValue({
+        id: 'exp-slug-rollback',
+        slug: 'slug-original',
+        slugAliases: ['alias-previo'],
+        slugChangedAt: priorChangedAt,
+      } as any);
+
+      vi.spyOn(expService, 'updateExperience').mockImplementation(async () => {
+        // Simulate a concurrent edit to an unrelated key in proposal.notes while save is in flight
+        (store as any)._experienceRequests.update((list: any[]) =>
+          list.map((r) => {
+            if (r.id !== 'exp-slug-rollback') return r;
+            const parsed = JSON.parse(r.notes);
+            return {
+              ...r,
+              notes: JSON.stringify({
+                ...parsed,
+                unrelated_key: 'valor-concurrente',
+                concurrent_extra: true,
+              }),
+            };
+          }),
+        );
+        throw new Error('Remote update failed');
+      });
+
+      await expect(
+        store.saveExperienceChanges('exp-slug-rollback', { slug: 'slug-fallido' }),
+      ).rejects.toThrow('Remote update failed');
+
+      const rolledBackProposal = (store as any)
+        ._experienceRequests()
+        .find((r: any) => r.id === 'exp-slug-rollback');
+      expect(rolledBackProposal.slug).toBe('slug-original');
+      expect(rolledBackProposal.slugChangedAt).toBe(priorChangedAt);
+      expect(rolledBackProposal.slugAliases).toEqual(['alias-previo']);
+
+      const restoredNotes = JSON.parse(rolledBackProposal.notes);
+      expect(restoredNotes.slug_changed_at).toBe(priorChangedAt);
+      expect(restoredNotes.slug_aliases).toEqual(['alias-previo']);
+      expect(restoredNotes.unrelated_key).toBe('valor-concurrente');
+      expect(restoredNotes.concurrent_extra).toBe(true);
+    });
+  });
+
+  describe('past experiences (displayLocation = pasadas) booking block', () => {
+    it('should block submitTransfer and submitMercadoPagoPending for a published pasadas experience even when future dates exist', async () => {
+      vi.spyOn(expService, 'getExperienceById').mockReturnValue({
+        id: 'exp-past-future',
+        slug: 'exp-past-future',
+        title: 'Experiencia Pasada con Fechas',
+        description: 'Descripción',
+        region: 'Valle Central y Ambato',
+        difficulty: 'Baja',
+        durationDays: 1,
+        durationLabel: '3 horas',
+        altitudeMeters: 850,
+        priceArs: 15000,
+        priceUsd: 15,
+        maxSpotsPerGroup: 10,
+        dates: ['2099-08-15'],
+        displayLocation: 'pasadas',
+        status: 'publicada',
+        coverImage: '/assets/images/kayak-club-de-experiencias.jpg',
+        galleryImages: [],
+        highlights: [],
+        included: [],
+        isExclusiveClub: false,
+      } as any);
+
+      const receipt = new File(['dummy'], 'comprobante.jpg', { type: 'image/jpeg' });
+      await expect(
+        store.submitTransfer({
+          experienceId: 'exp-past-future',
+          date: '2099-08-15',
+          participants: 1,
+          fullName: 'Socio Test',
+          email: 'socio@test.com',
+          dni: '30111222',
+          phone: '3834000000',
+          receiptFile: receipt,
+        }),
+      ).rejects.toThrow(/ya finalizó/i);
+
+      await expect(
+        store.submitMercadoPagoPending({
+          experienceId: 'exp-past-future',
+          date: '2099-08-15',
+          participants: 1,
+          amountArs: 16800,
+          baseAmountArs: 15000,
+          surchargeArs: 1800,
+          fullName: 'Socio Test',
+          email: 'socio@test.com',
+          dni: '30111222',
+          phone: '3834000000',
+          reference: 'MP-PAST-1',
+        }),
+      ).rejects.toThrow(/ya finalizó/i);
+    });
   });
 });
 

@@ -1011,6 +1011,61 @@ describe('ExperienceFormComponent - isLodging & calculatedUsd reactivity', () =>
         `Podrás volver a actualizarlo a partir del ${formatDate(nextAllowedDate)}`,
       );
     });
+
+    it('should automatically re-enable the slug control once the 7-day cooldown expires and clean up the timer on destroy', () => {
+      vi.useFakeTimers();
+      try {
+        const now = new Date('2026-12-09T12:00:00.000Z');
+        vi.setSystemTime(now);
+
+        fixture.componentRef.setInput('mode', 'provider');
+        fixture.componentRef.setInput('isCreateMode', false);
+        fixture.detectChanges();
+
+        // Cooldown expires in 5 seconds
+        const almostSevenDaysAgo = new Date(
+          now.getTime() - (7 * 24 * 60 * 60 * 1000 - 5000),
+        );
+        component.populateForm({
+          title: 'Caminata a la Cruz',
+          slug: 'caminata-la-cruz',
+          slugChangedAt: almostSevenDaysAgo.toISOString(),
+          description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+        });
+        fixture.detectChanges();
+
+        expect(component.isProviderSlugLocked).toBe(true);
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        // Before deadline: still disabled
+        vi.advanceTimersByTime(4000);
+        expect(component.isProviderSlugLocked).toBe(true);
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        // After deadline: automatically enabled
+        vi.advanceTimersByTime(1100);
+        fixture.detectChanges();
+        expect(component.isProviderSlugLocked).toBe(false);
+        expect(component.form.controls.slug.disabled).toBe(false);
+
+        // Re-lock and verify destroy cleans up pending timer
+        const futureCooldownStart = new Date(Date.now() - (7 * 24 * 60 * 60 * 1000 - 5000));
+        component.populateForm({
+          title: 'Caminata a la Cruz',
+          slug: 'caminata-la-cruz',
+          slugChangedAt: futureCooldownStart.toISOString(),
+          description: 'Caminata guiada de dificultad baja por el perilago del Dique El Jumeal.',
+        });
+        expect(component.form.controls.slug.disabled).toBe(true);
+
+        const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+        fixture.destroy();
+        expect(clearSpy).toHaveBeenCalled();
+        clearSpy.mockRestore();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 

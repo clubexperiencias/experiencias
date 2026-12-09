@@ -83,6 +83,7 @@ export interface ProviderExperience {
   datesOnRequest?: boolean;
   blockBookingWithoutDates?: boolean;
   dateSlots?: ExperienceDateSlot[];
+  displayLocation?: 'destacada' | 'catalogo' | 'pasadas' | 'no_listada';
   status: ExperienceStatus;
   moderation?: ExperienceModerationLog;
   publicUrl?: string;
